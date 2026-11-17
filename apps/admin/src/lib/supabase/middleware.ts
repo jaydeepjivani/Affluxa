@@ -7,6 +7,8 @@ const PUBLIC_PATHS = [
   '/auth/callback',
   // CI4 integration API authenticates via HMAC, not admin session cookies.
   '/api/v1/integration',
+  // Public rotator redirect engine (ADR-014); selection is server-side.
+  '/r',
 ];
 
 export function isPublicPath(pathname: string): boolean {

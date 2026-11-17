@@ -54,4 +54,10 @@ export * from './integration-redaction';
 export * from './integrations';
 export * from './integration-ingest';
 export * from './integration-memory-store';
+export * from './rotators';
+export * from './rotator-macros';
+export * from './rotator-selection';
+export * from './rotator-caps';
+export * from './rotator-analytics';
+export * from './rotator-store';
 
