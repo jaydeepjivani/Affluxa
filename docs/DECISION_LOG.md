@@ -39,10 +39,16 @@
 | ADR-035 | Generated settlement statement (`affiliate_invoices`) and affiliate-uploaded tax invoice (`affiliate_invoice_documents`) are separate artifacts. Monthly periods use calendar months in configured IANA timezone; unique references `INV-YYYYMM-####`; duplicate period generation is skipped unless force-regenerate on draft/awaiting_upload. | Approved (M07.1/M07.2) |
 | ADR-036 | Admin finance APIs require `invoices.manage`; affiliates remain owner-scoped via `affiliate.invoices.*` and RLS. Payment transitions append `invoice_payment_history`. | Approved (M07.4/M07.5) |
 | ADR-037 | Local/CI finance runtime may use in-memory `FinanceMemoryStore` when live Supabase is unavailable; production uses M07 migrations + service-role ledger aggregation (extends ADR-019). | Approved (M07; environmental) |
+| ADR-038 | Reporting metrics use a single catalog (`REPORTING_METRIC_CATALOG`) with timezone-aware period bounds and sell rate = sold/accepted (null-safe). | Approved (M08.1) |
+| ADR-039 | Admin reports require `reports.read` / `reports.export`; affiliates may only read/export own aggregates — never lead rows, finance admin reports, or audit logs. | Approved (M08.2/M08.3/M08.6) |
+| ADR-040 | CSV exports only in v1; scheduled reports are **not** approved (`SCHEDULED_REPORTS_APPROVED=false`) until product owner enables them. | Approved (M08.6) |
+| ADR-041 | Audit explorer redacts sensitive metadata; retention target 365 days; append-only for authenticated roles (service-role retention jobs only). | Approved (M08.7) |
+| ADR-042 | Local/CI analytics may aggregate in-memory lead/rotator/WhatsApp/finance stores when live Supabase is unavailable (extends ADR-019/026/032/037). | Approved (M08; environmental) |
 
 ## Decisions requiring technical confirmation during implementation
 - Exact hosting/runtime for the integration API and redirect engine (provider confirmation; ADR-014 is provisional).
-- Data retention, PII minimization and legal requirements.
+- Data retention beyond audit 365-day target, PII minimization and legal requirements.
 - Supabase project credentials / staging access for live migration and Auth E2E verification.
 - Production worker hosting (cron vs dedicated worker process) for `claim_notification_queue_batch` (ADR-014 provisional).
 - Live private invoice storage bucket provisioning and signed-URL TTL policy (path contract shipped in M07).
+- Whether to approve scheduled report delivery (email/storage) after M08 CSV exports.
