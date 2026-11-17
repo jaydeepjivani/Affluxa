@@ -4,6 +4,7 @@ export const ADMIN_NAV = [
   { href: '/campaigns', label: 'Campaigns' },
   { href: '/assignments', label: 'Assignments' },
   { href: '/landing-pages', label: 'Landing Pages' },
+  { href: '/campaign-parameters', label: 'Campaign Parameters' },
   { href: '/leads', label: 'Leads' },
   { href: '/rotators', label: 'Link Rotators' },
   { href: '/tracking-links', label: 'Tracking Links' },
