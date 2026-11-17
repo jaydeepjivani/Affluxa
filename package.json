@@ -4,8 +4,9 @@
   "private": true,
   "description": "AFFLUXA affiliate performance and lead distribution platform",
   "scripts": {
-    "test": "node --test tests/baseline/*.test.js",
-    "test:baseline": "node --test tests/baseline/*.test.js"
+    "test": "node --test tests/baseline/*.test.js tests/migrations/*.test.js",
+    "test:baseline": "node --test tests/baseline/*.test.js",
+    "test:migrations": "node --test tests/migrations/*.test.js"
   },
   "engines": {
     "node": ">=20"

@@ -1,0 +1,34 @@
+/** Shared foundation types for Affluxa (M01.2+). */
+
+export const APP_ROLES = ['super_admin', 'admin', 'affiliate'] as const;
+export type AppRole = (typeof APP_ROLES)[number];
+
+export const AFFILIATE_COMPANY_STATUSES = ['active', 'suspended', 'inactive'] as const;
+export type AffiliateCompanyStatus = (typeof AFFILIATE_COMPANY_STATUSES)[number];
+
+export type AffiliateCompany = {
+  id: string;
+  name: string;
+  legal_name: string | null;
+  company_email: string | null;
+  company_address: string | null;
+  status: AffiliateCompanyStatus;
+  external_affiliate_id: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Profile = {
+  id: string;
+  role: AppRole;
+  affiliate_id: string | null;
+  display_name: string | null;
+  email: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export function isAdminRole(role: AppRole): boolean {
+  return role === 'admin' || role === 'super_admin';
+}
