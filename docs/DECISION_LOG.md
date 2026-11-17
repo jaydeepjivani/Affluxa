@@ -21,12 +21,15 @@
 | ADR-017 | Canonical lead projection (`leads` + history) is introduced in M09 for sync; M03 consumes/extends it for admin UX. Affiliates never SELECT lead tables. | Approved (M09) |
 | ADR-018 | Integration secrets are shown once at issuance, stored encrypted (`AFFLUXA_CREDENTIAL_ENCRYPTION_KEY`) + hashed; revoked keys fail immediately. | Approved (M09) |
 | ADR-019 | Local/CI without live Supabase may use an in-process integration store for admin+ingest; production persists via migrations/service role. | Approved (M09; environmental) |
+| ADR-020 | Admin lead list/detail reads the M09 `leads` projection; M03 extends with filter logs, tracking-link generations and postback config/logs. | Approved (M03) |
+| ADR-021 | Tracking-link `affiliate_id`/`campaign_id` are locked server-side; client extras cannot retarget attribution. | Approved (M03.5) |
+| ADR-022 | Postback URL templates are https-only with SSRF/private-host rejection; secrets never returned after write; dispatch retries are idempotent. | Approved (M03.6/M03.7) |
+| ADR-023 | Until M05, affiliate postback/link self-service is deferred; admin manages postbacks/tracking links via `leads.manage`. | Approved (M03; provisional) |
 
 ## Decisions requiring technical confirmation during implementation
-- Final canonical status vocabulary and mapping from CI4.
 - Final currency precision and payout ledger semantics.
 - Exact hosting/runtime for the integration API and redirect engine (provider confirmation; ADR-014 is provisional).
 - GREEN-API webhook authentication and supported delivery status semantics.
 - Data retention, PII minimization and legal requirements.
-- Whether affiliate postback configuration is editable by affiliate or admin-only per campaign.
+- Whether affiliate postback configuration is editable by affiliate or admin-only per campaign (ADR-023 provisional).
 - Supabase project credentials / staging access for live migration and Auth E2E verification.

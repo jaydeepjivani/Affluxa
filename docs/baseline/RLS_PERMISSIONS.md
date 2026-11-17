@@ -24,7 +24,11 @@ Affiliates intentionally lack `leads.read` / `leads.manage` (ADR-002).
 | `landing_pages` | none | full (M02.3) |
 | `affiliate_campaigns` | own **active** rows only | full (M02.4) |
 | `admin_audit_logs` | none | read; insert own actor rows (M02.1) |
-| `lead_projections` | **none** | read |
+| `lead_projections` | **none** | read (legacy stub) |
+| `leads` / `lead_status_history` / `lead_payout_history` / `lead_filter_logs` | **none** | read (M09/M03) |
+| `tracking_link_generations` | none (M05 later) | full (M03.5) |
+| `postback_configs` | none (M05 later) | full (M03.6) |
+| `postback_logs` | none (M05 later) | read/insert (M03.7) |
 
 `anon` has no table privileges. `FORCE ROW LEVEL SECURITY` is enabled on identity/lead tables.
 
