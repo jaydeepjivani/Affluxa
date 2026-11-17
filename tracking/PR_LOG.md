@@ -13,5 +13,5 @@
 | M02.1 | cursor/m02-1-affiliate-admin-5384 | https://github.com/jaydeepjivani/Affluxa/pull/11 | Review Passed | Medium search/audit/status findings fixed; CI green | Merged | docs/closeouts/M02.1-closeout.md |
 | M02.2 | cursor/m02-2-campaign-management-5384 | https://github.com/jaydeepjivani/Affluxa/pull/12 | Review Passed | No Critical/High/Medium open | Merged | docs/closeouts/M02.2-closeout.md |
 | M02.3 | cursor/m02-3-landing-pages-5384 | https://github.com/jaydeepjivani/Affluxa/pull/13 | Review Passed | No Critical/High/Medium open | Merged | docs/closeouts/M02.3-closeout.md |
-| M02.4 | cursor/m02-4-affiliate-campaign-assign-5384 | https://github.com/jaydeepjivani/Affluxa/pull/15 | Review Passed | No Critical/High/Medium open | Ready to Merge | docs/closeouts/M02.4-closeout.md |
-| M02.5 | cursor/m02-5-campaign-params-5384 | https://github.com/jaydeepjivani/Affluxa/pull/16 | Review Passed | No Critical/High/Medium open | Ready to Merge (stacked on #15) | docs/closeouts/M02.5-closeout.md |
+| M02.4 | cursor/m02-4-affiliate-campaign-assign-5384 | https://github.com/jaydeepjivani/Affluxa/pull/15 | Review Passed | No Critical/High/Medium open | Merged | docs/closeouts/M02.4-closeout.md |
+| M02.5 | cursor/m02-5-campaign-params-5384 | https://github.com/jaydeepjivani/Affluxa/pull/16 | Review Passed | No Critical/High/Medium open | Ready to Merge | docs/closeouts/M02.5-closeout.md |
