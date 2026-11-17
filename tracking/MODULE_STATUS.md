@@ -9,4 +9,4 @@
 | M06 | WhatsApp Notification System | Not Started | 0/8 | — | — |
 | M07 | Invoice & Payment Management | Not Started | 0/7 | — | — |
 | M08 | Analytics, Reporting & Audit | Not Started | 0/8 | — | — |
-| M09 | Lead Ingestion API & CI4 Integration | Not Started | 0/10 | — | — |
+| M09 | Lead Ingestion API & CI4 Integration | Closed — PR Ready for Merge | 10/10 Ready to Merge | #19 | Live Supabase persistence deferred (ADR-019 / BLOCKERS) |

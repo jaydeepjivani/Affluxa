@@ -65,13 +65,13 @@ Use statuses: Not Started, In Progress, Implemented, In Review, Changes Required
 | M08.6 — Exports and scheduled reports | M08 | Not Started | See module specification | — | — |
 | M08.7 — Audit log explorer | M08 | Not Started | See module specification | — | — |
 | M08.8 — Performance, reconciliation and closeout | M08 | Not Started | See module specification | — | — |
-| M09.1 — Integration registry and credential lifecycle | M09 | Not Started | See module specification | — | — |
-| M09.2 — Authentication and request protection | M09 | Not Started | See module specification | — | — |
-| M09.3 — Canonical payload and API endpoints | M09 | Not Started | See module specification | — | — |
-| M09.4 — Configurable field and status mapping | M09 | Not Started | See module specification | — | — |
-| M09.5 — Lead upsert and projection persistence | M09 | Not Started | See module specification | — | — |
-| M09.6 — Idempotency, event ordering and history | M09 | Not Started | See module specification | — | — |
-| M09.7 — CI4 transactional outbox example and SDK guidance | M09 | Not Started | See module specification | — | — |
-| M09.8 — Request logs, monitoring and admin integration UI | M09 | Not Started | See module specification | — | — |
-| M09.9 — Rotator/WhatsApp downstream event integration | M09 | Not Started | See module specification | — | — |
-| M09.10 — End-to-end CI4 integration test and closeout | M09 | Not Started | See module specification | — | — |
+| M09.1 — Integration registry and credential lifecycle | M09 | Ready to Merge | M01 foundation | https://github.com/jaydeepjivani/Affluxa/pull/19 | One-time secrets; registry UI/API; closeout M09.1 |
+| M09.2 — Authentication and request protection | M09 | Ready to Merge | M09.1 | https://github.com/jaydeepjivani/Affluxa/pull/19 | HMAC/timestamp/replay/rate/size/IP tests pass |
+| M09.3 — Canonical payload and API endpoints | M09 | Ready to Merge | M09.2 | https://github.com/jaydeepjivani/Affluxa/pull/19 | OpenAPI + `/api/v1/integration/*` |
+| M09.4 — Configurable field and status mapping | M09 | Ready to Merge | M09.3 | https://github.com/jaydeepjivani/Affluxa/pull/19 | Protected targets blocked; mapping UI |
+| M09.5 — Lead upsert and projection persistence | M09 | Ready to Merge | M09.4 | https://github.com/jaydeepjivani/Affluxa/pull/19 | Unique external identity; deterministic upsert |
+| M09.6 — Idempotency, event ordering and history | M09 | Ready to Merge | M09.5 | https://github.com/jaydeepjivani/Affluxa/pull/19 | Duplicate/out-of-order tests pass |
+| M09.7 — CI4 transactional outbox example and SDK guidance | M09 | Ready to Merge | M09.6 | https://github.com/jaydeepjivani/Affluxa/pull/19 | Outbox examples assert non-blocking outage |
+| M09.8 — Request logs, monitoring and admin integration UI | M09 | Ready to Merge | M09.7 | https://github.com/jaydeepjivani/Affluxa/pull/19 | Redacted searchable logs + admin UI |
+| M09.9 — Rotator/WhatsApp downstream event integration | M09 | Ready to Merge | M09.8 | https://github.com/jaydeepjivani/Affluxa/pull/19 | Accepted once; sold no cap; idempotent queue |
+| M09.10 — End-to-end CI4 integration test and closeout | M09 | Ready to Merge | M09.1–M09.9 | https://github.com/jaydeepjivani/Affluxa/pull/19 | Review+closeout complete; live DB blocker open |

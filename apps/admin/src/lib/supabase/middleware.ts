@@ -1,7 +1,13 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-const PUBLIC_PATHS = ['/login', '/reset-password', '/auth/callback'];
+const PUBLIC_PATHS = [
+  '/login',
+  '/reset-password',
+  '/auth/callback',
+  // CI4 integration API authenticates via HMAC, not admin session cookies.
+  '/api/v1/integration',
+];
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some(

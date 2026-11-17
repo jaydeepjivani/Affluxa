@@ -17,6 +17,10 @@
 | ADR-013 | Greenfield monorepo uses pnpm workspaces with `apps/admin` (Next.js), `apps/affiliate` (Expo), `packages/*`, and `supabase/migrations`. | Approved (M01.1 baseline) |
 | ADR-014 | Integration API and rotator redirect initially ship as trusted server routes colocated with the backend/admin deployment; may split later for scale. | Approved (provisional M01.1) |
 | ADR-015 | Affiliate v1 ships as Expo native app; Expo web is out of scope unless separately approved. | Approved (provisional M01.1) |
+| ADR-016 | CI4 integration API authenticates with per-integration HMAC-SHA256 (`timestamp.requestId.rawBody`), not bearer tokens in production. | Approved (M09) |
+| ADR-017 | Canonical lead projection (`leads` + history) is introduced in M09 for sync; M03 consumes/extends it for admin UX. Affiliates never SELECT lead tables. | Approved (M09) |
+| ADR-018 | Integration secrets are shown once at issuance, stored encrypted (`AFFLUXA_CREDENTIAL_ENCRYPTION_KEY`) + hashed; revoked keys fail immediately. | Approved (M09) |
+| ADR-019 | Local/CI without live Supabase may use an in-process integration store for admin+ingest; production persists via migrations/service role. | Approved (M09; environmental) |
 
 ## Decisions requiring technical confirmation during implementation
 - Final canonical status vocabulary and mapping from CI4.
