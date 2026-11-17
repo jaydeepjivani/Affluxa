@@ -10,7 +10,7 @@ Use statuses: Not Started, In Progress, Implemented, In Review, Changes Required
 | M01.4 — Roles, permissions and RLS foundation | M01 | Merged | M01.3 | https://github.com/jaydeepjivani/Affluxa/pull/5 | Merged 2026-11-17; live multi-identity RLS still pending credentials |
 | M01.5 — System configuration data model and APIs | M01 | Merged | M01.4 | https://github.com/jaydeepjivani/Affluxa/pull/6 | Merged 2026-11-17; live settings API still pending credentials |
 | M01.6 — Branding assets and theme engine | M01 | Merged | M01.5 | https://github.com/jaydeepjivani/Affluxa/pull/7 | Merged 2026-11-17; live storage upload still pending credentials |
-| M01.7 — Global layout and reusable UI foundation | M01 | Ready to Merge | M01.6 | https://github.com/jaydeepjivani/Affluxa/pull/8 | `@affluxa/ui` + admin shell; build smoke passed |
+| M01.7 — Global layout and reusable UI foundation | M01 | Merged | M01.6 | https://github.com/jaydeepjivani/Affluxa/pull/8 | Merged 2026-11-17; admin shell/UI foundation on main |
 | M01.8 — Foundation security and closeout | M01 | Ready to Merge | M01.7 | https://github.com/jaydeepjivani/Affluxa/pull/9 | Security review + runbook + CI + module closeout; live verification blocker open |
 | M02.1 — Affiliate administration | M02 | Not Started | See module specification | — | — |
 | M02.2 — Campaign management | M02 | Not Started | See module specification | — | — |
