@@ -31,8 +31,11 @@ Admin suspension always overrides affiliate preference (M05.5 / M06.2).
 ## Queue / retries
 - Sold ingest calls `enqueue_sold_whatsapp_notification` (idempotent on event + sold-lead keys).
 - Worker claims with `SKIP LOCKED`, exponential backoff, max attempts → `dead_letter`.
-- API acceptance (`accepted`) is **not** delivery; webhooks advance `sent` / `delivered` / `read` / `failed`.
+- Stale `processing` locks older than 15 minutes are reclaimed on the next claim.
+- `service_role` is granted `EXECUTE` on enqueue/claim RPCs.
+- API acceptance (`accepted`) is **not** delivery; webhooks advance `sent` / `delivered` / `read` / `failed` (including provider terminal failures such as `noAccount` / `notInGroup` / `suspended`).
 - Callback events dedupe on `(provider_message_id, provider_event_id)`.
+- Affiliates never SELECT raw `notification_logs`; limited history stays in the M05 portal summary path.
 
 ## Local / CI
 Without live Supabase, runtime uses `WhatsAppMemoryStore` (ADR-032). Live migration apply remains blocked until Docker/credentials exist (see `tracking/BLOCKERS.md`).

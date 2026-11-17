@@ -90,12 +90,37 @@ describe('whatsapp queue + delivery', () => {
   it('does not mislabel API acceptance as delivery', () => {
     expect(mapGreenApiWebhookStatus('accepted')).toBe('accepted');
     expect(mapGreenApiWebhookStatus('delivered')).toBe('delivered');
+    expect(mapGreenApiWebhookStatus('noAccount')).toBe('failed');
+    expect(mapGreenApiWebhookStatus('notInGroup')).toBe('failed');
+    expect(mapGreenApiWebhookStatus('suspended')).toBe('failed');
     expect(applyDeliveryStatusTransition('accepted', 'delivered')).toBe(
       'delivered',
     );
     expect(applyDeliveryStatusTransition('delivered', 'accepted')).toBe(
       'delivered',
     );
+  });
+
+  it('reclaims stale processing locks for retry', () => {
+    const store = new WhatsAppMemoryStore();
+    store.enqueueSold({
+      integration_id: 'int1',
+      lead_id: null,
+      external_lead_id: 'ext-stale',
+      event_id: 'evt-stale',
+      affiliate_id: 'aff1',
+    });
+    const first = store.claimBatch(1);
+    expect(first).toHaveLength(1);
+    // Still locked → not reclaimable with long stale window
+    expect(store.claimBatch(1, 60_000)).toHaveLength(0);
+    // Force stale locked_at
+    store.updateQueueItem(first[0]!.id, {
+      locked_at: new Date(Date.now() - 20 * 60 * 1000).toISOString(),
+    });
+    const reclaimed = store.claimBatch(1, 15 * 60 * 1000);
+    expect(reclaimed).toHaveLength(1);
+    expect(reclaimed[0]!.attempts).toBe(2);
   });
 
   it('skips when admin suspended overrides opt-in', async () => {

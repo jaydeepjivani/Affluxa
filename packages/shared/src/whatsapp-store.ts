@@ -124,16 +124,20 @@ export class WhatsAppMemoryStore {
     return 'queued';
   }
 
-  claimBatch(limit = 10): NotificationQueueItem[] {
+  claimBatch(limit = 10, staleAfterMs = 15 * 60 * 1000): NotificationQueueItem[] {
     const now = this.nowIso();
     const nowMs = Date.parse(now);
     const candidates = [...this.queue.values()]
-      .filter(
-        (item) =>
-          (item.status === 'pending' || item.status === 'failed') &&
-          Date.parse(item.next_attempt_at) <= nowMs &&
-          item.attempts < item.max_attempts,
-      )
+      .filter((item) => {
+        if (item.attempts >= item.max_attempts) return false;
+        if (item.status === 'pending' || item.status === 'failed') {
+          return Date.parse(item.next_attempt_at) <= nowMs;
+        }
+        if (item.status === 'processing' && item.locked_at) {
+          return nowMs - Date.parse(item.locked_at) >= staleAfterMs;
+        }
+        return false;
+      })
       .sort(
         (a, b) =>
           Date.parse(a.next_attempt_at) - Date.parse(b.next_attempt_at),

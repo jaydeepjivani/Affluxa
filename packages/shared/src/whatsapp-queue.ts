@@ -146,6 +146,12 @@ export function mapGreenApiWebhookStatus(raw: string): DeliveryStatus | null {
     case 'failed':
     case 'error':
     case 'undelivered':
+    case 'noaccount':
+    case 'notingroup':
+    case 'suspended':
+    case 'banned':
+    case 'canceled':
+    case 'cancelled':
       return 'failed';
     default:
       return null;

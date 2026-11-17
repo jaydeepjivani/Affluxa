@@ -23,7 +23,7 @@ describe('M06 WhatsApp schema migrations', () => {
     assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.whatsapp_settings/);
     assert.match(sql, /token_encrypted/);
     assert.match(sql, /webhook_secret_hash/);
-    assert.match(sql, /whatsapp_settings_admin_select/);
+    assert.match(sql, /whatsapp_settings_admin_all/);
     assert.doesNotMatch(
       sql,
       /GRANT SELECT \(.*token_encrypted.*\) ON TABLE public\.whatsapp_settings/i,
@@ -48,12 +48,25 @@ describe('M06 WhatsApp schema migrations', () => {
     assert.match(sql, /claim_notification_queue_batch/);
     assert.match(sql, /enqueue_sold_whatsapp_notification/);
     assert.match(sql, /FOR UPDATE SKIP LOCKED/);
+    assert.match(
+      sql,
+      /GRANT EXECUTE ON FUNCTION public\.enqueue_sold_whatsapp_notification[\s\S]*TO service_role/,
+    );
+    assert.match(
+      sql,
+      /GRANT EXECUTE ON FUNCTION public\.claim_notification_queue_batch[\s\S]*TO service_role/,
+    );
+    assert.match(sql, /status = 'processing'/);
+    assert.match(sql, /locked_at < timezone\('utc', now\(\)\) - p_stale_after/);
   });
 
-  it('keeps notification logs admin-gated and affiliate own-row limited', () => {
+  it('keeps notification logs admin-gated without affiliate raw-log SELECT', () => {
     const sql = readAllMigrations();
     assert.match(sql, /notification_logs_admin_select/);
-    assert.match(sql, /notification_logs_affiliate_select/);
+    assert.doesNotMatch(
+      sql,
+      /CREATE POLICY notification_logs_affiliate_select/,
+    );
     assert.match(sql, /FORCE ROW LEVEL SECURITY/);
   });
 });

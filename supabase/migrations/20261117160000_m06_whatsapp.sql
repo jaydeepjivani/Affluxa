@@ -38,13 +38,14 @@ COMMENT ON TABLE public.whatsapp_settings IS
 ALTER TABLE public.whatsapp_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.whatsapp_settings FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.whatsapp_settings FROM anon, authenticated;
-GRANT SELECT ON TABLE public.whatsapp_settings TO authenticated;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.whatsapp_settings TO authenticated;
 
-DROP POLICY IF EXISTS whatsapp_settings_admin_select ON public.whatsapp_settings;
-CREATE POLICY whatsapp_settings_admin_select
+DROP POLICY IF EXISTS whatsapp_settings_admin_all ON public.whatsapp_settings;
+CREATE POLICY whatsapp_settings_admin_all
   ON public.whatsapp_settings
-  FOR SELECT TO authenticated
-  USING (public.is_admin());
+  FOR ALL TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
 
 -- ---------------------------------------------------------------------------
 -- M06.2 Extend affiliate notification preferences (verification + event prefs)
@@ -133,21 +134,23 @@ ALTER TABLE public.notification_template_versions FORCE ROW LEVEL SECURITY;
 
 REVOKE ALL ON TABLE public.notification_templates FROM anon, authenticated;
 REVOKE ALL ON TABLE public.notification_template_versions FROM anon, authenticated;
-GRANT SELECT ON TABLE public.notification_templates TO authenticated;
-GRANT SELECT ON TABLE public.notification_template_versions TO authenticated;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.notification_templates TO authenticated;
+GRANT SELECT, INSERT ON TABLE public.notification_template_versions TO authenticated;
 
-DROP POLICY IF EXISTS notification_templates_admin_select ON public.notification_templates;
-CREATE POLICY notification_templates_admin_select
+DROP POLICY IF EXISTS notification_templates_admin_all ON public.notification_templates;
+CREATE POLICY notification_templates_admin_all
   ON public.notification_templates
-  FOR SELECT TO authenticated
-  USING (public.is_admin());
+  FOR ALL TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
 
-DROP POLICY IF EXISTS notification_template_versions_admin_select
+DROP POLICY IF EXISTS notification_template_versions_admin_all
   ON public.notification_template_versions;
-CREATE POLICY notification_template_versions_admin_select
+CREATE POLICY notification_template_versions_admin_all
   ON public.notification_template_versions
-  FOR SELECT TO authenticated
-  USING (public.is_admin());
+  FOR ALL TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
 
 -- ---------------------------------------------------------------------------
 -- M06.4 Notification rules
@@ -175,13 +178,14 @@ CREATE TRIGGER trg_notification_rules_set_updated_at
 ALTER TABLE public.notification_rules ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notification_rules FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.notification_rules FROM anon, authenticated;
-GRANT SELECT ON TABLE public.notification_rules TO authenticated;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.notification_rules TO authenticated;
 
-DROP POLICY IF EXISTS notification_rules_admin_select ON public.notification_rules;
-CREATE POLICY notification_rules_admin_select
+DROP POLICY IF EXISTS notification_rules_admin_all ON public.notification_rules;
+CREATE POLICY notification_rules_admin_all
   ON public.notification_rules
-  FOR SELECT TO authenticated
-  USING (public.is_admin());
+  FOR ALL TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
 
 -- ---------------------------------------------------------------------------
 -- M06.5/M06.6 Extend notification_queue + logs/status history
@@ -266,16 +270,9 @@ CREATE POLICY notification_logs_admin_select
   FOR SELECT TO authenticated
   USING (public.is_admin());
 
--- Affiliates may see limited own delivery outcomes (no request/response bodies via view later).
+-- Affiliates must NOT SELECT raw notification_logs (may contain request/response
+-- payloads). Limited delivery history remains via M05 affiliate portal summaries.
 DROP POLICY IF EXISTS notification_logs_affiliate_select ON public.notification_logs;
-CREATE POLICY notification_logs_affiliate_select
-  ON public.notification_logs
-  FOR SELECT TO authenticated
-  USING (
-    public.current_profile_is_active()
-    AND public.current_affiliate_id() IS NOT NULL
-    AND affiliate_id = public.current_affiliate_id()
-  );
 
 DROP POLICY IF EXISTS notification_status_history_admin_select
   ON public.notification_status_history;
@@ -329,10 +326,13 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION public.enqueue_sold_whatsapp_notification(uuid, uuid, text, text, uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.enqueue_sold_whatsapp_notification(uuid, uuid, text, text, uuid, uuid) TO service_role;
 
--- Claim batch for worker (SKIP LOCKED)
+-- Claim batch for worker (SKIP LOCKED). Also reclaim stale processing locks (>15m).
+DROP FUNCTION IF EXISTS public.claim_notification_queue_batch(integer);
 CREATE OR REPLACE FUNCTION public.claim_notification_queue_batch(
-  p_limit integer DEFAULT 10
+  p_limit integer DEFAULT 10,
+  p_stale_after interval DEFAULT interval '15 minutes'
 )
 RETURNS SETOF public.notification_queue
 LANGUAGE plpgsql
@@ -344,9 +344,17 @@ BEGIN
   WITH picked AS (
     SELECT id
     FROM public.notification_queue
-    WHERE status IN ('pending', 'failed')
-      AND next_attempt_at <= timezone('utc', now())
-      AND attempts < max_attempts
+    WHERE (
+        status IN ('pending', 'failed')
+        AND next_attempt_at <= timezone('utc', now())
+        AND attempts < max_attempts
+      )
+      OR (
+        status = 'processing'
+        AND locked_at IS NOT NULL
+        AND locked_at < timezone('utc', now()) - p_stale_after
+        AND attempts < max_attempts
+      )
     ORDER BY next_attempt_at ASC
     FOR UPDATE SKIP LOCKED
     LIMIT GREATEST(1, LEAST(COALESCE(p_limit, 10), 100))
@@ -362,7 +370,8 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.claim_notification_queue_batch(integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.claim_notification_queue_batch(integer, interval) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.claim_notification_queue_batch(integer, interval) TO service_role;
 
-COMMENT ON FUNCTION public.claim_notification_queue_batch(integer) IS
-  'M06.5 worker claim with SKIP LOCKED; service_role only.';
+COMMENT ON FUNCTION public.claim_notification_queue_batch(integer, interval) IS
+  'M06.5 worker claim with SKIP LOCKED + stale processing reclaim; service_role only.';
