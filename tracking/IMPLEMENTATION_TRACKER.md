@@ -16,8 +16,8 @@ Use statuses: Not Started, In Progress, Implemented, In Review, Changes Required
 | M02.2 — Campaign management | M02 | Merged | M01 foundation | https://github.com/jaydeepjivani/Affluxa/pull/12 | Merged 2026-11-17; affiliate campaign read deferred to M02.4 |
 | M02.3 — Landing page registry | M02 | Merged | M02.2 campaigns | https://github.com/jaydeepjivani/Affluxa/pull/13 | Merged 2026-11-17; URL validation + admin CRUD |
 | M02.4 — Affiliate-campaign assignment | M02 | Merged | M02.2 + affiliate_companies | https://github.com/jaydeepjivani/Affluxa/pull/15 | Merged 2026-11-17; active-assignment RLS + audited upsert |
-| M02.5 — Campaign parameter configuration | M02 | Ready to Merge | M02.2/M02.3 | https://github.com/jaydeepjivani/Affluxa/pull/16 | Profiles/mappings + reserved key guards; base retargeted to main after #15 |
-| M02.6 — Admin management UX and audit | M02 | Ready to Merge | M02.1–M02.5 | https://github.com/jaydeepjivani/Affluxa/pull/17 | Pagination, confirmations, audit explorer; stacked on #16 |
+| M02.5 — Campaign parameter configuration | M02 | Merged | M02.2/M02.3 | https://github.com/jaydeepjivani/Affluxa/pull/16 | Merged 2026-11-17; profiles/mappings + reserved key guards |
+| M02.6 — Admin management UX and audit | M02 | Ready to Merge | M02.1–M02.5 | https://github.com/jaydeepjivani/Affluxa/pull/17 | Pagination, confirmations, audit explorer; base retargeted to main after #16 |
 | M03.1 — Canonical lead projection schema | M03 | Not Started | See module specification | — | — |
 | M03.2 — Lead synchronization read model | M03 | Not Started | See module specification | — | — |
 | M03.3 — Admin lead list and filters | M03 | Not Started | See module specification | — | — |
