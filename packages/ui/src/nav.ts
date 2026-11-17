@@ -2,6 +2,7 @@ export const ADMIN_NAV = [
   { href: '/dashboard', label: 'Dashboard' },
   { href: '/affiliates', label: 'Affiliates' },
   { href: '/campaigns', label: 'Campaigns' },
+  { href: '/assignments', label: 'Assignments' },
   { href: '/landing-pages', label: 'Landing Pages' },
   { href: '/leads', label: 'Leads' },
   { href: '/rotators', label: 'Link Rotators' },

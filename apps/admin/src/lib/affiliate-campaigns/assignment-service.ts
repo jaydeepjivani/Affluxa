@@ -1,0 +1,223 @@
+import {
+  validateAffiliateCampaignWrite,
+  type AffiliateCampaignRecord,
+  type AssignmentStatus,
+} from '@affluxa/shared';
+import { createClient } from '@/lib/supabase/server';
+
+type ServiceResult<T> =
+  | { ok: true; value: T }
+  | { ok: false; error: string; status?: number };
+
+function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+    value,
+  );
+}
+
+const SELECT_COLS =
+  'id, affiliate_id, campaign_id, status, payout_amount, payout_currency, payout_model, permissions, activated_at, deactivated_at, notes, created_at, updated_at';
+
+function mapRow(row: Record<string, unknown>): AffiliateCampaignRecord {
+  return {
+    id: String(row.id),
+    affiliate_id: String(row.affiliate_id),
+    campaign_id: String(row.campaign_id),
+    status: row.status as AssignmentStatus,
+    payout_amount: row.payout_amount == null ? null : Number(row.payout_amount),
+    payout_currency: (row.payout_currency as string | null) ?? null,
+    payout_model: (row.payout_model as AffiliateCampaignRecord['payout_model']) ?? null,
+    permissions:
+      row.permissions && typeof row.permissions === 'object'
+        ? (row.permissions as Record<string, unknown>)
+        : {},
+    activated_at: (row.activated_at as string | null) ?? null,
+    deactivated_at: (row.deactivated_at as string | null) ?? null,
+    notes: String(row.notes ?? ''),
+    created_at: String(row.created_at),
+    updated_at: String(row.updated_at),
+  };
+}
+
+async function writeAudit(
+  actorId: string,
+  action: string,
+  resourceId: string,
+  metadata: Record<string, unknown> = {},
+): Promise<string | null> {
+  const supabase = await createClient();
+  const { error } = await supabase.from('admin_audit_logs').insert({
+    actor_id: actorId,
+    action,
+    resource_type: 'affiliate_campaign',
+    resource_id: resourceId,
+    metadata,
+  });
+  return error ? error.message : null;
+}
+
+async function assertRefs(
+  affiliateId: string,
+  campaignId: string,
+): Promise<string | null> {
+  const supabase = await createClient();
+  const [{ data: affiliate }, { data: campaign }] = await Promise.all([
+    supabase.from('affiliate_companies').select('id').eq('id', affiliateId).maybeSingle(),
+    supabase.from('campaigns').select('id').eq('id', campaignId).maybeSingle(),
+  ]);
+  if (!affiliate) return 'affiliate_id does not exist.';
+  if (!campaign) return 'campaign_id does not exist.';
+  return null;
+}
+
+async function supabasePair(
+  affiliateId: string,
+  campaignId: string,
+): Promise<{ activated_at: string | null } | null> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from('affiliate_campaigns')
+    .select('activated_at')
+    .eq('affiliate_id', affiliateId)
+    .eq('campaign_id', campaignId)
+    .maybeSingle();
+  return data ?? null;
+}
+
+export async function listAssignments(options?: {
+  affiliate_id?: string;
+  campaign_id?: string;
+  status?: string;
+}): Promise<ServiceResult<AffiliateCampaignRecord[]>> {
+  const supabase = await createClient();
+  let query = supabase
+    .from('affiliate_campaigns')
+    .select(SELECT_COLS)
+    .order('created_at', { ascending: false });
+
+  if (options?.status) {
+    if (!['active', 'inactive'].includes(options.status)) {
+      return { ok: false, error: 'status filter is invalid.', status: 400 };
+    }
+    query = query.eq('status', options.status);
+  }
+  if (options?.affiliate_id) {
+    if (!isUuid(options.affiliate_id)) {
+      return { ok: false, error: 'affiliate_id filter is invalid.', status: 400 };
+    }
+    query = query.eq('affiliate_id', options.affiliate_id);
+  }
+  if (options?.campaign_id) {
+    if (!isUuid(options.campaign_id)) {
+      return { ok: false, error: 'campaign_id filter is invalid.', status: 400 };
+    }
+    query = query.eq('campaign_id', options.campaign_id);
+  }
+
+  const { data, error } = await query;
+  if (error) {
+    return { ok: false, error: 'Failed to list assignments.', status: 500 };
+  }
+  return {
+    ok: true,
+    value: (data ?? []).map((row) => mapRow(row as Record<string, unknown>)),
+  };
+}
+
+export async function getAssignment(
+  id: string,
+): Promise<ServiceResult<AffiliateCampaignRecord>> {
+  if (!isUuid(id)) {
+    return { ok: false, error: 'Assignment not found.', status: 404 };
+  }
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('affiliate_campaigns')
+    .select(SELECT_COLS)
+    .eq('id', id)
+    .maybeSingle();
+  if (error) {
+    return { ok: false, error: 'Failed to load assignment.', status: 500 };
+  }
+  if (!data) {
+    return { ok: false, error: 'Assignment not found.', status: 404 };
+  }
+  return { ok: true, value: mapRow(data as Record<string, unknown>) };
+}
+
+export async function upsertAssignment(
+  input: unknown,
+  actorId: string,
+): Promise<ServiceResult<AffiliateCampaignRecord>> {
+  const parsed = validateAffiliateCampaignWrite(input);
+  if (!parsed.ok) {
+    return { ok: false, error: parsed.error, status: 400 };
+  }
+  const refError = await assertRefs(
+    parsed.value.affiliate_id,
+    parsed.value.campaign_id,
+  );
+  if (refError) {
+    return { ok: false, error: refError, status: 400 };
+  }
+
+  const now = new Date().toISOString();
+  const existing = await supabasePair(parsed.value.affiliate_id, parsed.value.campaign_id);
+  const payload = {
+    ...parsed.value,
+    activated_at:
+      parsed.value.status === 'active'
+        ? (existing?.activated_at ?? now)
+        : (existing?.activated_at ?? null),
+    deactivated_at: parsed.value.status === 'inactive' ? now : null,
+  };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('affiliate_campaigns')
+    .upsert(payload, { onConflict: 'affiliate_id,campaign_id' })
+    .select(SELECT_COLS)
+    .maybeSingle();
+
+  if (error || !data) {
+    return { ok: false, error: 'Failed to save assignment.', status: 500 };
+  }
+
+  const auditError = await writeAudit(
+    actorId,
+    parsed.value.status === 'active'
+      ? 'affiliate_campaign.assign'
+      : 'affiliate_campaign.unassign',
+    data.id,
+    {
+      affiliate_id: data.affiliate_id,
+      campaign_id: data.campaign_id,
+      status: data.status,
+    },
+  );
+  if (auditError) {
+    return {
+      ok: false,
+      error: 'Assignment saved but audit log failed.',
+      status: 500,
+    };
+  }
+
+  return { ok: true, value: mapRow(data as Record<string, unknown>) };
+}
+
+export async function setAssignmentStatus(
+  id: string,
+  status: string,
+  actorId: string,
+): Promise<ServiceResult<AffiliateCampaignRecord>> {
+  const existing = await getAssignment(id);
+  if (!existing.ok) return existing;
+  return upsertAssignment(
+    {
+      ...existing.value,
+      status,
+    },
+    actorId,
+  );
+}
