@@ -15,10 +15,17 @@ describe('admin auth route guards', () => {
     expect(isPublicPath('/api/v1/integration/lead-events')).toBe(true);
   });
 
+  it('allows public rotator redirect paths without session cookies', () => {
+    expect(isPublicPath('/r')).toBe(true);
+    expect(isPublicPath('/r/us-offers')).toBe(true);
+  });
+
   it('blocks protected application paths', () => {
     expect(isPublicPath('/dashboard')).toBe(false);
     expect(isPublicPath('/')).toBe(false);
     expect(isPublicPath('/system/settings')).toBe(false);
     expect(isPublicPath('/api/affiliates')).toBe(false);
+    expect(isPublicPath('/rotators')).toBe(false);
+    expect(isPublicPath('/api/rotators')).toBe(false);
   });
 });

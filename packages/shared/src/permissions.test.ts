@@ -19,4 +19,10 @@ describe('permission model', () => {
     );
     expect(() => assertServerPermission('admin', 'admin.access')).not.toThrow();
   });
+
+  it('grants rotator management to admins only', () => {
+    expect(roleHasPermission('admin', 'rotators.manage')).toBe(true);
+    expect(roleHasPermission('super_admin', 'rotators.manage')).toBe(true);
+    expect(roleHasPermission('affiliate', 'rotators.manage')).toBe(false);
+  });
 });

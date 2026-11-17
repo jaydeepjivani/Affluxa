@@ -25,6 +25,10 @@
 | ADR-021 | Tracking-link `affiliate_id`/`campaign_id` are locked server-side; client extras cannot retarget attribution. | Approved (M03.5) |
 | ADR-022 | Postback URL templates are https-only with SSRF/private-host rejection; secrets never returned after write; dispatch retries are idempotent. | Approved (M03.6/M03.7) |
 | ADR-023 | Until M05, affiliate postback/link self-service is deferred; admin manages postbacks/tracking links via `leads.manage`. | Approved (M03; provisional) |
+| ADR-024 | Rotator destination selection uses Smooth Weighted Round Robin with persisted per-destination `current_weight`. | Approved (M04.4) |
+| ADR-025 | Rotator destination macros are an allow-list; unknown macros fail closed; rendered values are URL-encoded. | Approved (M04.2) |
+| ADR-026 | Local/CI rotator runtime may use in-memory `RotatorMemoryStore` when live Supabase is unavailable; production uses migrations + service role for redirects/caps (extends ADR-019). | Approved (M04; environmental) |
+| ADR-027 | Public rotator redirects are served at `/r/{slug}` without admin session cookies; destination URLs must remain https-only. | Approved (M04.3/M04.8) |
 
 ## Decisions requiring technical confirmation during implementation
 - Final currency precision and payout ledger semantics.
