@@ -1,8 +1,8 @@
 # Module Status
 | Module | Name | Status | Completed tasks | PRs | Blockers |
 |---|---|---|---|---|---|
-| M01 | Foundation & System Configuration | Closed | 8/8 Closed (all PRs merged) | #1 #2 #4–#9 | Live DB/Auth/RLS/storage verification still needs Docker/Supabase credentials |
-| M02 | Admin Management | Not Started | 0/6 | — | — |
+| M01 | Foundation & System Configuration | Ready to Merge | 7/8 Merged (#1 #2 #4–#8); 1/8 open (#9) | #1 #2 #4–#9 | Docker/Supabase credentials needed for live DB/Auth/RLS/storage |
+| M02 | Admin Management | In Progress | 0/6 Closed; M02.1 Ready to Merge | #11 | Live invite/reset needs Supabase service role + Auth email |
 | M03 | Lead & Tracking Management | Not Started | 0/8 | — | — |
 | M04 | Dynamic Link Rotator | Not Started | 0/8 | — | — |
 | M05 | Affiliate Portal | Not Started | 0/8 | — | — |

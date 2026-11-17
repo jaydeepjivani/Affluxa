@@ -19,7 +19,8 @@ Affiliates intentionally lack `leads.read` / `leads.manage` (ADR-002).
 |---|---|---|
 | `profiles` | self read/update (non-privileged cols) | all |
 | `affiliate_companies` | own company read | full |
-| `admin_audit_logs` | none | read |
+| `affiliate_admin_notes` | **none** | full (M02.1) |
+| `admin_audit_logs` | none | read; insert own actor rows (M02.1) |
 | `lead_projections` | **none** | read |
 
 `anon` has no table privileges. `FORCE ROW LEVEL SECURITY` is enabled on identity/lead tables.
