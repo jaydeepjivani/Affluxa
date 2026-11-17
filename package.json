@@ -4,9 +4,12 @@
   "private": true,
   "description": "AFFLUXA affiliate performance and lead distribution platform",
   "scripts": {
-    "test": "node --test tests/baseline/*.test.js tests/migrations/*.test.js",
+    "test": "node --test tests/baseline/*.test.js tests/migrations/*.test.js && pnpm --filter admin test && pnpm --filter affiliate test",
     "test:baseline": "node --test tests/baseline/*.test.js",
-    "test:migrations": "node --test tests/migrations/*.test.js"
+    "test:migrations": "node --test tests/migrations/*.test.js",
+    "lint": "pnpm --filter admin lint",
+    "typecheck": "pnpm --filter admin typecheck && pnpm --filter affiliate typecheck",
+    "build": "pnpm --filter admin build"
   },
   "engines": {
     "node": ">=20"
