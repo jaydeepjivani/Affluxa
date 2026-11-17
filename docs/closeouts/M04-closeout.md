@@ -3,8 +3,9 @@
 - Module: M04
 - Tasks: M04.1–M04.8
 - PR: https://github.com/jaydeepjivani/Affluxa/pull/22
-- Final status: Closed — PR Ready for Merge
+- Final status: Closed — Merged
 - Closeout date: 2026-11-17 (Asia/Calcutta)
+- Merged: https://github.com/jaydeepjivani/Affluxa/pull/22 (confirmed on main)
 
 ## Delivered
 - Rotator schema, admin CRUD, macros, SWRR selection, caps, fallback, analytics, public `/r/[slug]`
@@ -17,8 +18,7 @@
 - No unresolved Critical/High/Medium code findings
 - Required local checks pass (`test`, `typecheck`, `build`)
 - Tracker/decision log updated
-- Module marked **Closed — PR Ready for Merge**; merge remains human-controlled (ADR-012)
+- Module marked **Closed**; PR #22 merged on main (GitHub-confirmed)
 
 ## Remaining actions
-1. Human merge of PR #22 when authorized
-2. Live Supabase migration apply when credentials/Docker available (existing BLOCKERS / ADR-019/026)
+1. Live Supabase migration apply when credentials/Docker available (existing BLOCKERS / ADR-019/026)
