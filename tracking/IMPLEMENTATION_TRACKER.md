@@ -7,7 +7,7 @@ Use statuses: Not Started, In Progress, Implemented, In Review, Changes Required
 | M01.1 — Repository discovery and technical baseline | M01 | Ready to Merge | See module specification | https://github.com/jaydeepjivani/Affluxa/pull/1 | Baseline docs + `tests/baseline`; `npm test` 5/5; review findings resolved |
 | M01.2 — Supabase environment and schema foundation | M01 | Ready to Merge | M01.1 | https://github.com/jaydeepjivani/Affluxa/pull/2 | Migrations + RLS defaults; `npm test` 10/10; live apply blocked (no Docker) |
 | M01.3 — Authentication and session lifecycle | M01 | Ready to Merge | M01.2 | https://github.com/jaydeepjivani/Affluxa/pull/4 | Admin auth+middleware; affiliate session gate; `pnpm test` + admin build; live Auth E2E blocked |
-| M01.4 — Roles, permissions and RLS foundation | M01 | In Review | M01.3 | TBD | Permission catalog + lead deny RLS; `pnpm test`; live multi-identity pending |
+| M01.4 — Roles, permissions and RLS foundation | M01 | Ready to Merge | M01.3 | https://github.com/jaydeepjivani/Affluxa/pull/5 | Permission catalog + lead deny RLS; `pnpm test`; live multi-identity pending |
 | M01.5 — System configuration data model and APIs | M01 | Not Started | See module specification | — | — |
 | M01.6 — Branding assets and theme engine | M01 | Not Started | See module specification | — | — |
 | M01.7 — Global layout and reusable UI foundation | M01 | Not Started | See module specification | — | — |
