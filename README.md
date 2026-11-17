@@ -24,9 +24,12 @@ AFFLUXA is a white-label affiliate and lead-exchange management platform with:
 
 ## Baseline checks
 ```bash
+pnpm install
 pnpm test
-# or: npm test
+pnpm --filter admin build
 ```
+
+Foundation setup runbook: `docs/baseline/SETUP_RUNBOOK.md`.
 
 ## One-prompt workflow
 Save/use `prompts/Execute-Module.md` in your coding agent. Your input can be just:
