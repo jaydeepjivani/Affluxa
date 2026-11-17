@@ -78,5 +78,8 @@ FROM public.leads;
 COMMENT ON VIEW public.lead_projections_canonical IS
   'M03.1 compatibility projection over public.leads. Prefer querying leads directly. Affiliates have no SELECT.';
 
+-- Views do not inherit table RLS; deny direct client access explicitly.
+REVOKE ALL ON TABLE public.lead_projections_canonical FROM PUBLIC, anon, authenticated;
+
 COMMENT ON TABLE public.lead_projections IS
   'Legacy M01.4 stub. Canonical synchronized leads live in public.leads (M09/M03). Do not write new code against this stub.';

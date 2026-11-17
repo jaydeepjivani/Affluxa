@@ -18,14 +18,14 @@ Use statuses: Not Started, In Progress, Implemented, In Review, Changes Required
 | M02.4 — Affiliate-campaign assignment | M02 | Merged | M02.2 + affiliate_companies | https://github.com/jaydeepjivani/Affluxa/pull/15 | Merged 2026-11-17; active-assignment RLS + audited upsert |
 | M02.5 — Campaign parameter configuration | M02 | Merged | M02.2/M02.3 | https://github.com/jaydeepjivani/Affluxa/pull/16 | Merged 2026-11-17; profiles/mappings + reserved key guards |
 | M02.6 — Admin management UX and audit | M02 | Merged | M02.1–M02.5 | https://github.com/jaydeepjivani/Affluxa/pull/17 | Merged 2026-11-17; pagination, confirmations, audit explorer |
-| M03.1 — Canonical lead projection schema | M03 | Not Started | See module specification | — | — |
-| M03.2 — Lead synchronization read model | M03 | Not Started | See module specification | — | — |
-| M03.3 — Admin lead list and filters | M03 | Not Started | See module specification | — | — |
-| M03.4 — Lead detail and dynamic fields | M03 | Not Started | See module specification | — | — |
-| M03.5 — Tracking link generation | M03 | Not Started | See module specification | — | — |
-| M03.6 — Postback configuration and macros | M03 | Not Started | See module specification | — | — |
-| M03.7 — Postback dispatch and logs | M03 | Not Started | See module specification | — | — |
-| M03.8 — Lead/tracking regression and closeout | M03 | Not Started | See module specification | — | — |
+| M03.1 — Canonical lead projection schema | M03 | Ready to Merge | M01/M02 + M09 leads schema | https://github.com/jaydeepjivani/Affluxa/pull/20 | Indexes + filter logs; closeout M03.1 |
+| M03.2 — Lead synchronization read model | M03 | Ready to Merge | M03.1 / M09 ingest | https://github.com/jaydeepjivani/Affluxa/pull/20 | Admin filters + filter log append |
+| M03.3 — Admin lead list and filters | M03 | Ready to Merge | M03.2 | https://github.com/jaydeepjivani/Affluxa/pull/20 | `/leads` + `/api/leads`; no affiliate routes |
+| M03.4 — Lead detail and dynamic fields | M03 | Ready to Merge | M03.3 | https://github.com/jaydeepjivani/Affluxa/pull/20 | Detail UI; audited PII view |
+| M03.5 — Tracking link generation | M03 | Ready to Merge | M02 campaigns/affiliates | https://github.com/jaydeepjivani/Affluxa/pull/20 | Locked attribution (ADR-021) |
+| M03.6 — Postback configuration and macros | M03 | Ready to Merge | M03.5 | https://github.com/jaydeepjivani/Affluxa/pull/20 | SSRF-safe templates; secrets redacted |
+| M03.7 — Postback dispatch and logs | M03 | Ready to Merge | M03.6 | https://github.com/jaydeepjivani/Affluxa/pull/20 | Idempotent dispatch + searchable logs |
+| M03.8 — Lead/tracking regression and closeout | M03 | Ready to Merge | M03.1–M03.7 | https://github.com/jaydeepjivani/Affluxa/pull/20 | Review+closeout complete; live DB blocker open |
 | M04.1 — Rotator data model and admin CRUD | M04 | Not Started | See module specification | — | — |
 | M04.2 — Dynamic macro and parameter mapping | M04 | Not Started | See module specification | — | — |
 | M04.3 — Redirect and click attribution engine | M04 | Not Started | See module specification | — | — |

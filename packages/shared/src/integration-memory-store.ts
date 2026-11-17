@@ -28,6 +28,15 @@ type PayoutHistory = {
   occurred_at: string;
 };
 
+type FilterLog = {
+  lead_id: string;
+  integration_id: string;
+  event_id: string;
+  filter_reason: string;
+  occurred_at: string;
+  metadata?: Record<string, unknown>;
+};
+
 type CapKey = string;
 type WhatsAppKey = string;
 
@@ -41,6 +50,7 @@ export class MemoryIntegrationStore implements IntegrationIngestStore {
   leads = new Map<string, LeadProjection>();
   statusHistory: StatusHistory[] = [];
   payoutHistory: PayoutHistory[] = [];
+  filterLogs: FilterLog[] = [];
   requestLogs: RequestLogRecord[] = [];
   acceptedCaps = new Map<CapKey, true>();
   whatsappQueue = new Map<WhatsAppKey, true>();
@@ -104,6 +114,15 @@ export class MemoryIntegrationStore implements IntegrationIngestStore {
 
   async appendPayoutHistory(entry: PayoutHistory): Promise<void> {
     this.payoutHistory.push(entry);
+  }
+
+  async appendFilterLog(entry: FilterLog): Promise<void> {
+    const dup = this.filterLogs.some(
+      (row) =>
+        row.integration_id === entry.integration_id &&
+        row.event_id === entry.event_id,
+    );
+    if (!dup) this.filterLogs.push(entry);
   }
 
   async applyAcceptedCap(input: {

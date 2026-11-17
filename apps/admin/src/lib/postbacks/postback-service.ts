@@ -253,6 +253,8 @@ export async function dispatchPostback(input: {
     const response = await fetcher(plan.request_url, {
       method: config.http_method,
       headers,
+      // Prevent open-redirect SSRF after macro render (ADR-022).
+      redirect: 'error',
     });
     const bodyText = (await response.text()).slice(0, 500);
     const latency_ms = Date.now() - started;

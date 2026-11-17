@@ -30,10 +30,22 @@ declare global {
 }
 
 export function getLeadFilterLogs(): LeadFilterLog[] {
+  // Prefer filter logs written by the M09 ingest pipeline (lead.filtered).
+  const store = getRuntimeIntegrationStore();
+  const fromIngest = store.filterLogs.map((row, index) => ({
+    id: `filter-${row.lead_id}-${index}`,
+    lead_id: row.lead_id,
+    integration_id: row.integration_id,
+    event_id: row.event_id,
+    filter_reason: row.filter_reason,
+    occurred_at: row.occurred_at,
+    received_at: row.occurred_at,
+    metadata: row.metadata ?? {},
+  }));
   if (!globalThis.__affluxaLeadFilterLogs) {
     globalThis.__affluxaLeadFilterLogs = [];
   }
-  return globalThis.__affluxaLeadFilterLogs;
+  return [...fromIngest, ...globalThis.__affluxaLeadFilterLogs];
 }
 
 export function getPostbackConfigStore() {

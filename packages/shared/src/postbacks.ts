@@ -117,7 +117,14 @@ export function validatePostbackUrlTemplate(
     };
   }
 
-  // Reject credential-like query keys in the template itself.
+  // Reject credential-like query keys and macros in hostname (SSRF via macro expansion).
+  const hostMatch = raw.match(/^https:\/\/([^/?#]+)/i);
+  if (hostMatch && /\{[a-z0-9_]+\}/i.test(hostMatch[1])) {
+    return {
+      ok: false,
+      error: 'url_template hostname must not contain macros.',
+    };
+  }
   try {
     const url = new URL(substituted);
     for (const key of url.searchParams.keys()) {
@@ -133,6 +140,20 @@ export function validatePostbackUrlTemplate(
   }
 
   return { ok: true, value: raw };
+}
+
+/** Re-validate a fully rendered postback URL immediately before network I/O. */
+export function assertSafePostbackRequestUrl(
+  value: unknown,
+): { ok: true; value: string } | { ok: false; error: string } {
+  const validated = validateDestinationUrl(value);
+  if (!validated.ok) {
+    return {
+      ok: false,
+      error: validated.error.replace(/^destination_url/, 'request_url'),
+    };
+  }
+  return validated;
 }
 
 export function validatePostbackConfigWrite(
@@ -345,10 +366,20 @@ export function planPostbackDispatch(input: {
   }
 
   const request_url = renderPostbackUrl(input.config.url_template, input.context);
+  const safe = assertSafePostbackRequestUrl(request_url);
+  if (!safe.ok) {
+    return {
+      should_fire: false,
+      reason: `unsafe_url:${safe.error}`,
+      idempotency_key,
+      request_url: '',
+      request_url_redacted: '[blocked-unsafe-url]',
+    };
+  }
   return {
     should_fire: true,
     idempotency_key,
-    request_url,
-    request_url_redacted: redactPostbackUrl(request_url),
+    request_url: safe.value,
+    request_url_redacted: redactPostbackUrl(safe.value),
   };
 }

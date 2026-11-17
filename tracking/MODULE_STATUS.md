@@ -3,7 +3,7 @@
 |---|---|---|---|---|---|
 | M01 | Foundation & System Configuration | Closed | 8/8 Merged (#1 #2 #4–#9) | #1 #2 #4–#9 | Live DB/Auth/RLS/storage verification still needs Docker/Supabase credentials |
 | M02 | Admin Management | Closed | 6/6 Merged (#11 #12 #13 #15 #16 #17) | #11 #12 #13 #15 #16 #17 | Live DB/Auth still blocked for invite/migration apply |
-| M03 | Lead & Tracking Management | Not Started | 0/8 | — | — |
+| M03 | Lead & Tracking Management | Closed — PR Ready for Merge | 8/8 Ready to Merge | #20 | Live Supabase persistence deferred (ADR-019 / BLOCKERS) |
 | M04 | Dynamic Link Rotator | Not Started | 0/8 | — | — |
 | M05 | Affiliate Portal | Not Started | 0/8 | — | — |
 | M06 | WhatsApp Notification System | Not Started | 0/8 | — | — |

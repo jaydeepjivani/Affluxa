@@ -22,6 +22,7 @@ describe('M03 lead/tracking/postback migrations', () => {
     assert.match(sql, /USING \(public\.is_admin\(\)\)/);
     assert.doesNotMatch(sql, /current_affiliate_id/);
     assert.match(sql, /lead_projections_canonical/);
+    assert.match(sql, /REVOKE ALL ON TABLE public\.lead_projections_canonical/);
   });
 
   it('creates tracking link generation table with admin RLS', () => {
