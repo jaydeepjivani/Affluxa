@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Source_Sans_3, Source_Serif_4 } from 'next/font/google';
+import '@affluxa/ui/tokens.css';
 import './globals.css';
 
 const sans = Source_Sans_3({

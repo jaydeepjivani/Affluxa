@@ -1,0 +1,17 @@
+:root {
+  --affluxa-space-1: 0.25rem;
+  --affluxa-space-2: 0.5rem;
+  --affluxa-space-3: 0.75rem;
+  --affluxa-space-4: 1rem;
+  --affluxa-space-6: 1.5rem;
+  --affluxa-radius: 0.5rem;
+  --affluxa-font-sans: var(--font-sans), "Source Sans 3", sans-serif;
+  --affluxa-font-display: var(--font-serif), "Source Serif 4", serif;
+  --affluxa-color-bg: var(--brand-background, #f4efe6);
+  --affluxa-color-ink: var(--brand-text, #142019);
+  --affluxa-color-muted: #4d5c54;
+  --affluxa-color-primary: var(--brand-primary, #2f6b4f);
+  --affluxa-color-danger: #8a2f2f;
+  --affluxa-color-border: rgba(20, 32, 25, 0.14);
+  --affluxa-shadow: 0 18px 40px rgba(0, 0, 0, 0.18);
+}
