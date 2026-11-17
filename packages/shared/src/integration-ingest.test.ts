@@ -208,4 +208,29 @@ describe('integration ingest pipeline', () => {
     });
     expect(assertNoSecretsInLogPayload(redacted)).toBe(true);
   });
+
+  it('appends immutable filter logs for filtered projections (M03.1/M03.4)', async () => {
+    const { store, secret, keyId } = seedStore();
+    const payload = {
+      event_id: 'evt_filter_1',
+      event_type: 'lead.filtered',
+      occurred_at: '2026-11-17T11:00:00+05:30',
+      lead: {
+        external_lead_id: 'LEAD-FILTER',
+        status: 'filtered',
+        filter_reason: 'region_blocked',
+        fields: {},
+        metadata: {},
+      },
+    };
+    const rawBody = JSON.stringify(payload);
+    const result = await handleLeadSync(store, {
+      ...authHeaders(secret, keyId, 'req-filter-1', rawBody),
+      rawBody,
+      parsedBody: payload,
+    });
+    expect(result.status).toBe(201);
+    expect(store.filterLogs).toHaveLength(1);
+    expect(store.filterLogs[0]?.filter_reason).toBe('region_blocked');
+  });
 });

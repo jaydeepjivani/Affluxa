@@ -103,6 +103,14 @@ export interface IntegrationIngestStore {
     currency: string | null;
     occurred_at: string;
   }): Promise<void>;
+  appendFilterLog(entry: {
+    lead_id: string;
+    integration_id: string;
+    event_id: string;
+    filter_reason: string;
+    occurred_at: string;
+    metadata?: Record<string, unknown>;
+  }): Promise<void>;
   applyAcceptedCap(input: {
     integration_id: string;
     event_id: string;
@@ -212,6 +220,18 @@ async function applyDownstream(
       occurred_at: lead.last_event_occurred_at ?? store.nowIso(),
     });
     result.payout = 'updated';
+  }
+
+  // Record immutable filter reasons only while the projection is filtered.
+  if (lead.status === 'filtered' && lead.filter_reason) {
+    await store.appendFilterLog({
+      lead_id: lead.id,
+      integration_id: integrationId,
+      event_id: eventId,
+      filter_reason: lead.filter_reason,
+      occurred_at: lead.last_event_occurred_at ?? store.nowIso(),
+      metadata: { event_type: eventType },
+    });
   }
 
   return result;

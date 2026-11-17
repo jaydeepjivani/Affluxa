@@ -1,0 +1,125 @@
+import { buildTrackingLink } from '@affluxa/shared';
+import { createClient } from '@/lib/supabase/server';
+import { getTrackingLinkStore } from '@/lib/leads/lead-runtime-store';
+
+type ServiceResult<T> =
+  | { ok: true; value: T }
+  | { ok: false; error: string; status?: number };
+
+export type TrackingLinkRecord = {
+  id: string;
+  affiliate_id: string;
+  campaign_id: string;
+  landing_page_id: string | null;
+  base_url: string;
+  generated_url: string;
+  click_id: string;
+  params: Record<string, string>;
+  created_by: string | null;
+  created_at: string;
+};
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+async function writeAudit(
+  actorId: string,
+  action: string,
+  resourceId: string,
+  metadata: Record<string, unknown> = {},
+): Promise<void> {
+  try {
+    const supabase = await createClient();
+    await supabase.from('admin_audit_logs').insert({
+      actor_id: actorId,
+      action,
+      resource_type: 'tracking_link',
+      resource_id: resourceId,
+      metadata,
+    });
+  } catch {
+    // best-effort when DB unavailable
+  }
+}
+
+export async function listTrackingLinks(options?: {
+  affiliate_id?: string;
+  campaign_id?: string;
+}): Promise<ServiceResult<TrackingLinkRecord[]>> {
+  let rows = [...getTrackingLinkStore()].sort(
+    (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at),
+  );
+  if (options?.affiliate_id) {
+    if (!UUID_RE.test(options.affiliate_id)) {
+      return { ok: false, error: 'affiliate_id must be a valid UUID.', status: 400 };
+    }
+    rows = rows.filter((row) => row.affiliate_id === options.affiliate_id);
+  }
+  if (options?.campaign_id) {
+    if (!UUID_RE.test(options.campaign_id)) {
+      return { ok: false, error: 'campaign_id must be a valid UUID.', status: 400 };
+    }
+    rows = rows.filter((row) => row.campaign_id === options.campaign_id);
+  }
+  return { ok: true, value: rows };
+}
+
+export async function generateTrackingLink(
+  input: unknown,
+  actorId: string,
+): Promise<ServiceResult<TrackingLinkRecord>> {
+  if (!input || typeof input !== 'object') {
+    return { ok: false, error: 'Payload must be an object.', status: 400 };
+  }
+  const data = input as Record<string, unknown>;
+  const affiliate_id = String(data.affiliate_id ?? '').trim();
+  const campaign_id = String(data.campaign_id ?? '').trim();
+  const base_url = String(data.base_url ?? '').trim();
+  const landing_page_id =
+    data.landing_page_id == null || data.landing_page_id === ''
+      ? null
+      : String(data.landing_page_id).trim();
+
+  // Tamper resistance: ignore any client-supplied override of identity via extra.
+  const built = buildTrackingLink({
+    base_url,
+    affiliate_id,
+    campaign_id,
+    click_id: data.click_id == null ? null : String(data.click_id),
+    sub1: data.sub1 == null ? null : String(data.sub1),
+    sub2: data.sub2 == null ? null : String(data.sub2),
+    sub3: data.sub3 == null ? null : String(data.sub3),
+    sub4: data.sub4 == null ? null : String(data.sub4),
+    sub5: data.sub5 == null ? null : String(data.sub5),
+    source: data.source == null ? null : String(data.source),
+    extra:
+      data.extra && typeof data.extra === 'object'
+        ? (data.extra as Record<string, string>)
+        : undefined,
+  });
+  if (!built.ok) {
+    return { ok: false, error: built.error, status: 400 };
+  }
+
+  const store = getTrackingLinkStore();
+  const record: TrackingLinkRecord = {
+    id: crypto.randomUUID(),
+    affiliate_id,
+    campaign_id,
+    landing_page_id:
+      landing_page_id && UUID_RE.test(landing_page_id) ? landing_page_id : null,
+    base_url,
+    generated_url: built.value.url,
+    click_id: built.value.click_id,
+    params: built.value.params,
+    created_by: actorId,
+    created_at: new Date().toISOString(),
+  };
+  store.unshift(record);
+  await writeAudit(actorId, 'tracking_link.generate', record.id, {
+    affiliate_id,
+    campaign_id,
+    click_id: record.click_id,
+  });
+  return { ok: true, value: record };
+}

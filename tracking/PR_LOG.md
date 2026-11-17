@@ -17,3 +17,4 @@
 | M02.5 | cursor/m02-5-campaign-params-5384 | https://github.com/jaydeepjivani/Affluxa/pull/16 | Review Passed | No Critical/High/Medium open | Ready to Merge | docs/closeouts/M02.5-closeout.md |
 | M02.6 | cursor/m02-6-admin-ux-audit-5384 | https://github.com/jaydeepjivani/Affluxa/pull/17 | Review Passed | No Critical/High/Medium open | Ready to Merge (stacked on #16) | docs/closeouts/M02.6-closeout.md / M02-closeout.md |
 | M09.1–M09.10 | cursor/m09-lead-ingestion-api-760a | https://github.com/jaydeepjivani/Affluxa/pull/19 | Review Passed | F1 High secret-in-URL fixed; F2/F3 Medium fixed; F4 live DB accepted blocker | Ready to Merge (unmerged) | docs/closeouts/M09-closeout.md + M09.1–M09.10 |
+| M03.1–M03.8 | cursor/m03-lead-tracking-management-df9f | https://github.com/jaydeepjivani/Affluxa/pull/20 | Review Passed | High SSRF + Medium filter logs fixed | Ready to Merge (unmerged) | docs/closeouts/M03-closeout.md + M03.1–M03.8 |
