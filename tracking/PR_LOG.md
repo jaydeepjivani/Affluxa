@@ -9,3 +9,4 @@
 | M01.5 | cursor/m01-5-system-config-bb09 | https://github.com/jaydeepjivani/Affluxa/pull/6 | Review Passed | Live settings API blocked without DB | Ready to Merge (unmerged; stacked on #5) | docs/closeouts/M01.5-closeout.md |
 | M01.6 | cursor/m01-6-branding-theme-bb09 | https://github.com/jaydeepjivani/Affluxa/pull/7 | Review Passed | Live storage upload blocked without Supabase | Ready to Merge (unmerged; stacked on #6) | docs/closeouts/M01.6-closeout.md |
 | M01.7 | cursor/m01-7-ui-foundation-bb09 | https://github.com/jaydeepjivani/Affluxa/pull/8 | Review Passed | None material | Ready to Merge (unmerged; stacked on #7) | docs/closeouts/M01.7-closeout.md |
+| M01.8 | cursor/m01-8-foundation-closeout-bb09 | https://github.com/jaydeepjivani/Affluxa/pull/9 | Review Passed | Live verification Medium blocker retained | Ready to Merge (unmerged; stacked on #8) | docs/closeouts/M01.8-closeout.md / M01-closeout.md |
