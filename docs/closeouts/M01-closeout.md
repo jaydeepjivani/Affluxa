@@ -23,10 +23,9 @@
 | No unresolved Critical/High | Yes in code; Medium live-verification environmental blocker open |
 | Required checks | `pnpm test` + admin build locally; GitHub Actions added |
 | Tracker/decision log accurate | Updated |
-| PR ready for authorized merge | Stacked PRs Ready to Merge; unmerged |
+| PR ready for authorized merge | All foundation PRs merged to `main` |
 
 ## Genuine remaining actions for humans
 1. Provide Supabase staging credentials / Docker to clear live DB/Auth/RLS/storage blockers
-2. Merge stacked PRs in order (#1 → #2 → #4 → #5 → #6 → #7 → #8 → #9)
-3. Run `supabase db reset` / linked `db push` and execute `supabase/tests/rls_cross_affiliate.sql`
-4. Optionally migrate Next.js middleware → proxy convention
+2. Run `supabase db reset` / linked `db push` and execute `supabase/tests/rls_cross_affiliate.sql`
+3. Optionally migrate Next.js middleware → proxy convention
