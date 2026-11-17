@@ -6,3 +6,4 @@
 | M01.2 | cursor/m01-2-supabase-schema-bb09 | https://github.com/jaydeepjivani/Affluxa/pull/2 | Review Passed | Live apply blocked documented; tracker URL fixed | Ready to Merge (unmerged; stacked on #1) | docs/closeouts/M01.2-closeout.md |
 | M01.3 | cursor/m01-3-auth-session-bb09 | https://github.com/jaydeepjivani/Affluxa/pull/4 | Review Passed | Middleware proxy deprecation noted; live Auth E2E blocked | Ready to Merge (unmerged; stacked on #2) | docs/closeouts/M01.3-closeout.md |
 | M01.4 | cursor/m01-4-rls-permissions-bb09 | https://github.com/jaydeepjivani/Affluxa/pull/5 | Review Passed | Live multi-identity deferred; static policy assertion fixed | Ready to Merge (unmerged; stacked on #4) | docs/closeouts/M01.4-closeout.md |
+| M01.5 | cursor/m01-5-system-config-bb09 | https://github.com/jaydeepjivani/Affluxa/pull/6 | Review Passed | Live settings API blocked without DB | Ready to Merge (unmerged; stacked on #5) | docs/closeouts/M01.5-closeout.md |

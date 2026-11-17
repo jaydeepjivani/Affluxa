@@ -1,0 +1,70 @@
+import {
+  DEFAULT_SYSTEM_SETTINGS,
+  validateSystemSettings,
+  type SystemSettings,
+} from '@affluxa/shared';
+import { createClient } from '@/lib/supabase/server';
+
+export async function getSystemSettings(): Promise<SystemSettings> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('system_settings')
+    .select(
+      'system_name, tagline, description, support_email, support_phone, website_url, copyright_text, footer_links, timezone, currency, date_format, number_format, language, theme_mode, maintenance_mode',
+    )
+    .eq('id', 1)
+    .maybeSingle();
+
+  if (error || !data) {
+    return DEFAULT_SYSTEM_SETTINGS;
+  }
+
+  const parsed = validateSystemSettings(data);
+  return parsed.ok ? parsed.value : DEFAULT_SYSTEM_SETTINGS;
+}
+
+export async function updateSystemSettings(
+  input: unknown,
+  actorId: string,
+): Promise<{ ok: true; value: SystemSettings } | { ok: false; error: string }> {
+  const parsed = validateSystemSettings(input);
+  if (!parsed.ok) {
+    return parsed;
+  }
+
+  const supabase = await createClient();
+  const { data: current } = await supabase
+    .from('system_settings')
+    .select('*')
+    .eq('id', 1)
+    .maybeSingle();
+
+  if (current) {
+    await supabase.from('system_settings_history').insert({
+      actor_id: actorId,
+      snapshot: current,
+    });
+  }
+
+  const { error } = await supabase
+    .from('system_settings')
+    .update({
+      ...parsed.value,
+      published_at: new Date().toISOString(),
+    })
+    .eq('id', 1);
+
+  if (error) {
+    return { ok: false, error: 'Failed to persist system settings.' };
+  }
+
+  await supabase.from('admin_audit_logs').insert({
+    actor_id: actorId,
+    action: 'system_settings.update',
+    resource_type: 'system_settings',
+    resource_id: '1',
+    metadata: { keys: Object.keys(parsed.value) },
+  });
+
+  return { ok: true, value: parsed.value };
+}
