@@ -36,6 +36,8 @@ describe('M04 rotator migrations', () => {
     assert.match(sql, /v_is_fallback/);
     assert.match(sql, /RETURN 'cap_full'/);
     assert.match(sql, /rotator_daily_stats/);
-    assert.match(sql, /ON CONFLICT \(rotator_id, destination_id, business_date\) DO UPDATE/);
+    assert.match(sql, /pg_advisory_xact_lock/);
+    assert.match(sql, /p_occurred_at/);
+    assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.reserve_rotator_accepted_conversion/);
   });
 });

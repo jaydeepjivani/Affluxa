@@ -135,7 +135,16 @@ export function applyDestinationParamMappings(
     if (!rendered.ok) return rendered;
     // Values are already encodeURIComponent'd inside macros; decode once for
     // URLSearchParams which encodes again, avoiding double-encoding.
-    url.searchParams.set(key, decodeURIComponent(rendered.value));
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(rendered.value);
+    } catch {
+      return {
+        ok: false,
+        error: `macro template for ${key} produced an invalid percent-encoding.`,
+      };
+    }
+    url.searchParams.set(key, decoded);
   }
 
   return { ok: true, value: url.toString() };

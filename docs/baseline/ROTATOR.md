@@ -51,3 +51,10 @@ Route affiliate campaign traffic across admin-configured landing pages using Smo
 
 ## Integration with M09
 CI4 accepted events carrying `tracking.rotator_id` + `tracking.destination_id` + `tracking.click_id` invoke the extended reservation RPC / ingest side-effect. Sold events update sold analytics only.
+
+## Security notes (M04.8)
+- Destination URLs reuse landing-page `validateDestinationUrl` (https, no private/local hosts).
+- Public redirects refuse non-https targets.
+- Cap RPC uses transaction advisory locks and conditional counter updates to prevent overshoot.
+- Non-UUID rotator/destination IDs are skipped (no uncapped stub path).
+- `p_occurred_at` drives business-date so late accepted events retain original-day attribution.

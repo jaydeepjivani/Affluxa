@@ -26,14 +26,14 @@ Use statuses: Not Started, In Progress, Implemented, In Review, Changes Required
 | M03.6 — Postback configuration and macros | M03 | Ready to Merge | M03.5 | https://github.com/jaydeepjivani/Affluxa/pull/20 | SSRF-safe templates; secrets redacted |
 | M03.7 — Postback dispatch and logs | M03 | Ready to Merge | M03.6 | https://github.com/jaydeepjivani/Affluxa/pull/20 | Idempotent dispatch + searchable logs |
 | M03.8 — Lead/tracking regression and closeout | M03 | Ready to Merge | M03.1–M03.7 | https://github.com/jaydeepjivani/Affluxa/pull/20 | Review+closeout complete; live DB blocker open |
-| M04.1 — Rotator data model and admin CRUD | M04 | Not Started | See module specification | — | — |
-| M04.2 — Dynamic macro and parameter mapping | M04 | Not Started | See module specification | — | — |
-| M04.3 — Redirect and click attribution engine | M04 | Not Started | See module specification | — | — |
-| M04.4 — Weighted rotation and eligibility | M04 | Not Started | See module specification | — | — |
-| M04.5 — Global accepted-lead cap accounting | M04 | Not Started | See module specification | — | — |
-| M04.6 — Fallback behavior | M04 | Not Started | See module specification | — | — |
-| M04.7 — Rotator analytics and controls | M04 | Not Started | See module specification | — | — |
-| M04.8 — Rotator security, load and closeout | M04 | Not Started | See module specification | — | — |
+| M04.1 — Rotator data model and admin CRUD | M04 | Ready to Merge | M01/M02 landing pages | https://github.com/jaydeepjivani/Affluxa/pull/22 | Unique slug/weights/caps; closeout M04.1 |
+| M04.2 — Dynamic macro and parameter mapping | M04 | Ready to Merge | M04.1 | https://github.com/jaydeepjivani/Affluxa/pull/22 | Fail-closed macros; URL-encoded |
+| M04.3 — Redirect and click attribution engine | M04 | Ready to Merge | M04.1/M04.2 | https://github.com/jaydeepjivani/Affluxa/pull/22 | `/r/[slug]` + click attribution |
+| M04.4 — Weighted rotation and eligibility | M04 | Ready to Merge | M04.3 | https://github.com/jaydeepjivani/Affluxa/pull/22 | SWRR; capped/paused excluded |
+| M04.5 — Global accepted-lead cap accounting | M04 | Ready to Merge | M04.4 + M09 events | https://github.com/jaydeepjivani/Affluxa/pull/22 | Atomic/idempotent; concurrency tested |
+| M04.6 — Fallback behavior | M04 | Ready to Merge | M04.5 | https://github.com/jaydeepjivani/Affluxa/pull/22 | Fallback tracked; no regular-cap credit |
+| M04.7 — Rotator analytics and controls | M04 | Ready to Merge | M04.3–M04.6 | https://github.com/jaydeepjivani/Affluxa/pull/22 | Stats reconcile; pause/resume |
+| M04.8 — Rotator security, load and closeout | M04 | Ready to Merge | M04.1–M04.7 | https://github.com/jaydeepjivani/Affluxa/pull/22 | Review fixes; live DB blocker open |
 | M05.1 — Affiliate application shell and navigation | M05 | Not Started | See module specification | — | — |
 | M05.2 — Affiliate dashboard aggregates | M05 | Not Started | See module specification | — | — |
 | M05.3 — Campaign links and rotator links | M05 | Not Started | See module specification | — | — |

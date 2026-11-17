@@ -1,5 +1,7 @@
 /** M04.1 — Rotator data model types and admin write validation. */
 
+import { validateDestinationUrl } from './landing-pages';
+
 export const ROTATOR_STATUSES = ['draft', 'active', 'paused', 'archived'] as const;
 export type RotatorStatus = (typeof ROTATOR_STATUSES)[number];
 
@@ -257,21 +259,9 @@ export function validateRotatorDestinationWrite(
     return { ok: false, error: 'sort_order must be a non-negative integer.' };
   }
 
-  const destination_url = String(data.destination_url ?? '').trim();
-  if (!destination_url) {
-    return { ok: false, error: 'destination_url is required.' };
-  }
-  if (destination_url.length > 2048) {
-    return { ok: false, error: 'destination_url must be at most 2048 characters.' };
-  }
-  try {
-    const url = new URL(destination_url);
-    if (url.protocol !== 'https:') {
-      return { ok: false, error: 'destination_url must use https.' };
-    }
-  } catch {
-    return { ok: false, error: 'destination_url must be a valid absolute URL.' };
-  }
+  const destination = validateDestinationUrl(data.destination_url);
+  if (!destination.ok) return destination;
+  const destination_url = destination.value;
 
   if (is_fallback && daily_cap != null) {
     return {

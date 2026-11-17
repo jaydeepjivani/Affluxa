@@ -7,7 +7,6 @@ import {
   type RotatorRecord,
   validateRotatorDestinationWrite,
   validateRotatorMacroTemplate,
-  validateRotatorWrite,
 } from '@affluxa/shared';
 import { createClient } from '@/lib/supabase/server';
 
@@ -114,17 +113,9 @@ export async function setRotatorStatus(
   status: string,
   actorId: string,
 ): Promise<ServiceResult<RotatorRecord>> {
-  const parsed = validateRotatorWrite({
-    name: 'x',
-    slug: 'x',
-    status,
-    timezone: 'UTC',
-  });
-  // Reuse status enum via a lightweight check:
   if (!['draft', 'active', 'paused', 'archived'].includes(status)) {
     return { ok: false, error: 'status is invalid.', status: 400 };
   }
-  void parsed;
   const store = getRotatorMemoryStore();
   const result = store.setStatus(
     id,

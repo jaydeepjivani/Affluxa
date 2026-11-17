@@ -9,6 +9,7 @@ import {
   resolvePublicRedirect,
   setDestinationParams,
   upsertDestination,
+  validateDestinationPayload,
 } from './rotator-service';
 
 describe('M04 rotator admin service', () => {
@@ -67,7 +68,16 @@ describe('M04 rotator admin service', () => {
     expect(redirect.click_id.startsWith('clk_')).toBe(true);
   });
 
-  it('rejects invalid rotator payloads', () => {
+  it('rejects invalid rotator and private destination payloads', () => {
     expect(validateRotatorWrite({ name: '', slug: 'x' }).ok).toBe(false);
+    expect(
+      validateDestinationPayload({
+        rotator_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        landing_page_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+        label: 'x',
+        weight: 1,
+        destination_url: 'https://192.168.0.5/x',
+      }).ok,
+    ).toBe(false);
   });
 });

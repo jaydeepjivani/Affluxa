@@ -38,7 +38,7 @@ describe('M04.1 rotator validation', () => {
     expect(normalizeRotatorSlug(' Hello World ')).toBe('hello-world');
   });
 
-  it('enforces destination weight/cap/fallback rules', () => {
+  it('enforces destination weight/cap/fallback rules and blocks private hosts', () => {
     expect(
       validateRotatorDestinationWrite({
         rotator_id: rotatorId,
@@ -79,6 +79,16 @@ describe('M04.1 rotator validation', () => {
         label: 'Bad',
         weight: 1,
         destination_url: 'http://insecure.example.com',
+      }).ok,
+    ).toBe(false);
+
+    expect(
+      validateRotatorDestinationWrite({
+        rotator_id: rotatorId,
+        landing_page_id: landingId,
+        label: 'Private',
+        weight: 1,
+        destination_url: 'https://127.0.0.1/internal',
       }).ok,
     ).toBe(false);
   });

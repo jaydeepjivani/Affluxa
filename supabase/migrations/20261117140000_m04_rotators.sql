@@ -165,13 +165,17 @@ ALTER TABLE public.rotator_accepted_conversions
   ADD COLUMN IF NOT EXISTS is_fallback boolean NOT NULL DEFAULT false;
 
 -- Atomic accepted-cap reservation with daily counter bump (replaces M09 stub body).
+-- Drop prior stub signature so callers resolve to the hardened overload.
+DROP FUNCTION IF EXISTS public.reserve_rotator_accepted_conversion(uuid, text, text, text, text, text);
+
 CREATE OR REPLACE FUNCTION public.reserve_rotator_accepted_conversion(
   p_integration_id uuid,
   p_external_lead_id text,
   p_event_id text,
   p_rotator_id text,
   p_destination_id text,
-  p_click_id text DEFAULT NULL
+  p_click_id text DEFAULT NULL,
+  p_occurred_at timestamptz DEFAULT NULL
 )
 RETURNS text
 LANGUAGE plpgsql
@@ -187,28 +191,19 @@ DECLARE
   v_is_fallback boolean := false;
   v_daily_cap integer;
   v_accepted integer := 0;
+  v_event_at timestamptz;
 BEGIN
   IF p_rotator_id IS NULL OR length(trim(p_rotator_id)) = 0
      OR p_destination_id IS NULL OR length(trim(p_destination_id)) = 0 THEN
     RETURN 'skipped';
   END IF;
 
-  -- Prefer UUID identifiers from M04; tolerate opaque text IDs from early stubs.
+  -- M04 requires UUID rotator/destination IDs so daily caps can be enforced.
   BEGIN
     v_rotator_uuid := p_rotator_id::uuid;
     v_destination_uuid := p_destination_id::uuid;
   EXCEPTION WHEN invalid_text_representation THEN
-    INSERT INTO public.rotator_accepted_conversions (
-      integration_id, external_lead_id, event_id, rotator_id, destination_id, click_id
-    ) VALUES (
-      p_integration_id, p_external_lead_id, p_event_id, p_rotator_id, p_destination_id, p_click_id
-    )
-    ON CONFLICT DO NOTHING;
-    GET DIAGNOSTICS inserted = ROW_COUNT;
-    IF inserted > 0 THEN
-      RETURN 'counted';
-    END IF;
-    RETURN 'duplicate';
+    RETURN 'skipped';
   END;
 
   SELECT r.timezone, d.is_fallback, d.daily_cap
@@ -225,9 +220,23 @@ BEGIN
     RETURN 'skipped';
   END IF;
 
-  v_business_date := (timezone(v_timezone, timezone('utc', now())))::date;
+  v_event_at := COALESCE(p_occurred_at, timezone('utc', now()));
+  v_business_date := (timezone(v_timezone, v_event_at))::date;
 
-  SELECT COALESCE(accepted_count, 0) INTO v_accepted
+  -- Serialize concurrent accepted events for the same destination/business date.
+  PERFORM pg_advisory_xact_lock(
+    hashtext(v_rotator_uuid::text),
+    hashtext(v_destination_uuid::text || ':' || v_business_date::text)
+  );
+
+  INSERT INTO public.rotator_daily_stats (
+    rotator_id, destination_id, business_date, accepted_count, updated_at
+  ) VALUES (
+    v_rotator_uuid, v_destination_uuid, v_business_date, 0, timezone('utc', now())
+  )
+  ON CONFLICT (rotator_id, destination_id, business_date) DO NOTHING;
+
+  SELECT accepted_count INTO v_accepted
   FROM public.rotator_daily_stats
   WHERE rotator_id = v_rotator_uuid
     AND destination_id = v_destination_uuid
@@ -261,20 +270,29 @@ BEGIN
   )
   ON CONFLICT DO NOTHING;
 
-  INSERT INTO public.rotator_daily_stats AS s (
-    rotator_id, destination_id, business_date, accepted_count, updated_at
-  ) VALUES (
-    v_rotator_uuid, v_destination_uuid, v_business_date, 1, timezone('utc', now())
-  )
-  ON CONFLICT (rotator_id, destination_id, business_date) DO UPDATE
-    SET accepted_count = s.accepted_count + 1,
-        updated_at = timezone('utc', now());
+  UPDATE public.rotator_daily_stats
+    SET accepted_count = accepted_count + 1,
+        updated_at = timezone('utc', now())
+  WHERE rotator_id = v_rotator_uuid
+    AND destination_id = v_destination_uuid
+    AND business_date = v_business_date
+    AND (v_daily_cap IS NULL OR accepted_count < v_daily_cap);
+
+  IF NOT FOUND THEN
+    -- Extremely unlikely after FOR UPDATE, but fail closed if cap raced.
+    DELETE FROM public.rotator_accepted_conversions
+    WHERE integration_id = p_integration_id AND event_id = p_event_id;
+    DELETE FROM public.rotator_conversions
+    WHERE integration_id = p_integration_id AND event_id = p_event_id;
+    RETURN 'cap_full';
+  END IF;
 
   RETURN 'counted';
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.reserve_rotator_accepted_conversion(uuid, text, text, text, text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.reserve_rotator_accepted_conversion(uuid, text, text, text, text, text, timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.reserve_rotator_accepted_conversion(uuid, text, text, text, text, text, timestamptz) TO service_role;
 
 -- RLS: admin-only configuration; clicks/stats readable by admin.
 ALTER TABLE public.rotators ENABLE ROW LEVEL SECURITY;

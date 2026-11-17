@@ -45,4 +45,13 @@ describe('M04.2 rotator macros', () => {
       expect(url.searchParams.get('clk')).toBe('clk_abc');
     }
   });
+
+  it('fails closed on invalid percent-encoding in macro templates', () => {
+    const result = applyDestinationParamMappings(
+      'https://land.example.com/offer',
+      [{ param_key: 'x', macro_template: 'bad-%ZZ-value' }],
+      {},
+    );
+    expect(result.ok).toBe(false);
+  });
 });
