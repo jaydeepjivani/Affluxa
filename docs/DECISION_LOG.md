@@ -35,10 +35,14 @@
 | ADR-031 | WhatsApp template macros are an allow-list without customer PII macros by default; unknown macros fail closed. | Approved (M06.3) |
 | ADR-032 | Local/CI WhatsApp runtime may use in-memory `WhatsAppMemoryStore` when live Supabase is unavailable; production uses M06 migrations + service role (extends ADR-019). | Approved (M06; environmental) |
 | ADR-033 | GREEN-API webhooks authenticate with a shared secret (`X-Green-Api-Secret` or `Authorization: Bearer`); delivery statuses are `accepted` (API accept) ≠ `sent`/`delivered`/`read`/`failed`, with callback dedupe on `(provider_message_id, provider_event_id)`. | Approved (M06.6) |
+| ADR-034 | Settlement currency precision is 2 decimal places (matching `lead_payout_history`); amounts round half-up to 2 dp at generation/approval while invoice columns remain `numeric(18,4)`. | Approved (M07.1) |
+| ADR-035 | Generated settlement statement (`affiliate_invoices`) and affiliate-uploaded tax invoice (`affiliate_invoice_documents`) are separate artifacts. Monthly periods use calendar months in configured IANA timezone; unique references `INV-YYYYMM-####`; duplicate period generation is skipped unless force-regenerate on draft/awaiting_upload. | Approved (M07.1/M07.2) |
+| ADR-036 | Admin finance APIs require `invoices.manage`; affiliates remain owner-scoped via `affiliate.invoices.*` and RLS. Payment transitions append `invoice_payment_history`. | Approved (M07.4/M07.5) |
+| ADR-037 | Local/CI finance runtime may use in-memory `FinanceMemoryStore` when live Supabase is unavailable; production uses M07 migrations + service-role ledger aggregation (extends ADR-019). | Approved (M07; environmental) |
 
 ## Decisions requiring technical confirmation during implementation
-- Final currency precision and payout ledger semantics.
 - Exact hosting/runtime for the integration API and redirect engine (provider confirmation; ADR-014 is provisional).
 - Data retention, PII minimization and legal requirements.
 - Supabase project credentials / staging access for live migration and Auth E2E verification.
 - Production worker hosting (cron vs dedicated worker process) for `claim_notification_queue_batch` (ADR-014 provisional).
+- Live private invoice storage bucket provisioning and signed-URL TTL policy (path contract shipped in M07).

@@ -25,6 +25,11 @@ import {
   type PostbackLog,
 } from '@affluxa/shared';
 import {
+  syncPortalInvoices,
+  toInvoiceSummary,
+} from '@/lib/finance/finance-service';
+import { getFinanceRuntimeStore } from '@/lib/finance/runtime-store';
+import {
   createPostbackConfig,
   listPostbackConfigs,
   listPostbackLogs,
@@ -380,6 +385,14 @@ export async function listAffiliateNotificationDeliveries(
 export async function listAffiliateInvoices(
   sessionAffiliateId: string,
 ): Promise<ServiceResult<AffiliateInvoiceSummary[]>> {
+  // Prefer M07 finance store; fall back to portal stub rows (M05 compatibility).
+  const finance = getFinanceRuntimeStore();
+  const financeRows = finance.listInvoices({ affiliate_id: sessionAffiliateId });
+  if (financeRows.length > 0) {
+    syncPortalInvoices();
+    return { ok: true, value: financeRows.map(toInvoiceSummary) };
+  }
+
   const store = getAffiliatePortalStore();
   return {
     ok: true,
@@ -394,11 +407,30 @@ export async function uploadAffiliateInvoiceDocument(
   actorId: string,
   input: unknown,
 ): Promise<ServiceResult<{ storage_path: string; invoice_id: string }>> {
-  const store = getAffiliatePortalStore();
   if (!input || typeof input !== 'object') {
     return { ok: false, error: 'Payload must be an object.', status: 400 };
   }
   const invoiceId = String((input as Record<string, unknown>).invoice_id ?? '');
+
+  // M07 finance path when the invoice was generated into the finance store.
+  const finance = getFinanceRuntimeStore();
+  const financeInvoice = finance.getInvoice(invoiceId);
+  if (financeInvoice) {
+    const result = finance.uploadDocument(sessionAffiliateId, actorId, input);
+    if (!result.ok) {
+      return { ok: false, error: result.error, status: result.status };
+    }
+    syncPortalInvoices();
+    return {
+      ok: true,
+      value: {
+        storage_path: result.value.storage_path,
+        invoice_id: invoiceId,
+      },
+    };
+  }
+
+  const store = getAffiliatePortalStore();
   const invoice = store.invoices.find((row) => row.id === invoiceId);
   if (!invoice) {
     return { ok: false, error: 'Invoice not found.', status: 404 };

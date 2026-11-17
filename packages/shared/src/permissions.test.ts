@@ -33,6 +33,12 @@ describe('permission model', () => {
     expect(roleHasPermission('affiliate', 'notifications.read')).toBe(false);
   });
 
+  it('grants invoice management to admins only', () => {
+    expect(roleHasPermission('admin', 'invoices.manage')).toBe(true);
+    expect(roleHasPermission('super_admin', 'invoices.manage')).toBe(true);
+    expect(roleHasPermission('affiliate', 'invoices.manage')).toBe(false);
+  });
+
   it('grants affiliate portal self-service permissions without lead access', () => {
     expect(roleHasPermission('affiliate', 'affiliate.links.read')).toBe(true);
     expect(roleHasPermission('affiliate', 'affiliate.postbacks.manage_self')).toBe(
