@@ -32,3 +32,6 @@ export type Profile = {
 export function isAdminRole(role: AppRole): boolean {
   return role === 'admin' || role === 'super_admin';
 }
+
+export * from './permissions';
+
