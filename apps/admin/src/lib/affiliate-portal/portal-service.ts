@@ -17,6 +17,7 @@ import {
   type AffiliateDashboardAggregates,
   type AffiliateInvoiceSummary,
   type AffiliateMetricPeriod,
+  type AffiliateNotificationDeliverySummary,
   type AffiliateNotificationSettings,
   type AffiliateOwnLinks,
   type AffiliateProfileView,
@@ -49,6 +50,19 @@ function ensureOwnAffiliate(
   return { ok: true, value: true };
 }
 
+function hasActiveAssignment(
+  sessionAffiliateId: string,
+  campaignId: string,
+): boolean {
+  const store = getAffiliatePortalStore();
+  return store.assignments.some(
+    (row) =>
+      row.affiliate_id === sessionAffiliateId &&
+      row.campaign_id === campaignId &&
+      row.status === 'active',
+  );
+}
+
 export async function getAffiliateDashboard(
   sessionAffiliateId: string,
   periodRaw: string | null,
@@ -57,6 +71,28 @@ export async function getAffiliateDashboard(
     ? periodRaw
     : 'daily';
   const store = getAffiliatePortalStore();
+
+  // F6: Prefer SECURITY DEFINER RPC when live Supabase is configured.
+  if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    try {
+      const { createClient } = await import('@/lib/supabase/server');
+      const supabase = await createClient();
+      const { data, error } = await supabase.rpc('affiliate_dashboard_aggregates', {
+        p_period: period,
+        p_timezone: store.timezone,
+      });
+      if (!error && data) {
+        const privacy = assertAggregateOnly(data as Record<string, unknown>);
+        if (!privacy.ok) {
+          return { ok: false, error: privacy.error, status: 500 };
+        }
+        return { ok: true, value: data as AffiliateDashboardAggregates };
+      }
+    } catch {
+      // Fall through to in-memory ADR-019 path.
+    }
+  }
+
   const aggregates = aggregateAffiliateMetrics({
     affiliate_id: sessionAffiliateId,
     period,
@@ -136,13 +172,7 @@ export async function generateAffiliateTrackingLink(
   const data = input as Record<string, unknown>;
   const campaign_id = String(data.campaign_id ?? '').trim();
   const store = getAffiliatePortalStore();
-  const assigned = store.assignments.some(
-    (row) =>
-      row.affiliate_id === sessionAffiliateId &&
-      row.campaign_id === campaign_id &&
-      row.status === 'active',
-  );
-  if (!assigned) {
+  if (!hasActiveAssignment(sessionAffiliateId, campaign_id)) {
     return {
       ok: false,
       error: 'Campaign is not actively assigned to this affiliate.',
@@ -151,12 +181,11 @@ export async function generateAffiliateTrackingLink(
   }
 
   const campaign = store.campaigns.get(campaign_id);
+  // F9: ignore client base_url; only campaign/system allowlisted bases.
   const base_url =
-    String(data.base_url ?? '').trim() ||
     campaign?.tracking_base_url ||
     `${store.publicBaseUrl}/t/${campaign_id}`;
 
-  // Force session affiliate; ignore client affiliate_id tampering.
   return generateTrackingLink(
     {
       ...data,
@@ -204,6 +233,17 @@ export async function createAffiliatePostback(
   if (parsed.value.affiliate_id !== sessionAffiliateId) {
     return { ok: false, error: 'FORBIDDEN', status: 403 };
   }
+  // F4: campaign_id must be null or an active assignment.
+  if (
+    parsed.value.campaign_id &&
+    !hasActiveAssignment(sessionAffiliateId, parsed.value.campaign_id)
+  ) {
+    return {
+      ok: false,
+      error: 'campaign_id must be an active assignment for this affiliate.',
+      status: 403,
+    };
+  }
   const created = await createPostbackConfig(parsed.value, actorId);
   if (!created.ok) return created;
   return { ok: true, value: redactPostbackConfig(created.value) };
@@ -226,6 +266,21 @@ export async function updateAffiliatePostback(
   const ownership = ensureOwnAffiliate(sessionAffiliateId, current.affiliate_id);
   if (!ownership.ok) return ownership;
 
+  if (input && typeof input === 'object' && 'campaign_id' in input) {
+    const campaignId = (input as { campaign_id?: unknown }).campaign_id;
+    const normalized =
+      campaignId == null || campaignId === ''
+        ? null
+        : String(campaignId).trim();
+    if (normalized && !hasActiveAssignment(sessionAffiliateId, normalized)) {
+      return {
+        ok: false,
+        error: 'campaign_id must be an active assignment for this affiliate.',
+        status: 403,
+      };
+    }
+  }
+
   const updated = await updatePostbackConfig(
     postbackId,
     {
@@ -243,7 +298,6 @@ export async function listAffiliatePostbackLogs(
 ): Promise<ServiceResult<PostbackLog[]>> {
   const result = await listPostbackLogs({ affiliate_id: sessionAffiliateId });
   if (!result.ok) return result;
-  // Defense in depth: drop any log that somehow escaped affiliate filter.
   return {
     ok: true,
     value: result.value.filter(
@@ -293,7 +347,6 @@ export async function updateAffiliateNotificationSettings(
     updated_at: new Date().toISOString(),
   };
 
-  // Admin suspension and verification are preserved (cannot be client-cleared).
   const next: AffiliateNotificationSettings = {
     ...current,
     whatsapp_enabled: parsed.value.whatsapp_enabled,
@@ -308,7 +361,6 @@ export async function updateAffiliateNotificationSettings(
     ok: true,
     value: {
       ...toAffiliateNotificationView(next),
-      // Explicit for tests: suspended affiliates never effectively opt in.
       effective_opt_in: effectiveWhatsAppOptIn(next),
     },
   };
@@ -316,12 +368,11 @@ export async function updateAffiliateNotificationSettings(
 
 export async function listAffiliateNotificationDeliveries(
   sessionAffiliateId: string,
-): Promise<ServiceResult<unknown>> {
+): Promise<ServiceResult<AffiliateNotificationDeliverySummary[]>> {
   const store = getAffiliatePortalStore();
-  // Deliveries in the stub store are already affiliate-scoped by seed convention;
-  // filter by id prefix or return empty until M06 wires real logs.
-  const rows = store.notificationDeliveries.filter((row) =>
-    row.id.includes(sessionAffiliateId.slice(0, 8)),
+  // F8: filter by affiliate_id, never UUID prefix.
+  const rows = store.notificationDeliveries.filter(
+    (row) => row.affiliate_id === sessionAffiliateId,
   );
   return { ok: true, value: rows };
 }
@@ -456,12 +507,50 @@ export async function updateAffiliateProfile(
   });
 }
 
+/**
+ * F5: Password changes require live Supabase Auth. Never report success
+ * without provider confirmation.
+ */
 export async function changeAffiliatePassword(
   input: unknown,
 ): Promise<ServiceResult<{ ok: true }>> {
   const parsed = validatePasswordChange(input);
   if (!parsed.ok) return { ok: false, error: parsed.error, status: 400 };
-  // Actual Auth password update requires live Supabase credentials (BLOCKERS).
-  // Validation + contract are enforced here; runtime Auth call is deferred.
-  return { ok: true, value: { ok: true } };
+
+  if (
+    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  ) {
+    return {
+      ok: false,
+      error:
+        'PASSWORD_CHANGE_UNAVAILABLE: Supabase Auth is not configured in this environment.',
+      status: 503,
+    };
+  }
+
+  try {
+    const { createClient } = await import('@/lib/supabase/server');
+    const supabase = await createClient();
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email: (await supabase.auth.getUser()).data.user?.email ?? '',
+      password: parsed.value.current_password,
+    });
+    if (signInError) {
+      return { ok: false, error: 'current_password is incorrect.', status: 403 };
+    }
+    const { error } = await supabase.auth.updateUser({
+      password: parsed.value.new_password,
+    });
+    if (error) {
+      return { ok: false, error: error.message, status: 400 };
+    }
+    return { ok: true, value: { ok: true } };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'PASSWORD_CHANGE_FAILED',
+      status: 503,
+    };
+  }
 }

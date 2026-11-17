@@ -205,13 +205,14 @@ describe('affiliate portal service', () => {
     expect(record.generated_url).not.toContain(OTHER);
   });
 
-  it('scopes postbacks to the session affiliate', async () => {
+  it('scopes postbacks to the session affiliate and requires assignments', async () => {
     const created = await createAffiliatePostback(AFFILIATE, USER, {
       name: 'Sold PB',
       status: 'active',
       url_template: 'https://hooks.example.com/pb?click={click_id}',
       fire_on: ['lead.sold'],
       http_method: 'GET',
+      campaign_id: CAMPAIGN,
       secret_header_name: null,
       secret_value: 'super-secret',
     });
@@ -220,10 +221,44 @@ describe('affiliate portal service', () => {
     expect(created.value.affiliate_id).toBe(AFFILIATE);
     expect(created.value).not.toHaveProperty('secret_value');
 
+    const foreignCampaign = await createAffiliatePostback(AFFILIATE, USER, {
+      name: 'Bad PB',
+      status: 'active',
+      url_template: 'https://hooks.example.com/pb2?click={click_id}',
+      fire_on: ['lead.sold'],
+      http_method: 'GET',
+      campaign_id: '55555555-5555-4555-8555-555555555555',
+      secret_header_name: null,
+      secret_value: null,
+    });
+    expect(foreignCampaign.ok).toBe(false);
+
     const listed = await listAffiliatePostbacks(OTHER);
     expect(listed.ok).toBe(true);
     if (!listed.ok) return;
     expect(listed.value).toHaveLength(0);
+  });
+
+  it('ignores client-supplied tracking base_url', async () => {
+    const result = await generateAffiliateTrackingLink(AFFILIATE, USER, {
+      campaign_id: CAMPAIGN,
+      base_url: 'https://evil.example.com/phish',
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const record = result.value as { generated_url: string };
+    expect(record.generated_url).toContain('https://track.example.com/c');
+    expect(record.generated_url).not.toContain('evil.example.com');
+  });
+
+  it('does not false-succeed password changes without Auth', async () => {
+    const { changeAffiliatePassword } = await import('./portal-service');
+    const result = await changeAffiliatePassword({
+      current_password: 'old-password',
+      new_password: 'new-password-1',
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.status).toBe(503);
   });
 
   it('keeps admin suspension effective over affiliate opt-in', async () => {

@@ -19,7 +19,10 @@ function resolveBaseUrl(): string {
   );
 }
 
-export function createAffiliateApiClient(fetcher?: AffiliateApiFetcher) {
+export function createAffiliateApiClient(
+  fetcher?: AffiliateApiFetcher,
+  getAccessToken?: () => Promise<string | null> | string | null,
+) {
   const baseUrl = resolveBaseUrl();
 
   async function request<T>(
@@ -28,11 +31,16 @@ export function createAffiliateApiClient(fetcher?: AffiliateApiFetcher) {
   ): Promise<AffiliateApiResult<T>> {
     const url = `${baseUrl}${path.startsWith('/') ? path : `/${path}`}`;
     try {
+      const token =
+        typeof getAccessToken === 'function'
+          ? await getAccessToken()
+          : getAccessToken ?? null;
       const response = await (fetcher ?? fetch)(url, {
         ...init,
         headers: {
           Accept: 'application/json',
           'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
           ...(init?.headers ?? {}),
         },
         credentials: 'include',

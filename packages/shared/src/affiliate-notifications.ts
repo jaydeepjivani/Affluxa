@@ -21,6 +21,7 @@ export type AffiliateNotificationSettings = {
 
 export type AffiliateNotificationDeliverySummary = {
   id: string;
+  affiliate_id: string;
   event_type: string;
   outcome: 'queued' | 'sent' | 'delivered' | 'failed' | 'skipped';
   created_at: string;

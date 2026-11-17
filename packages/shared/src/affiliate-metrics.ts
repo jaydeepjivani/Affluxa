@@ -134,14 +134,13 @@ export function periodBounds(
     return new Date(Date.UTC(y, m - 1, d, 0, 0, 0) - offsetMs);
   };
 
-  const endExclusive = zonedMidnightUtc(year, month, day);
-  endExclusive.setUTCDate(endExclusive.getUTCDate() + 1);
-
   let start: Date;
+  let end: Date;
   if (period === 'daily') {
     start = zonedMidnightUtc(year, month, day);
+    end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
   } else if (period === 'weekly') {
-    // ISO-like week: Monday start in reporting timezone.
+    // Align with SQL date_trunc('week') + interval '7 days' (Monday start).
     const weekdayName = new Intl.DateTimeFormat('en-US', {
       timeZone: timezone,
       weekday: 'short',
@@ -163,13 +162,17 @@ export function periodBounds(
       monday.getUTCMonth() + 1,
       monday.getUTCDate(),
     );
+    end = new Date(start.getTime() + 7 * 24 * 60 * 60 * 1000);
   } else {
     start = zonedMidnightUtc(year, month, 1);
+    const nextMonth = month === 12 ? 1 : month + 1;
+    const nextYear = month === 12 ? year + 1 : year;
+    end = zonedMidnightUtc(nextYear, nextMonth, 1);
   }
 
   return {
     start: start.toISOString(),
-    end: endExclusive.toISOString(),
+    end: end.toISOString(),
   };
 }
 

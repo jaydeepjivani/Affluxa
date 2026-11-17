@@ -27,6 +27,13 @@ export async function updateSession(request: NextRequest) {
 
   if (!url || !anonKey) {
     if (!isPublicPath(request.nextUrl.pathname)) {
+      // F11: API clients need JSON 401, not an HTML login redirect.
+      if (request.nextUrl.pathname.startsWith('/api/')) {
+        return NextResponse.json(
+          { error: 'UNAUTHENTICATED' },
+          { status: 401 },
+        );
+      }
       const loginUrl = request.nextUrl.clone();
       loginUrl.pathname = '/login';
       loginUrl.searchParams.set('error', 'missing_supabase_env');
@@ -61,6 +68,15 @@ export async function updateSession(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (!user && !isPublicPath(pathname)) {
+    if (pathname.startsWith('/api/')) {
+      // Bearer-authenticated affiliate calls still reach the route handler;
+      // cookie-less API requests without a public path get JSON 401 here.
+      const auth = request.headers.get('authorization');
+      if (auth && /^Bearer\s+/i.test(auth)) {
+        return response;
+      }
+      return NextResponse.json({ error: 'UNAUTHENTICATED' }, { status: 401 });
+    }
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = '/login';
     loginUrl.searchParams.set('next', pathname);

@@ -44,9 +44,11 @@ Stub tables `affiliate_invoices` / `affiliate_invoice_documents`. Owner or admin
 Editable: `display_name` (+ Auth password change when credentials available). Read-only: email, company name/legal name/email/address/status, role. API rejects tamper attempts on read-only fields.
 
 ## Privacy / RLS
-- Affiliates never `SELECT` lead tables directly.
+- Affiliates never SELECT lead tables directly.
 - Own-row RLS on tracking link generations, postback configs/logs, notification settings, invoices/documents.
-- Assigned active rotator metadata readable; destination/cap tables remain admin-only.
+- `secret_encrypted` SELECT revoked from `authenticated` (ADR-022 / F1).
+- Rotator admin tables are not affiliate-readable; `list_affiliate_rotator_links()` returns id/name/slug/status/campaign_id only.
+- Notification INSERT forces `verification_status=unverified` for non-admins.
 - Automated privacy tests: `tests/security/m05-affiliate-privacy.test.js`.
 
 ## API surface

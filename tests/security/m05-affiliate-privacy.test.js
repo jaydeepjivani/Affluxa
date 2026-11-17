@@ -57,4 +57,24 @@ describe('M05 affiliate privacy guards', () => {
     assert.match(baseline, /ADR-002/);
     assert.match(baseline, /never SELECT lead/i);
   });
+
+  it('hardens secret ciphertext and rotator notes against affiliate clients', () => {
+    const hardening = read(
+      'supabase/migrations/20261117150100_m05_affiliate_portal_hardening.sql',
+    );
+    assert.match(hardening, /secret_encrypted/);
+    assert.match(hardening, /REVOKE ALL ON TABLE public\.postback_configs/);
+    assert.match(hardening, /list_affiliate_rotator_links/);
+    assert.match(hardening, /guard_affiliate_notification_insert/);
+  });
+
+  it('supports Bearer auth and JSON 401 for affiliate API middleware', () => {
+    const middleware = read('apps/admin/src/lib/supabase/middleware.ts');
+    assert.match(middleware, /pathname\.startsWith\('\/api\/'\)/);
+    assert.match(middleware, /Bearer/);
+    assert.match(middleware, /status: 401/);
+    const session = read('apps/admin/src/lib/auth/affiliate-session.ts');
+    assert.match(session, /Bearer/);
+    assert.match(session, /getUser\(bearer\)/);
+  });
 });

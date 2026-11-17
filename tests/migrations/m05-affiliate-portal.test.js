@@ -41,9 +41,37 @@ describe('M05 affiliate portal migration', () => {
     assert.match(sql, /affiliate_invoice_documents_affiliate_insert/);
   });
 
-  it('allows assigned rotator metadata select without destination config grants', () => {
+  it('initially documents assigned rotator access (hardened in follow-up migration)', () => {
     assert.match(sql, /rotators_affiliate_assigned_select/);
     assert.match(sql, /rotator_campaigns_affiliate_select/);
     assert.doesNotMatch(sql, /rotator_destinations_affiliate/);
+  });
+});
+
+describe('M05 affiliate portal hardening migration', () => {
+  const sql = read(
+    'supabase/migrations/20261117150100_m05_affiliate_portal_hardening.sql',
+  );
+
+  it('revokes secret_encrypted SELECT from authenticated', () => {
+    assert.match(sql, /REVOKE ALL ON TABLE public\.postback_configs FROM authenticated/);
+    const selectGrant = sql.match(
+      /GRANT SELECT \(([^)]*)\) ON TABLE public\.postback_configs TO authenticated/,
+    );
+    assert.ok(selectGrant, 'expected column-level SELECT grant');
+    assert.doesNotMatch(selectGrant[1], /secret_encrypted/);
+    assert.match(selectGrant[1], /url_template/);
+  });
+
+  it('forces unverified notification inserts for affiliates', () => {
+    assert.match(sql, /guard_affiliate_notification_insert/);
+    assert.match(sql, /verification_status = 'unverified'/);
+    assert.match(sql, /NEW\.verification_status := 'unverified'/);
+  });
+
+  it('replaces rotator table SELECT with safe metadata RPC', () => {
+    assert.match(sql, /DROP POLICY IF EXISTS rotators_affiliate_assigned_select/);
+    assert.match(sql, /list_affiliate_rotator_links/);
+    assert.doesNotMatch(sql, /SELECT[\s\S]*r\.notes/);
   });
 });
