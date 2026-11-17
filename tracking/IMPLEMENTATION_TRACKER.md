@@ -4,14 +4,14 @@ Use statuses: Not Started, In Progress, Implemented, In Review, Changes Required
 
 | Task | Module | Status | Dependencies | PR | Test evidence / notes |
 |---|---|---|---|---|---|
-| M01.1 — Repository discovery and technical baseline | M01 | Ready to Merge | See module specification | https://github.com/jaydeepjivani/Affluxa/pull/1 | Baseline docs + `tests/baseline`; `npm test` 5/5; review findings resolved |
-| M01.2 — Supabase environment and schema foundation | M01 | Ready to Merge | M01.1 | https://github.com/jaydeepjivani/Affluxa/pull/2 | Migrations + RLS defaults; `npm test` 10/10; live apply blocked (no Docker) |
-| M01.3 — Authentication and session lifecycle | M01 | Ready to Merge | M01.2 | https://github.com/jaydeepjivani/Affluxa/pull/4 | Admin auth+middleware; affiliate session gate; `pnpm test` + admin build; live Auth E2E blocked |
-| M01.4 — Roles, permissions and RLS foundation | M01 | Ready to Merge | M01.3 | https://github.com/jaydeepjivani/Affluxa/pull/5 | Permission catalog + lead deny RLS; `pnpm test`; live multi-identity pending |
-| M01.5 — System configuration data model and APIs | M01 | Ready to Merge | M01.4 | https://github.com/jaydeepjivani/Affluxa/pull/6 | Settings API + validation + audit migration; `pnpm test` |
-| M01.6 — Branding assets and theme engine | M01 | Ready to Merge | M01.5 | https://github.com/jaydeepjivani/Affluxa/pull/7 | Theme/assets schema + APIs + validators; `pnpm test` |
-| M01.7 — Global layout and reusable UI foundation | M01 | Ready to Merge | M01.6 | https://github.com/jaydeepjivani/Affluxa/pull/8 | `@affluxa/ui` + admin shell; build smoke passed |
-| M01.8 — Foundation security and closeout | M01 | Not Started | See module specification | — | — |
+| M01.1 — Repository discovery and technical baseline | M01 | Merged | See module specification | https://github.com/jaydeepjivani/Affluxa/pull/1 | Merged 2026-11-17; baseline docs + tests |
+| M01.2 — Supabase environment and schema foundation | M01 | Merged | M01.1 | https://github.com/jaydeepjivani/Affluxa/pull/2 | Merged 2026-11-17; live apply still needs Docker/credentials in ops |
+| M01.3 — Authentication and session lifecycle | M01 | Merged | M01.2 | https://github.com/jaydeepjivani/Affluxa/pull/4 | Merged 2026-11-17; live Auth E2E still needs Supabase credentials |
+| M01.4 — Roles, permissions and RLS foundation | M01 | Merged | M01.3 | https://github.com/jaydeepjivani/Affluxa/pull/5 | Merged 2026-11-17; live multi-identity RLS still pending credentials |
+| M01.5 — System configuration data model and APIs | M01 | Merged | M01.4 | https://github.com/jaydeepjivani/Affluxa/pull/6 | Merged 2026-11-17; live settings API still pending credentials |
+| M01.6 — Branding assets and theme engine | M01 | Merged | M01.5 | https://github.com/jaydeepjivani/Affluxa/pull/7 | Merged 2026-11-17; live storage upload still pending credentials |
+| M01.7 — Global layout and reusable UI foundation | M01 | Merged | M01.6 | https://github.com/jaydeepjivani/Affluxa/pull/8 | Merged 2026-11-17; admin shell/UI foundation on main |
+| M01.8 — Foundation security and closeout | M01 | Ready to Merge | M01.7 | https://github.com/jaydeepjivani/Affluxa/pull/9 | Security review + runbook + CI + module closeout; live verification blocker open |
 | M02.1 — Affiliate administration | M02 | Not Started | See module specification | — | — |
 | M02.2 — Campaign management | M02 | Not Started | See module specification | — | — |
 | M02.3 — Landing page registry | M02 | Not Started | See module specification | — | — |
