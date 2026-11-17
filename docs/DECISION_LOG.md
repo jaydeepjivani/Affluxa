@@ -29,11 +29,13 @@
 | ADR-025 | Rotator destination macros are an allow-list; unknown macros fail closed; rendered values are URL-encoded. | Approved (M04.2) |
 | ADR-026 | Local/CI rotator runtime may use in-memory `RotatorMemoryStore` when live Supabase is unavailable; production uses migrations + service role for redirects/caps (extends ADR-019). | Approved (M04; environmental) |
 | ADR-027 | Public rotator redirects are served at `/r/{slug}` without admin session cookies; destination URLs must remain https-only. | Approved (M04.3/M04.8) |
+| ADR-028 | Affiliates may manage their own postback configs and read own redacted delivery logs via `/api/affiliate/postbacks*`; cross-affiliate access remains forbidden. Supersedes ADR-023 deferral. | Approved (M05.4) |
+| ADR-029 | Affiliate portal BFF lives under admin deployment `/api/affiliate/*` with `requireAffiliateSession`; Expo client never receives service-role keys or lead-detail payloads. | Approved (M05) |
+| ADR-030 | Affiliate dashboard metrics are aggregate-only (SECURITY DEFINER RPC + shared aggregators); affiliates never SELECT `leads` or receive `fields`/customer PII. | Approved (M05.2) |
 
 ## Decisions requiring technical confirmation during implementation
 - Final currency precision and payout ledger semantics.
 - Exact hosting/runtime for the integration API and redirect engine (provider confirmation; ADR-014 is provisional).
 - GREEN-API webhook authentication and supported delivery status semantics.
 - Data retention, PII minimization and legal requirements.
-- Whether affiliate postback configuration is editable by affiliate or admin-only per campaign (ADR-023 provisional).
 - Supabase project credentials / staging access for live migration and Auth E2E verification.

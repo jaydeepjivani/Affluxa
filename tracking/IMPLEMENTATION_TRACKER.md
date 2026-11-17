@@ -34,14 +34,14 @@ Use statuses: Not Started, In Progress, Implemented, In Review, Changes Required
 | M04.6 — Fallback behavior | M04 | Merged | M04.5 | https://github.com/jaydeepjivani/Affluxa/pull/22 | Merged 2026-11-17; no regular-cap credit |
 | M04.7 — Rotator analytics and controls | M04 | Merged | M04.3–M04.6 | https://github.com/jaydeepjivani/Affluxa/pull/22 | Merged 2026-11-17; stats/pause-resume |
 | M04.8 — Rotator security, load and closeout | M04 | Merged | M04.1–M04.7 | https://github.com/jaydeepjivani/Affluxa/pull/22 | Merged 2026-11-17; live DB blocker open |
-| M05.1 — Affiliate application shell and navigation | M05 | Not Started | See module specification | — | — |
-| M05.2 — Affiliate dashboard aggregates | M05 | Not Started | See module specification | — | — |
-| M05.3 — Campaign links and rotator links | M05 | Not Started | See module specification | — | — |
-| M05.4 — Affiliate postback screens | M05 | Not Started | See module specification | — | — |
-| M05.5 — Affiliate notifications settings | M05 | Not Started | See module specification | — | — |
-| M05.6 — Invoices and payments screens | M05 | Not Started | See module specification | — | — |
-| M05.7 — Profile and security settings | M05 | Not Started | See module specification | — | — |
-| M05.8 — Privacy, accessibility and closeout | M05 | Not Started | See module specification | — | — |
+| M05.1 — Affiliate application shell and navigation | M05 | Ready to Merge | M01/M02 | https://github.com/jaydeepjivani/Affluxa/pull/24 | Expo shell/routing; closeout M05.1 |
+| M05.2 — Affiliate dashboard aggregates | M05 | Ready to Merge | M05.1 | https://github.com/jaydeepjivani/Affluxa/pull/24 | Aggregate-only metrics + RPC |
+| M05.3 — Campaign links and rotator links | M05 | Ready to Merge | M05.1 + M03/M04 | https://github.com/jaydeepjivani/Affluxa/pull/24 | Own links; no rotator admin config |
+| M05.4 — Affiliate postback screens | M05 | Ready to Merge | M05.1 + M03 | https://github.com/jaydeepjivani/Affluxa/pull/24 | Own postbacks; ADR-028 |
+| M05.5 — Affiliate notifications settings | M05 | Ready to Merge | M05.1; M06 contract | https://github.com/jaydeepjivani/Affluxa/pull/24 | Admin suspension overrides |
+| M05.6 — Invoices and payments screens | M05 | Ready to Merge | M05.1; M07 contract | https://github.com/jaydeepjivani/Affluxa/pull/24 | Owner/admin document access |
+| M05.7 — Profile and security settings | M05 | Ready to Merge | M05.1 | https://github.com/jaydeepjivani/Affluxa/pull/24 | Read-only fields tamper-proof |
+| M05.8 — Privacy, accessibility and closeout | M05 | Ready to Merge | M05.1–M05.7 | https://github.com/jaydeepjivani/Affluxa/pull/24 | Review+closeout complete; live Auth blocker open |
 | M06.1 — GREEN-API configuration and secret handling | M06 | Not Started | See module specification | — | — |
 | M06.2 — Affiliate WhatsApp preferences and verification | M06 | Not Started | See module specification | — | — |
 | M06.3 — Template and macro management | M06 | Not Started | See module specification | — | — |

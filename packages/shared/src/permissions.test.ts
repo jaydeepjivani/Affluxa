@@ -25,4 +25,14 @@ describe('permission model', () => {
     expect(roleHasPermission('super_admin', 'rotators.manage')).toBe(true);
     expect(roleHasPermission('affiliate', 'rotators.manage')).toBe(false);
   });
+
+  it('grants affiliate portal self-service permissions without lead access', () => {
+    expect(roleHasPermission('affiliate', 'affiliate.links.read')).toBe(true);
+    expect(roleHasPermission('affiliate', 'affiliate.postbacks.manage_self')).toBe(
+      true,
+    );
+    expect(roleHasPermission('affiliate', 'affiliate.invoices.upload')).toBe(true);
+    expect(roleHasPermission('affiliate', 'leads.manage')).toBe(false);
+    expect(roleHasPermission('affiliate', 'rotators.manage')).toBe(false);
+  });
 });
