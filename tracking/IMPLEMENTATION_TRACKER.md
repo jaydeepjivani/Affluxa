@@ -14,7 +14,7 @@ Use statuses: Not Started, In Progress, Implemented, In Review, Changes Required
 | M01.8 — Foundation security and closeout | M01 | Ready to Merge | M01.7 | https://github.com/jaydeepjivani/Affluxa/pull/9 | Security review + runbook + CI + module closeout; live verification blocker open |
 | M02.1 — Affiliate administration | M02 | Merged | M01 auth/RLS/UI foundation | https://github.com/jaydeepjivani/Affluxa/pull/11 | Merged 2026-11-17; live Auth/DB still blocked |
 | M02.2 — Campaign management | M02 | Ready to Merge | M01 foundation | https://github.com/jaydeepjivani/Affluxa/pull/12 | Tests+typecheck+build green; affiliate campaign read deferred to M02.4 |
-| M02.3 — Landing page registry | M02 | Ready to Merge | M02.2 campaigns | (PR pending) | URL validation + admin CRUD; stacked on M02.2 |
+| M02.3 — Landing page registry | M02 | Ready to Merge | M02.2 campaigns | https://github.com/jaydeepjivani/Affluxa/pull/13 | URL validation + admin CRUD; stacked on #12 |
 | M02.4 — Affiliate-campaign assignment | M02 | Not Started | See module specification | — | — |
 | M02.5 — Campaign parameter configuration | M02 | Not Started | See module specification | — | — |
 | M02.6 — Admin management UX and audit | M02 | Not Started | See module specification | — | — |
