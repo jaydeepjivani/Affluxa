@@ -65,4 +65,11 @@ export * from './affiliate-portal';
 export * from './affiliate-notifications';
 export * from './affiliate-invoices';
 export * from './affiliate-profile';
+export * from './whatsapp-macros';
+export * from './whatsapp-settings';
+export * from './whatsapp-templates';
+export * from './whatsapp-rules';
+export * from './whatsapp-queue';
+export * from './whatsapp-green-api';
+export * from './whatsapp-store';
 
