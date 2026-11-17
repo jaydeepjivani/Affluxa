@@ -1,111 +1,77 @@
 # AFFLUXA Implementation Tracker
 
-Update this file in every task PR. It is the canonical progress record.
+Use statuses: Not Started, In Progress, Implemented, In Review, Changes Required, Review Passed, Ready to Merge, Merged, Closed, Blocked.
 
-Statuses: NOT STARTED | IN PROGRESS | BLOCKED | IN REVIEW | MERGED | CLOSED
-
-| Module | Status | Owner | Notes |
-|---|---|---|---|
-| M01 Foundation & System Configuration | NOT STARTED | | |
-| M02 Admin Management | NOT STARTED | | |
-| M03 Lead & Tracking Management | NOT STARTED | | |
-| M04 Dynamic Link Rotator | NOT STARTED | | |
-| M05 Affiliate Portal | NOT STARTED | | |
-| M06 WhatsApp Notification System | NOT STARTED | | |
-| M07 Invoice & Payment Management | NOT STARTED | | |
-| M08 Analytics, Reporting & Audit | NOT STARTED | | |
-| M09 Lead Ingestion API & CI4 Integration | NOT STARTED | | |
-
-## Tasks
-### M01
-- [ ] M01.1 Repository/environment setup
-- [ ] M01.2 Supabase schema/migrations/types
-- [ ] M01.3 Auth/profiles/roles
-- [ ] M01.4 RLS/tenant isolation
-- [ ] M01.5 Shared API conventions
-- [ ] M01.6 Settings schema/API
-- [ ] M01.7 Branding UI/assets
-- [ ] M01.8 Locale/timezone/currency/maintenance
-- [ ] M01.9 Settings audit
-
-### M02
-- [ ] M02.1 Affiliates
-- [ ] M02.2 Campaigns
-- [ ] M02.3 Affiliate-campaign assignments
-- [ ] M02.4 Landing pages
-- [ ] M02.5 Parameter/external ID mapping
-
-### M03
-- [ ] M03.1 Lead schema/dynamic fields
-- [ ] M03.2 Admin lead list/detail
-- [ ] M03.3 Status/payout history
-- [ ] M03.4 Tracking links/attribution
-- [ ] M03.5 Postback config/macros
-- [ ] M03.6 Postback worker/retries/logs
-
-### M04
-- [ ] M04.1 Rotator/destination CRUD
-- [ ] M04.2 Macros/parameter mapping
-- [ ] M04.3 Weighted selection
-- [ ] M04.4 Global cap/atomic reservation
-- [ ] M04.5 Redirect/click attribution
-- [ ] M04.6 Fallback/inactive behavior
-- [ ] M04.7 Conversion idempotency/CI4
-- [ ] M04.8 Analytics/concurrency tests
-
-### M05
-- [ ] M05.1 Portal shell/profile/permissions
-- [ ] M05.2 Aggregate dashboard
-- [ ] M05.3 Campaign/links
-- [ ] M05.4 Own postbacks
-- [ ] M05.5 Notification preferences
-- [ ] M05.6 Invoice/payment views
-- [ ] M05.7 Privacy tests
-
-### M06
-- [ ] M06.1 GREEN-API setup/test
-- [ ] M06.2 Templates/macros
-- [ ] M06.3 Affiliate opt-in/admin override
-- [ ] M06.4 Sold event queue/dedupe
-- [ ] M06.5 Worker/retries/callbacks
-- [ ] M06.6 Logs/analytics
-
-### M07
-- [ ] M07.1 Finance schema/rules
-- [ ] M07.2 Monthly invoice generation
-- [ ] M07.3 Admin review/payment
-- [ ] M07.4 Private document storage
-- [ ] M07.5 Affiliate invoice views
-- [ ] M07.6 Reconciliation/audit
-
-### M08
-- [ ] M08.1 Metric dictionary
-- [ ] M08.2 Admin dashboard
-- [ ] M08.3 Affiliate aggregates
-- [ ] M08.4 Rotator/postback/WhatsApp reports
-- [ ] M08.5 Finance exports
-- [ ] M08.6 Audit explorer
-- [ ] M08.7 Performance/load tests
-
-### M09
-- [ ] M09.1 Integration registry/credentials
-- [ ] M09.2 HMAC/replay protection
-- [ ] M09.3 API contracts/fixtures
-- [ ] M09.4 Field mapping/validation
-- [ ] M09.5 Lead ingestion/idempotency
-- [ ] M09.6 Lifecycle sync/ordering
-- [ ] M09.7 Logs/health/test endpoints
-- [ ] M09.8 CI4 outbox/worker/retry
-- [ ] M09.9 E2E testing/documentation
-
-## Task record template
-Task ID:
-Title:
-Status:
-Branch:
-PR:
-Merge commit:
-Tests:
-Migration:
-Closeout date:
-Blockers/notes:
+| Task | Module | Status | Dependencies | PR | Test evidence / notes |
+|---|---|---|---|---|---|
+| M01.1 — Repository discovery and technical baseline | M01 | Not Started | See module specification | — | — |
+| M01.2 — Supabase environment and schema foundation | M01 | Not Started | See module specification | — | — |
+| M01.3 — Authentication and session lifecycle | M01 | Not Started | See module specification | — | — |
+| M01.4 — Roles, permissions and RLS foundation | M01 | Not Started | See module specification | — | — |
+| M01.5 — System configuration data model and APIs | M01 | Not Started | See module specification | — | — |
+| M01.6 — Branding assets and theme engine | M01 | Not Started | See module specification | — | — |
+| M01.7 — Global layout and reusable UI foundation | M01 | Not Started | See module specification | — | — |
+| M01.8 — Foundation security and closeout | M01 | Not Started | See module specification | — | — |
+| M02.1 — Affiliate administration | M02 | Not Started | See module specification | — | — |
+| M02.2 — Campaign management | M02 | Not Started | See module specification | — | — |
+| M02.3 — Landing page registry | M02 | Not Started | See module specification | — | — |
+| M02.4 — Affiliate-campaign assignment | M02 | Not Started | See module specification | — | — |
+| M02.5 — Campaign parameter configuration | M02 | Not Started | See module specification | — | — |
+| M02.6 — Admin management UX and audit | M02 | Not Started | See module specification | — | — |
+| M03.1 — Canonical lead projection schema | M03 | Not Started | See module specification | — | — |
+| M03.2 — Lead synchronization read model | M03 | Not Started | See module specification | — | — |
+| M03.3 — Admin lead list and filters | M03 | Not Started | See module specification | — | — |
+| M03.4 — Lead detail and dynamic fields | M03 | Not Started | See module specification | — | — |
+| M03.5 — Tracking link generation | M03 | Not Started | See module specification | — | — |
+| M03.6 — Postback configuration and macros | M03 | Not Started | See module specification | — | — |
+| M03.7 — Postback dispatch and logs | M03 | Not Started | See module specification | — | — |
+| M03.8 — Lead/tracking regression and closeout | M03 | Not Started | See module specification | — | — |
+| M04.1 — Rotator data model and admin CRUD | M04 | Not Started | See module specification | — | — |
+| M04.2 — Dynamic macro and parameter mapping | M04 | Not Started | See module specification | — | — |
+| M04.3 — Redirect and click attribution engine | M04 | Not Started | See module specification | — | — |
+| M04.4 — Weighted rotation and eligibility | M04 | Not Started | See module specification | — | — |
+| M04.5 — Global accepted-lead cap accounting | M04 | Not Started | See module specification | — | — |
+| M04.6 — Fallback behavior | M04 | Not Started | See module specification | — | — |
+| M04.7 — Rotator analytics and controls | M04 | Not Started | See module specification | — | — |
+| M04.8 — Rotator security, load and closeout | M04 | Not Started | See module specification | — | — |
+| M05.1 — Affiliate application shell and navigation | M05 | Not Started | See module specification | — | — |
+| M05.2 — Affiliate dashboard aggregates | M05 | Not Started | See module specification | — | — |
+| M05.3 — Campaign links and rotator links | M05 | Not Started | See module specification | — | — |
+| M05.4 — Affiliate postback screens | M05 | Not Started | See module specification | — | — |
+| M05.5 — Affiliate notifications settings | M05 | Not Started | See module specification | — | — |
+| M05.6 — Invoices and payments screens | M05 | Not Started | See module specification | — | — |
+| M05.7 — Profile and security settings | M05 | Not Started | See module specification | — | — |
+| M05.8 — Privacy, accessibility and closeout | M05 | Not Started | See module specification | — | — |
+| M06.1 — GREEN-API configuration and secret handling | M06 | Not Started | See module specification | — | — |
+| M06.2 — Affiliate WhatsApp preferences and verification | M06 | Not Started | See module specification | — | — |
+| M06.3 — Template and macro management | M06 | Not Started | See module specification | — | — |
+| M06.4 — Notification rules and event ingestion | M06 | Not Started | See module specification | — | — |
+| M06.5 — Queue, worker and retries | M06 | Not Started | See module specification | — | — |
+| M06.6 — GREEN-API send and delivery callbacks | M06 | Not Started | See module specification | — | — |
+| M06.7 — Admin notification logs and reporting | M06 | Not Started | See module specification | — | — |
+| M06.8 — WhatsApp security and closeout | M06 | Not Started | See module specification | — | — |
+| M07.1 — Financial data model and period rules | M07 | Not Started | See module specification | — | — |
+| M07.2 — Monthly invoice generation | M07 | Not Started | See module specification | — | — |
+| M07.3 — Affiliate invoice upload | M07 | Not Started | See module specification | — | — |
+| M07.4 — Admin review and approval | M07 | Not Started | See module specification | — | — |
+| M07.5 — Payment status and history | M07 | Not Started | See module specification | — | — |
+| M07.6 — Affiliate finance UI | M07 | Not Started | See module specification | — | — |
+| M07.7 — Reconciliation, security and closeout | M07 | Not Started | See module specification | — | — |
+| M08.1 — Metric definitions and data reconciliation | M08 | Not Started | See module specification | — | — |
+| M08.2 — Admin dashboard | M08 | Not Started | See module specification | — | — |
+| M08.3 — Affiliate aggregate reporting | M08 | Not Started | See module specification | — | — |
+| M08.4 — Rotator and tracking reports | M08 | Not Started | See module specification | — | — |
+| M08.5 — WhatsApp and finance reports | M08 | Not Started | See module specification | — | — |
+| M08.6 — Exports and scheduled reports | M08 | Not Started | See module specification | — | — |
+| M08.7 — Audit log explorer | M08 | Not Started | See module specification | — | — |
+| M08.8 — Performance, reconciliation and closeout | M08 | Not Started | See module specification | — | — |
+| M09.1 — Integration registry and credential lifecycle | M09 | Not Started | See module specification | — | — |
+| M09.2 — Authentication and request protection | M09 | Not Started | See module specification | — | — |
+| M09.3 — Canonical payload and API endpoints | M09 | Not Started | See module specification | — | — |
+| M09.4 — Configurable field and status mapping | M09 | Not Started | See module specification | — | — |
+| M09.5 — Lead upsert and projection persistence | M09 | Not Started | See module specification | — | — |
+| M09.6 — Idempotency, event ordering and history | M09 | Not Started | See module specification | — | — |
+| M09.7 — CI4 transactional outbox example and SDK guidance | M09 | Not Started | See module specification | — | — |
+| M09.8 — Request logs, monitoring and admin integration UI | M09 | Not Started | See module specification | — | — |
+| M09.9 — Rotator/WhatsApp downstream event integration | M09 | Not Started | See module specification | — | — |
+| M09.10 — End-to-end CI4 integration test and closeout | M09 | Not Started | See module specification | — | — |

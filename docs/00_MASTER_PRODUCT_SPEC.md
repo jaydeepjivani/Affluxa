@@ -1,102 +1,70 @@
-# AFFLUXA — Master Product Specification
-Version 1.0 — implementation baseline
+# AFFLUXA Master Product Specification
 
-## Product architecture
-- Admin web application: Next.js.
-- Affiliate application: React Native + Expo; Expo Web optional.
-- Database, authentication and storage: Supabase PostgreSQL/Auth/Storage.
-- Existing lead engine: CodeIgniter 4 (CI4).
-- Integration: secure, versioned AFFLUXA Lead Ingestion API.
-- WhatsApp: GREEN-API through asynchronous server-side worker.
+## 1. Product objective
+Build a secure, customizable affiliate performance and lead distribution platform. Admins operate affiliates, campaigns, leads, tracking, rotators, WhatsApp notifications, invoices and reports. Affiliates see only their own permitted performance summaries, campaign links, postback information, notification preferences and invoices.
 
-## M01 — Platform Foundation & System Configuration
-- Supabase project, migrations, auth, profiles, admin/affiliate roles, permissions and RLS.
-- Shared API conventions, validation, errors, logging and environment setup.
-- Admin-configurable system name, tagline, description, support contacts, website URL.
-- Primary, secondary, accent, background, text, sidebar, button and link colors; HEX input/color picker and preview.
-- Login logo, navigation logo, light/dark logos, favicon, email logo, default avatar and mobile app icon asset.
-- Footer text, copyright and configurable footer links.
-- Layout branding for login/header/sidebar/footer and theme defaults.
-- Timezone, currency, date/number format, language and maintenance mode.
-- Preview, publish, reset and settings history/audit.
-- Navigation labels may be branded, but authorization and essential navigation cannot be disabled through branding settings.
-- Web favicon/branding may update dynamically; native launcher icon generally requires a new app build.
+## 2. Applications and technology
+- Admin: Next.js web application.
+- Affiliate: React Native with Expo; web support only if explicitly included in the implementation plan.
+- Database/auth/storage: Supabase PostgreSQL, Supabase Auth and Supabase Storage.
+- Existing operational lead engine: CodeIgniter 4 (CI4).
+- Integration API: server-side versioned API, hosted in an appropriate trusted backend runtime.
+- WhatsApp: GREEN-API, called only server-side.
+- Optional Redis only when measured volume justifies it.
 
-## M02 — Admin Management
-### Affiliates
-Create/edit/activate/suspend accounts; company name, email, address, display name; account access; campaign assignment; tracking configuration; notification eligibility. Protected company/account data is admin-controlled.
-### Campaigns
-Create/edit, name, vertical/category, status, description, payout/currency, affiliate assignment, parameter mappings, tracking configuration, landing-page/rotator assignment.
-### Landing pages
-Create/edit, name, destination URL, campaign association, status and approved host allowlist.
+## 3. Roles
+### Super Admin / Admin
+Manage system configuration, users, affiliates, campaigns, landing pages, leads, tracking, rotators, integrations, WhatsApp, invoices, payments, reports and audit logs. Enforce least privilege and record sensitive administrative actions.
 
-## M03 — Lead & Tracking Management
-### Admin leads
-Full individual lead records, dynamic fields, filtering/search, lead ID, date/time, campaign, affiliate, status, region, payout/currency, tracking data, status history, filtered reason, buyer routing information where available. Admin-only.
-### Tracking links
-Admin-managed campaign/affiliate links, click ID, affiliate/campaign IDs, sub-IDs, dynamic parameters, attribution and rotator-backed links. Affiliates can copy assigned links but cannot edit protected mappings.
-### Postbacks
-Affiliate postback configuration, macros, parameter mapping, event triggers, success/error response, HTTP status, retry and delivery logs. Affiliate sees only their own permitted settings/logs. Secrets masked.
+### Affiliate
+Access own dashboard aggregates, assigned campaigns and tracking links, own postback settings/logs as permitted, own WhatsApp preferences/history as permitted, own invoices/payments and editable display name/password. Company name, email and company address are read-only. Affiliate must not access individual lead records, customer information, dynamic lead fields, other affiliates' data, global rotator configuration, API credentials, templates or admin logs.
 
-## M04 — Dynamic Link Rotator
-- Admin creates rotator with name, slug, description, timezone, status and fallback URL.
-- Multiple destinations with URL, percentage weight, daily accepted-lead cap and parameter mapping.
-- Percentage weighting and daily accepted-lead caps can be combined.
-- Weighted selection; capped destinations excluded and remaining weights normalized.
-- **Daily cap counts successfully accepted leads only.**
-- **Cap scope is global per rotator destination across all affiliates/campaigns using that rotator.**
-- Daily reset uses rotator timezone.
-- When all normal destinations are capped, use configured fallback. Track fallback traffic separately; default fallback outside normal caps.
-- If fallback unavailable, controlled unavailable response.
-- Preserve affiliate, campaign, click ID, rotator ID, destination ID and sub-IDs.
-- Store selected destination on click; later conversion retains original destination attribution.
-- Accepted event counts once; sold event does not increment accepted count again.
-- Idempotent conversion events.
-- Atomic reservation/cap enforcement required; a delayed post-acceptance counter alone cannot guarantee a hard cap under concurrency. Define a synchronous reservation/check protocol with CI4 acceptance.
-- Admin pause/resume, stats and audit. Affiliate sees only assigned generated link.
+## 4. Affiliate dashboard
+Show daily, weekly, monthly and all-time performance; leads sent; accepted leads; sold leads; filtered leads; payout; sell rate; daily trend charts; campaign-wise and landing-page-wise performance; and sub-source performance where available. Clearly define each metric and use consistent timezone/currency rules. Do not expose row-level lead data.
 
-## M05 — Affiliate Portal
-Navigation: Dashboard, Postbacks, Links, Notifications, Invoices, Profile. **No Leads menu and no individual lead/customer data or dynamic lead fields.**
-Dashboard: daily/weekly/monthly/all-time aggregates; total sent, accepted, sold, filtered, payout, sell rate; daily trends; campaign-, landing-page- and sub-source performance.
-Links: assigned campaigns, generated links, rotator links, approved tracking parameters and copy action.
-Postbacks: own settings and own delivery history.
-Notifications: enable/disable WhatsApp, manage number, verification workflow, own permitted history.
-Invoices: invoice ID, period, total, approved amount, status, upload, payment status/date/note.
-Profile: display name/password editable; company name/email/address read-only.
+## 5. Admin lead management
+Admin can search/filter and inspect complete lead records, dynamic fields, status history, campaign/affiliate attribution, payout, buyer/distribution information where present, tracking attribution, filter reasons and postback outcomes. Lead data is synchronized from CI4; CI4 remains authoritative for operational lead processing.
 
-## M06 — WhatsApp Notification System
-- GREEN-API credentials server-side only; connection status and test message.
-- Affiliate opt-in/out and number; admin enable/disable/override.
-- Admin-managed templates, dynamic macro library, preview/validation and event rules.
-- Trigger qualifying sold-lead notifications.
-- Async queue/outbox, deduplication, retries, rate control and provider status callback.
-- Logs include affiliate, event, template/version, masked destination, provider ID, attempts, timestamps, status and error.
-- WhatsApp failure never blocks lead processing.
-- Verify current GREEN-API documentation and account constraints during implementation; do not invent provider endpoints.
+## 6. Campaigns, landing pages and tracking
+Admin manages campaigns, vertical/category, status, payouts, affiliate assignments, approved landing pages and parameter mapping. Affiliate tracking links are generated per affiliate/campaign and preserve affiliate ID, campaign ID, click ID and sub-IDs through redirect and lead submission.
 
-## M07 — Invoice & Payment Management
-Monthly invoice generation; unique invoice ID; period, affiliate, total/approved amount, currency and status; affiliate upload; admin approve/reject; payment status/date/note/history; private storage and validation; reconciliation with authoritative payout records; prevent duplicate invoice for same affiliate/period unless revision flow is explicit.
+## 7. Postbacks
+Support affiliate-configured postback URLs where authorized, dynamic macros and parameter mappings, firing rules, success/error response capture, retry policy, delivery history and payout mapping visibility. Protect secrets and prevent SSRF/open-redirect abuse through strict URL validation and controlled egress.
 
-## M08 — Analytics, Reporting & Audit
-Admin platform, affiliate, campaign, landing-page, rotator, destination, accepted/sold/filtered, payout, invoice/payment, postback and WhatsApp reports; exports; metric definitions; audit logs; indexed/paginated queries and aggregates as needed.
+## 8. Dynamic Link Rotator — approved decisions
+- Admin creates a named rotator with multiple destination URLs.
+- Each destination has a configurable weight and optional daily accepted-lead cap.
+- Weights and caps can be used together.
+- Rotation uses a documented weighted algorithm such as Smooth Weighted Round Robin among eligible destinations.
+- Capped/inactive destinations are excluded; remaining weights are normalized.
+- Daily cap scope is **global per rotator/destination**, shared by every affiliate using that rotator.
+- Cap metric is **successfully accepted leads in CI4**, not clicks, rejected leads or sold leads.
+- Each redirect receives a unique click ID and records the selected destination.
+- CI4 accepted event must be attributed to the original click/destination and counted exactly once.
+- Counter reservation/increment must be atomic and concurrency-safe. Avoid overshoot by reserving capacity as part of the acceptance workflow or using an equivalent transactional protocol.
+- Daily reset follows rotator timezone/business date.
+- When all regular destinations are capped, redirect to the configured fallback. Fallback traffic is tracked separately and does not silently consume regular destination capacity.
+- If fallback is missing/unavailable, return a controlled unavailable response.
+- Preserve approved tracking parameters and URL-encode macro values.
+- Validate destinations against admin-approved URL rules; never allow arbitrary unsafe redirect targets.
 
-## M09 — Lead Ingestion API & CI4 Integration
-- Versioned server-to-server API; integration credentials, scopes, activation/revocation, rate limits and optional IP allowlist.
-- Prefer HMAC-SHA256 over exact raw body + timestamp + unique request ID; replay protection and constant-time comparison.
-- Configurable field mapping, nested JSON paths, defaults, required flags, data types and status translation.
-- Standard and legacy/custom payload support.
-- Lead create/update and lifecycle event endpoints.
-- Idempotency, event ordering, request logs, validation errors, retry and health/test endpoints.
-- CI4 transactional outbox: commit CI4 lead first, write outbox in same transaction, send asynchronously with retry/backoff. AFFLUXA outage must not block CI4 acceptance.
-- Preserve source integration ID and external lead ID; unique `(source_integration_id, external_lead_id)`.
-- Preserve click/rotator/destination/campaign/affiliate/sub-ID attribution.
-- Accepted event counts rotator cap once; sold event triggers WhatsApp once and does not count cap again.
+## 9. WhatsApp notifications
+Affiliate can enable/disable notifications and manage their WhatsApp number, subject to verification and admin controls. Admin manages GREEN-API credentials, affiliate eligibility/suspension, event rules, templates, macro library, preview/test, queue, retries and logs. Initial event is sold lead. Send asynchronously. A GREEN-API API acceptance response is not proof of delivery; use provider status callbacks/webhooks where available. Deduplicate by event/notification key. Do not block lead processing.
 
-## Admin navigation
-Dashboard, Affiliates, Campaigns, Landing Pages, Leads, Link Rotators, Tracking Links, Postbacks, WhatsApp Notifications, Notification Logs, Invoices, Payments, Reports, Integrations, System Configuration, Audit Logs.
+## 10. Invoices and payments
+Admin generates monthly invoices/settlement records, controls invoice period/ID/amount/status, reviews affiliate uploads, approves/rejects, records payment status/date/note and history. Affiliates view and upload their own invoice documents and see own statuses. Private storage, authorization and audit are mandatory. Define whether generated statement and uploaded invoice are separate artifacts.
 
-## Non-functional requirements
-Default-deny security; RLS; no service-role keys in clients; server-side secrets; affiliate tenant isolation; pagination/indexing; idempotent event processing; UTC event storage with business timezone for reporting/caps; structured logs/correlation IDs; privacy/retention/backup policy; concurrency/retry/out-of-order tests; responsive accessible UI.
+## 11. System configuration / white-label branding
+Admin configures system name, tagline, description, support email/phone, website URL, copyright/footer text, footer links, primary/secondary/accent/background/text/sidebar/button/link colors, login logo, navigation logo, light/dark logos, favicon, email logo, default profile image, theme defaults, timezone, currency, date/number format, language and maintenance mode. Include preview, save/publish, reset-to-default and change history. Web assets can update dynamically; native launcher icons may require a new app build. Branding must not alter authorization or business rules.
 
-## Decisions requiring confirmation
-Exact CI4 schema/statuses/payout semantics; mobile-only vs web affiliate app; hosting/API runtime; timezone/currency; hard-cap reservation protocol; postback retry rules; invoice/tax process; GREEN-API account/webhooks; retention/PII policy; single-operator vs multi-tenant.
+## 12. Lead ingestion API / CI4 integration
+CI4 sends authenticated server-to-server events to AFFLUXA. Support lead create/sync, updates and lifecycle events; configurable field mapping; dynamic fields as JSONB; external lead ID; campaign/affiliate attribution; payout/currency; tracking/click/rotator/destination attribution; event ID, event type and occurred-at timestamp. Use per-integration credentials, HTTPS, HMAC/timestamp/replay protection where feasible, rate limits, idempotency, event ordering protection, request logs and retry-safe responses. CI4 uses a transactional outbox; AFFLUXA API failure must not interrupt existing lead acceptance. CI4 remains source of truth for existing lead business operations.
+
+## 13. Security, privacy and compliance
+RLS for affiliate data isolation; server-side authorization; service secrets server-side; private invoice storage; audit sensitive actions; validate input and uploaded files; rate-limit APIs; protect against injection, XSS, CSRF where applicable, IDOR and SSRF. Minimize PII, apply retention rules and do not put customer data in affiliate views or WhatsApp messages unless explicitly authorized.
+
+## 14. Non-functional requirements
+Reliability, observable logs, idempotent integrations, migrations with rollback strategy, automated tests, accessible/responsive UI, pagination/filtering for large datasets, timezone-aware analytics, documented environment variables, backup/recovery plan and deployment runbooks.
+
+## 15. Out of scope unless separately approved
+Replacing CI4 lead processing; exposing individual leads to affiliates; arbitrary affiliate-controlled destination URLs; client-side use of privileged credentials; automatic PR merge/deployment without explicit authorization.

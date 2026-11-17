@@ -1,25 +1,16 @@
-# GitHub Workflow
+# GitHub Development Workflow
 
 ## Branches
-`feat/M01.3-auth-roles`, `feat/M04.4-global-cap`, `fix/M09.6-event-ordering`, `docs/M09.9-integration-guide`.
+Use repository conventions. Suggested: `feature/M04-task-name`, `fix/M04-task-name`, `docs/M04-task-name`.
 
-## Commits
-`feat(M04.3): implement weighted destination selection`
-`fix(M09.6): prevent stale event regression`
-`test(M04.4): cover concurrent cap reservation`
+## PR policy
+One focused task per PR unless module documentation explicitly groups inseparable work. PR must include task ID, scope, migration notes, API changes, security considerations, tests and acceptance checklist.
 
-## PR title
-`[M04.3] Implement weighted destination selection`
+## Review
+Review full diff independently. Findings must include severity, file/line, impact, reproduction/evidence and required remediation. Fix actionable findings and repeat review. Do not fabricate approvals or resolve conversations without actual GitHub state.
 
-## PR body
-- Task ID and roadmap link
-- Summary and acceptance criteria
-- Technical changes (app/database/API/security)
-- Tests run and results
-- Migrations/deployment/backfill/rollback
-- Security/privacy notes
-- Screenshots/API examples with secrets redacted
-- Risks and follow-up IDs
+## Merge and closeout
+AI may prepare a PR and closeout, but must not merge unless explicitly authorized. Module closeout requires merged status only if repository policy defines merge as prerequisite; otherwise mark implementation/review complete and merge pending. Keep task status distinct: Not Started, In Progress, Implemented, In Review, Changes Required, Review Passed, Ready to Merge, Merged, Closed, Blocked.
 
-## Merge policy
-Required CI passes; review completed; no unresolved P0/P1; migration reviewed; docs/tracker updated. Follow repository branch protection and approval rules. After merge, use Closeout prompt. Merged is not the same as deployed.
+## Tracker
+Every task must record owner/agent, branch, PR, test evidence, review findings, closeout date and blockers.

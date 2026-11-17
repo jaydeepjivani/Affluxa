@@ -1,24 +1,24 @@
-# Decision Log
+# AFFLUXA Decision Log
 
 | ID | Decision | Status |
 |---|---|---|
-| D-001 | Working product name AFFLUXA | Proposed; legal/domain check pending |
-| D-002 | Admin: Next.js | Baseline |
-| D-003 | Affiliate: React Native + Expo | Baseline; web requirement to confirm |
-| D-004 | Supabase PostgreSQL/Auth/Storage | Baseline |
-| D-005 | Existing CI4 remains operational lead engine | Confirmed baseline |
-| D-006 | Affiliate portal excludes individual leads and dynamic lead fields | Confirmed |
-| D-007 | Rotator cap counts successfully accepted leads | Confirmed |
-| D-008 | Rotator cap global per destination across affiliates | Confirmed |
-| D-009 | All regular destinations capped → fallback | Confirmed |
-| D-010 | Daily reset uses rotator timezone | Baseline |
-| D-011 | Sold event does not increment accepted cap again | Required |
-| D-012 | GREEN-API for WhatsApp | Provider chosen; account/API setup to verify |
-| D-013 | CI4 sends lead data to AFFLUXA through secure API | Confirmed |
-| D-014 | CI4 transactional outbox and retry | Recommended |
-| D-015 | Admin centrally controls branding | Confirmed |
-| D-016 | Nine major development modules | Recommended |
+| ADR-001 | CI4 remains authoritative for existing lead submission, validation, distribution and business rules. | Approved |
+| ADR-002 | Affiliate portal never exposes individual lead records, customer details or dynamic lead fields. | Approved |
+| ADR-003 | Rotator supports weights and daily caps together. | Approved |
+| ADR-004 | Rotator cap counts successfully accepted CI4 leads. | Approved |
+| ADR-005 | Rotator cap is global per rotator/destination, shared across affiliates. | Approved |
+| ADR-006 | All regular destinations capped -> configured fallback; track fallback separately. | Approved |
+| ADR-007 | Rotator cap must be atomic and duplicate-safe. | Approved |
+| ADR-008 | WhatsApp sold-lead notification uses GREEN-API and asynchronous queue. | Approved |
+| ADR-009 | System branding/configuration is admin-customizable. | Approved |
+| ADR-010 | CI4 synchronizes leads/events to AFFLUXA through secure API and outbox. | Approved |
+| ADR-011 | Nine major modules are the project breakdown. | Approved |
+| ADR-012 | PR merge remains human-controlled unless explicitly authorized. | Approved |
 
-## Open decisions
-Confirm exact CI4 schema/status/payout meaning; mobile-only vs web; hosting/API runtime; currency/timezone; hard-cap reservation protocol; postback retry policy; invoice/tax workflow; GREEN-API webhook/account setup; data retention/PII policy; single operator vs multi-tenant.
-Do not silently guess. Record approved decisions with date, owner, context and consequences.
+## Decisions requiring technical confirmation during implementation
+- Final canonical status vocabulary and mapping from CI4.
+- Final currency precision and payout ledger semantics.
+- Exact hosting/runtime for the integration API and redirect engine.
+- GREEN-API webhook authentication and supported delivery status semantics.
+- Data retention, PII minimization and legal requirements.
+- Whether affiliate postback configuration is editable by affiliate or admin-only per campaign.

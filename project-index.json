@@ -1,42 +1,420 @@
 {
-  "product": "AFFLUXA",
-  "tagline": "Connect. Track. Optimize. Grow.",
-  "modules": [
-    [
-      "M01",
-      "Platform Foundation & System Configuration"
-    ],
-    [
-      "M02",
-      "Admin Management"
-    ],
-    [
-      "M03",
-      "Lead & Tracking Management"
-    ],
-    [
-      "M04",
-      "Dynamic Link Rotator"
-    ],
-    [
-      "M05",
-      "Affiliate Portal"
-    ],
-    [
-      "M06",
-      "WhatsApp Notification System"
-    ],
-    [
-      "M07",
-      "Invoice & Payment Management"
-    ],
-    [
-      "M08",
-      "Analytics, Reporting & Audit"
-    ],
-    [
-      "M09",
-      "Lead Ingestion API & CI4 Integration"
-    ]
-  ]
+  "project": "AFFLUXA",
+  "version": "1.0",
+  "master_spec": "docs/00_MASTER_PRODUCT_SPEC.md",
+  "architecture": "docs/01_ARCHITECTURE.md",
+  "roadmap": "docs/02_ROADMAP.md",
+  "execution_prompt": "prompts/Execute-Module.md",
+  "tracker": "tracking/IMPLEMENTATION_TRACKER.md",
+  "modules": {
+    "M01": {
+      "file": "docs/modules/M01-Foundation-System-Configuration.md",
+      "title": "M01 \u2014 Platform Foundation & System Configuration",
+      "tasks": [
+        {
+          "id": "M01.1",
+          "name": "Repository discovery and technical baseline",
+          "acceptance_criteria": "Architecture baseline and setup report committed; risks/open questions recorded."
+        },
+        {
+          "id": "M01.2",
+          "name": "Supabase environment and schema foundation",
+          "acceptance_criteria": "Repeatable migrations apply cleanly; rollback/forward strategy documented."
+        },
+        {
+          "id": "M01.3",
+          "name": "Authentication and session lifecycle",
+          "acceptance_criteria": "Unauthenticated access blocked; session lifecycle tested."
+        },
+        {
+          "id": "M01.4",
+          "name": "Roles, permissions and RLS foundation",
+          "acceptance_criteria": "Affiliate A cannot read Affiliate B data; client cannot escalate role."
+        },
+        {
+          "id": "M01.5",
+          "name": "System configuration data model and APIs",
+          "acceptance_criteria": "Validated server-side settings API; defaults and audit behavior documented."
+        },
+        {
+          "id": "M01.6",
+          "name": "Branding assets and theme engine",
+          "acceptance_criteria": "Both apps consume published branding; asset validation/private rules tested."
+        },
+        {
+          "id": "M01.7",
+          "name": "Global layout and reusable UI foundation",
+          "acceptance_criteria": "Consistent accessible foundation; smoke tests/build pass."
+        },
+        {
+          "id": "M01.8",
+          "name": "Foundation security and closeout",
+          "acceptance_criteria": "No unresolved high/critical findings; setup runbook complete."
+        }
+      ]
+    },
+    "M02": {
+      "file": "docs/modules/M02-Admin-Management.md",
+      "title": "M02 \u2014 Admin Management",
+      "tasks": [
+        {
+          "id": "M02.1",
+          "name": "Affiliate administration",
+          "acceptance_criteria": "Admin CRUD works; affiliate ownership and role checks enforced."
+        },
+        {
+          "id": "M02.2",
+          "name": "Campaign management",
+          "acceptance_criteria": "Campaign lifecycle and validation covered by tests."
+        },
+        {
+          "id": "M02.3",
+          "name": "Landing page registry",
+          "acceptance_criteria": "Only authorized/validated destinations can be assigned."
+        },
+        {
+          "id": "M02.4",
+          "name": "Affiliate-campaign assignment",
+          "acceptance_criteria": "Affiliate sees only active assigned campaigns; audit trail exists."
+        },
+        {
+          "id": "M02.5",
+          "name": "Campaign parameter configuration",
+          "acceptance_criteria": "Mappings validated; reserved/internal fields protected."
+        },
+        {
+          "id": "M02.6",
+          "name": "Admin management UX and audit",
+          "acceptance_criteria": "Admin workflows usable and all sensitive edits audited."
+        }
+      ]
+    },
+    "M03": {
+      "file": "docs/modules/M03-Lead-Tracking-Management.md",
+      "title": "M03 \u2014 Lead & Tracking Management",
+      "tasks": [
+        {
+          "id": "M03.1",
+          "name": "Canonical lead projection schema",
+          "acceptance_criteria": "Schema supports variable campaign fields; external lead identity unique per integration."
+        },
+        {
+          "id": "M03.2",
+          "name": "Lead synchronization read model",
+          "acceptance_criteria": "Duplicate/out-of-order events handled; CI4 remains source of truth."
+        },
+        {
+          "id": "M03.3",
+          "name": "Admin lead list and filters",
+          "acceptance_criteria": "Admin can find records; no affiliate endpoint exposes rows."
+        },
+        {
+          "id": "M03.4",
+          "name": "Lead detail and dynamic fields",
+          "acceptance_criteria": "Dynamic keys render safely; PII access is permissioned and audited."
+        },
+        {
+          "id": "M03.5",
+          "name": "Tracking link generation",
+          "acceptance_criteria": "Links preserve attribution and cannot be tampered into another affiliate."
+        },
+        {
+          "id": "M03.6",
+          "name": "Postback configuration and macros",
+          "acceptance_criteria": "SSRF/open redirect protections; secrets redacted."
+        },
+        {
+          "id": "M03.7",
+          "name": "Postback dispatch and logs",
+          "acceptance_criteria": "Retries idempotent; logs searchable; no duplicate unintended firing."
+        },
+        {
+          "id": "M03.8",
+          "name": "Lead/tracking regression and closeout",
+          "acceptance_criteria": "Existing CI4 lead flow unchanged; acceptance tests pass."
+        }
+      ]
+    },
+    "M04": {
+      "file": "docs/modules/M04-Dynamic-Link-Rotator.md",
+      "title": "M04 \u2014 Dynamic Link Rotator",
+      "tasks": [
+        {
+          "id": "M04.1",
+          "name": "Rotator data model and admin CRUD",
+          "acceptance_criteria": "Constraints enforce valid weights/caps and unique slug."
+        },
+        {
+          "id": "M04.2",
+          "name": "Dynamic macro and parameter mapping",
+          "acceptance_criteria": "Unknown macros rejected or explicitly handled; values URL-encoded."
+        },
+        {
+          "id": "M04.3",
+          "name": "Redirect and click attribution engine",
+          "acceptance_criteria": "Destination selection deterministic/testable; tracking survives redirect."
+        },
+        {
+          "id": "M04.4",
+          "name": "Weighted rotation and eligibility",
+          "acceptance_criteria": "Distribution approximates configured weights under load; ineligible destinations never selected."
+        },
+        {
+          "id": "M04.5",
+          "name": "Global accepted-lead cap accounting",
+          "acceptance_criteria": "Concurrency tests show no cap overshoot; rejected/sold duplicate events do not increment."
+        },
+        {
+          "id": "M04.6",
+          "name": "Fallback behavior",
+          "acceptance_criteria": "Fallback receives no regular-cap credit and attribution is preserved."
+        },
+        {
+          "id": "M04.7",
+          "name": "Rotator analytics and controls",
+          "acceptance_criteria": "Stats reconcile with click/conversion events and timezone."
+        },
+        {
+          "id": "M04.8",
+          "name": "Rotator security, load and closeout",
+          "acceptance_criteria": "No high/critical findings; CI4 callback and affiliate link integration verified."
+        }
+      ]
+    },
+    "M05": {
+      "file": "docs/modules/M05-Affiliate-Portal.md",
+      "title": "M05 \u2014 Affiliate Portal",
+      "tasks": [
+        {
+          "id": "M05.1",
+          "name": "Affiliate application shell and navigation",
+          "acceptance_criteria": "Only authorized affiliate routes accessible."
+        },
+        {
+          "id": "M05.2",
+          "name": "Affiliate dashboard aggregates",
+          "acceptance_criteria": "Metrics documented, timezone-aware and aggregate-only."
+        },
+        {
+          "id": "M05.3",
+          "name": "Campaign links and rotator links",
+          "acceptance_criteria": "Only own assigned links; no rotator admin configuration exposed."
+        },
+        {
+          "id": "M05.4",
+          "name": "Affiliate postback screens",
+          "acceptance_criteria": "Cannot inspect or modify other affiliates' postbacks."
+        },
+        {
+          "id": "M05.5",
+          "name": "Affiliate notifications settings",
+          "acceptance_criteria": "Admin suspension overrides affiliate preference."
+        },
+        {
+          "id": "M05.6",
+          "name": "Invoices and payments screens",
+          "acceptance_criteria": "Private document access limited to owner/admin."
+        },
+        {
+          "id": "M05.7",
+          "name": "Profile and security settings",
+          "acceptance_criteria": "Read-only fields cannot be changed through API tampering."
+        },
+        {
+          "id": "M05.8",
+          "name": "Privacy, accessibility and closeout",
+          "acceptance_criteria": "No lead detail endpoints or data leakage; all tests pass."
+        }
+      ]
+    },
+    "M06": {
+      "file": "docs/modules/M06-WhatsApp-Notification-System.md",
+      "title": "M06 \u2014 WhatsApp Notification System",
+      "tasks": [
+        {
+          "id": "M06.1",
+          "name": "GREEN-API configuration and secret handling",
+          "acceptance_criteria": "Secrets never returned to clients/logs; connection test is server-side."
+        },
+        {
+          "id": "M06.2",
+          "name": "Affiliate WhatsApp preferences and verification",
+          "acceptance_criteria": "Admin disable/suspension takes precedence; consent state auditable."
+        },
+        {
+          "id": "M06.3",
+          "name": "Template and macro management",
+          "acceptance_criteria": "Template versions auditable; rendered message safe and validated."
+        },
+        {
+          "id": "M06.4",
+          "name": "Notification rules and event ingestion",
+          "acceptance_criteria": "Only eligible sold event creates a notification."
+        },
+        {
+          "id": "M06.5",
+          "name": "Queue, worker and retries",
+          "acceptance_criteria": "Provider outage never blocks CI4 lead flow; no duplicate sends on retry."
+        },
+        {
+          "id": "M06.6",
+          "name": "GREEN-API send and delivery callbacks",
+          "acceptance_criteria": "API acceptance not mislabeled as delivery; callbacks deduplicated."
+        },
+        {
+          "id": "M06.7",
+          "name": "Admin notification logs and reporting",
+          "acceptance_criteria": "Access restricted; sensitive data redacted."
+        },
+        {
+          "id": "M06.8",
+          "name": "WhatsApp security and closeout",
+          "acceptance_criteria": "No secrets/PII leakage; end-to-end tests pass."
+        }
+      ]
+    },
+    "M07": {
+      "file": "docs/modules/M07-Invoice-Payment-Management.md",
+      "title": "M07 \u2014 Invoice & Payment Management",
+      "tasks": [
+        {
+          "id": "M07.1",
+          "name": "Financial data model and period rules",
+          "acceptance_criteria": "Unique invoice references and auditable period calculations."
+        },
+        {
+          "id": "M07.2",
+          "name": "Monthly invoice generation",
+          "acceptance_criteria": "Totals reconcile to authoritative payout ledger; duplicate period handling defined."
+        },
+        {
+          "id": "M07.3",
+          "name": "Affiliate invoice upload",
+          "acceptance_criteria": "Affiliate can upload only own invoice documents."
+        },
+        {
+          "id": "M07.4",
+          "name": "Admin review and approval",
+          "acceptance_criteria": "State transitions validated and auditable."
+        },
+        {
+          "id": "M07.5",
+          "name": "Payment status and history",
+          "acceptance_criteria": "Affiliate sees own status only; changes audited."
+        },
+        {
+          "id": "M07.6",
+          "name": "Affiliate finance UI",
+          "acceptance_criteria": "No cross-affiliate financial access."
+        },
+        {
+          "id": "M07.7",
+          "name": "Reconciliation, security and closeout",
+          "acceptance_criteria": "Financial acceptance tests pass; no unresolved discrepancy."
+        }
+      ]
+    },
+    "M08": {
+      "file": "docs/modules/M08-Analytics-Reporting-Audit.md",
+      "title": "M08 \u2014 Analytics, Reporting & Audit",
+      "tasks": [
+        {
+          "id": "M08.1",
+          "name": "Metric definitions and data reconciliation",
+          "acceptance_criteria": "Every metric has documented formula and source."
+        },
+        {
+          "id": "M08.2",
+          "name": "Admin dashboard",
+          "acceptance_criteria": "Totals reconcile to source records."
+        },
+        {
+          "id": "M08.3",
+          "name": "Affiliate aggregate reporting",
+          "acceptance_criteria": "RLS and API tests prove aggregate-only isolation."
+        },
+        {
+          "id": "M08.4",
+          "name": "Rotator and tracking reports",
+          "acceptance_criteria": "Attribution and cap counts reconcile."
+        },
+        {
+          "id": "M08.5",
+          "name": "WhatsApp and finance reports",
+          "acceptance_criteria": "Counts reconcile to operational logs and ledger."
+        },
+        {
+          "id": "M08.6",
+          "name": "Exports and scheduled reports",
+          "acceptance_criteria": "Exports cannot bypass access rules or leak lead PII to affiliates."
+        },
+        {
+          "id": "M08.7",
+          "name": "Audit log explorer",
+          "acceptance_criteria": "Sensitive values redacted; tamper resistance/retention documented."
+        },
+        {
+          "id": "M08.8",
+          "name": "Performance, reconciliation and closeout",
+          "acceptance_criteria": "Performance targets documented and reconciliations pass."
+        }
+      ]
+    },
+    "M09": {
+      "file": "docs/modules/M09-Lead-Ingestion-API-CI4-Integration.md",
+      "title": "M09 \u2014 Lead Ingestion API & CI4 Integration",
+      "tasks": [
+        {
+          "id": "M09.1",
+          "name": "Integration registry and credential lifecycle",
+          "acceptance_criteria": "Secrets shown only once or not at all; revoked keys fail immediately."
+        },
+        {
+          "id": "M09.2",
+          "name": "Authentication and request protection",
+          "acceptance_criteria": "Valid signature accepted; tampered/stale/replayed request rejected."
+        },
+        {
+          "id": "M09.3",
+          "name": "Canonical payload and API endpoints",
+          "acceptance_criteria": "OpenAPI/contract docs and schema validation tests exist."
+        },
+        {
+          "id": "M09.4",
+          "name": "Configurable field and status mapping",
+          "acceptance_criteria": "Unknown/invalid mapping fails safely; no protected-field override."
+        },
+        {
+          "id": "M09.5",
+          "name": "Lead upsert and projection persistence",
+          "acceptance_criteria": "Unique external identity; create/update behavior deterministic."
+        },
+        {
+          "id": "M09.6",
+          "name": "Idempotency, event ordering and history",
+          "acceptance_criteria": "Duplicate retries have no repeated side effects; out-of-order tests pass."
+        },
+        {
+          "id": "M09.7",
+          "name": "CI4 transactional outbox example and SDK guidance",
+          "acceptance_criteria": "AFFLUXA outage does not block existing CI4 lead processing."
+        },
+        {
+          "id": "M09.8",
+          "name": "Request logs, monitoring and admin integration UI",
+          "acceptance_criteria": "Logs searchable and contain no secrets or unnecessary PII."
+        },
+        {
+          "id": "M09.9",
+          "name": "Rotator/WhatsApp downstream event integration",
+          "acceptance_criteria": "Accepted counted once; sold does not increment cap; downstream effects idempotent."
+        },
+        {
+          "id": "M09.10",
+          "name": "End-to-end CI4 integration test and closeout",
+          "acceptance_criteria": "End-to-end sync passes; original CI4 flow remains unchanged."
+        }
+      ]
+    }
+  }
 }

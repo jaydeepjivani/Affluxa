@@ -1,30 +1,23 @@
-# UI Structure & Metric Dictionary
+# UI, Branding and Metric Definitions
 
-## Affiliate dashboard metrics
-Define with product owner and map to CI4 semantics:
-- Leads Sent: unique leads under agreed sent definition.
-- Accepted Leads: unique leads accepted under canonical status.
-- Sold Leads: unique leads marked sold.
-- Filtered Leads: unique leads filtered/rejected.
-- Total Payout: sum of affiliate payable amount; distinguish pending/approved/paid.
-- Sell Rate: sold / accepted; handle zero denominator.
-- Daily/weekly/monthly use configured reporting timezone and documented week start.
-- All-time starts at earliest synchronized data coverage.
+## Admin navigation
+Dashboard; Affiliates; Campaigns; Landing Pages; Leads; Link Rotators; Tracking Links; Postbacks; WhatsApp Notifications; Notification Logs; Invoices; Payments; Reports; Integrations; System Configuration; Audit Logs.
 
-## Affiliate graphs
-Daily/weekly/monthly trends, campaign performance, landing-page performance, sub-source performance, aggregate statuses and payout. No lead IDs, names, email, phone, address or dynamic lead fields.
+## Affiliate navigation
+Dashboard; Postbacks; Links; Notifications; Invoices; Profile. No individual Leads menu and no lead row/detail endpoint.
 
-## Admin lead detail
-May display internal/external IDs, timestamps, affiliate/campaign, status/history, region, payout/currency/history, tracking/click/rotator/destination attribution, dynamic fields, integration source/sync status and authorized postback details.
+## Branding configuration
+System name, tagline, description, support contacts, website, copyright/footer text and links; primary/secondary/accent/background/text/sidebar/button/link colors; login/navigation/light/dark/email logos; favicon; default avatar; theme defaults; timezone, currency, date/number formats, language and maintenance mode. Include preview, publish, reset and history.
 
-## Rotator admin
-List: name, slug, mode, status, destinations, cap utilization, fallback. Editor: timezone, destinations, URL, weight, daily accepted cap, macros, fallback. Clearly label cap GLOBAL across affiliates/campaigns. Analytics: clicks, accepted, remaining cap, fallback and destination performance.
+## Dashboard metric definitions
+- Leads sent: lead records attributed to affiliate and sent/received according to the canonical CI4 event definition.
+- Accepted: CI4 accepted status, deduplicated.
+- Sold: CI4 sold status, deduplicated.
+- Filtered: CI4 filtered/rejected status according to configured status map.
+- Payout: authoritative affiliate payout ledger/current approved payout, not arbitrary client input.
+- Daily/weekly/monthly/all-time: use configured reporting timezone and clearly defined date boundaries.
+- Sell rate: document numerator/denominator (recommended sold / accepted, with zero-safe handling).
+- Landing-page performance: based on reliable click/destination attribution; distinguish clicks, accepted and sold.
 
-## WhatsApp admin
-Connection settings, test message, templates, macros, event rules, affiliate opt-in/override, queue and delivery logs.
-
-## Finance
-Admin generation/review/approval/payment updates; affiliate invoice ID, period, total/approved amount, status, upload and payment details.
-
-## System configuration
-General, Branding & Colors, Logos & Assets, Layout & Footer, Regional Settings, Maintenance and History.
+## UX requirements
+Responsive layouts, accessible labels, keyboard support on web, loading/error/empty states, pagination for large tables, clear date/time/currency formatting, confirmation for destructive actions and optimistic updates only where safe.
