@@ -11,5 +11,5 @@
 | M01.7 | cursor/m01-7-ui-foundation-bb09 | https://github.com/jaydeepjivani/Affluxa/pull/8 | Review Passed | None material | Merged | docs/closeouts/M01.7-closeout.md |
 | M01.8 | cursor/m01-8-foundation-closeout-bb09 | https://github.com/jaydeepjivani/Affluxa/pull/9 | Review Passed | Live verification Medium blocker retained | Merged | docs/closeouts/M01.8-closeout.md / M01-closeout.md |
 | M02.1 | cursor/m02-1-affiliate-admin-5384 | https://github.com/jaydeepjivani/Affluxa/pull/11 | Review Passed | Medium search/audit/status findings fixed; CI green | Merged | docs/closeouts/M02.1-closeout.md |
-| M02.2 | cursor/m02-2-campaign-management-5384 | https://github.com/jaydeepjivani/Affluxa/pull/12 | Review Passed | No Critical/High/Medium open | Ready to Merge | docs/closeouts/M02.2-closeout.md |
-| M02.3 | cursor/m02-3-landing-pages-5384 | https://github.com/jaydeepjivani/Affluxa/pull/13 | Review Passed | No Critical/High/Medium open | Ready to Merge (stacked on #12) | docs/closeouts/M02.3-closeout.md |
+| M02.2 | cursor/m02-2-campaign-management-5384 | https://github.com/jaydeepjivani/Affluxa/pull/12 | Review Passed | No Critical/High/Medium open | Merged | docs/closeouts/M02.2-closeout.md |
+| M02.3 | cursor/m02-3-landing-pages-5384 | https://github.com/jaydeepjivani/Affluxa/pull/13 | Review Passed | No Critical/High/Medium open | Ready to Merge | docs/closeouts/M02.3-closeout.md |
