@@ -1,0 +1,181 @@
+openapi: 3.0.3
+info:
+  title: AFFLUXA Lead Ingestion API
+  version: 1.0.0
+  description: |
+    Server-to-server CI4 → AFFLUXA integration contract (M09).
+    Authenticate with HMAC-SHA256 over `${timestamp}.${requestId}.${rawBody}`.
+servers:
+  - url: /api/v1/integration
+security:
+  - IntegrationHmac: []
+paths:
+  /health:
+    get:
+      summary: Authenticated connectivity check
+      operationId: integrationHealth
+      responses:
+        '200':
+          description: Healthy
+        '401':
+          description: Invalid authentication
+  /leads:
+    post:
+      summary: Create or synchronize a lead snapshot
+      operationId: syncLead
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeadSyncPayload'
+      responses:
+        '201':
+          description: Lead created
+        '200':
+          description: Updated or duplicate acknowledgment
+        '422':
+          description: Validation or mapping failure
+  /leads/{external_lead_id}:
+    patch:
+      summary: Patch mapped lead fields
+      operationId: patchLead
+      parameters:
+        - name: external_lead_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeadPatchPayload'
+      responses:
+        '200':
+          description: Updated, duplicate, or stale ignored
+        '404':
+          description: Unknown lead
+  /lead-events:
+    post:
+      summary: Submit a lifecycle event
+      operationId: leadEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeadLifecycleEvent'
+      responses:
+        '200':
+          description: Applied, duplicate, or stale ignored
+        '404':
+          description: Unknown lead (except lead.created)
+  /requests/{request_id}:
+    get:
+      summary: Lookup request processing status
+      operationId: requestStatus
+      parameters:
+        - name: request_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request metadata
+        '404':
+          description: Not found
+components:
+  securitySchemes:
+    IntegrationHmac:
+      type: apiKey
+      in: header
+      name: X-Signature
+      description: |
+        Also require X-Integration-Key, X-Request-Timestamp, X-Request-Id.
+        Optional Idempotency-Key for event retries.
+  schemas:
+    LeadSyncPayload:
+      type: object
+      required: [event_id, event_type, occurred_at, lead]
+      properties:
+        event_id:
+          type: string
+        event_type:
+          type: string
+          enum:
+            - lead.created
+            - lead.status_changed
+            - lead.accepted
+            - lead.sold
+            - lead.filtered
+            - lead.payout_updated
+            - lead.corrected
+        occurred_at:
+          type: string
+          format: date-time
+        lead:
+          $ref: '#/components/schemas/LeadSnapshot'
+    LeadPatchPayload:
+      type: object
+      required: [event_id, occurred_at, lead]
+      properties:
+        event_id:
+          type: string
+        occurred_at:
+          type: string
+          format: date-time
+        lead:
+          type: object
+          description: Partial lead fields; external_lead_id must not be included
+    LeadLifecycleEvent:
+      type: object
+      required: [event_id, event_type, occurred_at, external_lead_id]
+      properties:
+        event_id:
+          type: string
+        event_type:
+          type: string
+        occurred_at:
+          type: string
+          format: date-time
+        external_lead_id:
+          type: string
+        status:
+          type: string
+        payout:
+          type: number
+        currency:
+          type: string
+        tracking:
+          type: object
+    LeadSnapshot:
+      type: object
+      required: [external_lead_id, status]
+      properties:
+        external_lead_id:
+          type: string
+        campaign_id:
+          type: string
+        affiliate_id:
+          type: string
+        status:
+          type: string
+          enum: [created, accepted, filtered, sold, rejected, corrected]
+        region:
+          type: string
+        country:
+          type: string
+        payout:
+          type: number
+        currency:
+          type: string
+        tracking:
+          type: object
+        fields:
+          type: object
+          additionalProperties: true
+        metadata:
+          type: object

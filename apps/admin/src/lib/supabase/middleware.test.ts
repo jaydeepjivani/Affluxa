@@ -9,9 +9,16 @@ describe('admin auth route guards', () => {
     expect(isPublicPath('/auth/callback/extra')).toBe(true);
   });
 
+  it('allows HMAC-authenticated CI4 integration API without session cookies', () => {
+    expect(isPublicPath('/api/v1/integration/health')).toBe(true);
+    expect(isPublicPath('/api/v1/integration/leads')).toBe(true);
+    expect(isPublicPath('/api/v1/integration/lead-events')).toBe(true);
+  });
+
   it('blocks protected application paths', () => {
     expect(isPublicPath('/dashboard')).toBe(false);
     expect(isPublicPath('/')).toBe(false);
     expect(isPublicPath('/system/settings')).toBe(false);
+    expect(isPublicPath('/api/affiliates')).toBe(false);
   });
 });

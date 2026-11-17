@@ -43,4 +43,12 @@ export * from './landing-pages';
 export * from './affiliate-campaigns';
 export * from './campaign-parameters';
 export * from './pagination';
+export * from './lead-projection';
+export * from './integration-auth';
+export * from './integration-payload';
+export * from './integration-mapping';
+export * from './integration-redaction';
+export * from './integrations';
+export * from './integration-ingest';
+export * from './integration-memory-store';
 
