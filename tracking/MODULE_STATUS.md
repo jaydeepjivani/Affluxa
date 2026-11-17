@@ -1,7 +1,7 @@
 # Module Status
 | Module | Name | Status | Completed tasks | PRs | Blockers |
 |---|---|---|---|---|---|
-| M01 | Foundation & System Configuration | In Progress | 2/8 Ready to Merge (M01.1–M01.2) | #1 #2 | Docker/Supabase credentials needed for live DB apply |
+| M01 | Foundation & System Configuration | In Progress | 3/8 Ready to Merge (M01.1–M01.3) | #1–#3 | Docker/Supabase credentials needed for live DB/Auth |
 | M02 | Admin Management | Not Started | 0/6 | — | — |
 | M03 | Lead & Tracking Management | Not Started | 0/8 | — | — |
 | M04 | Dynamic Link Rotator | Not Started | 0/8 | — | — |
