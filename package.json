@@ -1,0 +1,14 @@
+{
+  "name": "affluxa",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AFFLUXA affiliate performance and lead distribution platform",
+  "scripts": {
+    "test": "node --test tests/baseline/*.test.js",
+    "test:baseline": "node --test tests/baseline/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "packageManager": "pnpm@10.33.4"
+}

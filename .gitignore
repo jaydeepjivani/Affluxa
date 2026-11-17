@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+!.env*.example
+
+# Build / tooling
+dist/
+build/
+.next/
+.expo/
+.turbo/
+coverage/
+*.tsbuildinfo
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Logs and local Supabase
+*.log
+supabase/.branches/
+supabase/.temp/
+
+# Agent artifacts (local)
+/opt/cursor/artifacts/

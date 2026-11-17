@@ -4,7 +4,7 @@ Use statuses: Not Started, In Progress, Implemented, In Review, Changes Required
 
 | Task | Module | Status | Dependencies | PR | Test evidence / notes |
 |---|---|---|---|---|---|
-| M01.1 — Repository discovery and technical baseline | M01 | Not Started | See module specification | — | — |
+| M01.1 — Repository discovery and technical baseline | M01 | Ready to Merge | See module specification | https://github.com/jaydeepjivani/Affluxa/pull/1 | Baseline docs + `tests/baseline`; `npm test` 5/5; review findings resolved |
 | M01.2 — Supabase environment and schema foundation | M01 | Not Started | See module specification | — | — |
 | M01.3 — Authentication and session lifecycle | M01 | Not Started | See module specification | — | — |
 | M01.4 — Roles, permissions and RLS foundation | M01 | Not Started | See module specification | — | — |
