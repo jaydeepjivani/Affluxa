@@ -9,6 +9,7 @@ import {
 import { requirePermission } from '@/lib/auth/authorize';
 import { getCampaign } from '@/lib/campaigns/campaign-service';
 import { CampaignForm } from '@/components/campaign-form';
+import { ConfirmSubmitButton } from '@/components/confirm-submit-button';
 import { setCampaignStatusAction, updateCampaignAction } from '../actions';
 
 type PageProps = {
@@ -80,9 +81,13 @@ export default async function CampaignDetailPage({
           <Button type="submit" name="status" value="paused">
             Pause
           </Button>
-          <Button type="submit" name="status" value="archived">
+          <ConfirmSubmitButton
+            name="status"
+            value="archived"
+            message="Archive this campaign? Archived is terminal."
+          >
             Archive
-          </Button>
+          </ConfirmSubmitButton>
         </form>
         <p style={{ color: 'var(--affluxa-color-muted)' }}>
           Allowed transitions: draft→active/archived; active→paused/archived;

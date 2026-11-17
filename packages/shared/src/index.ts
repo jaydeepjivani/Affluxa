@@ -42,4 +42,5 @@ export * from './campaigns';
 export * from './landing-pages';
 export * from './affiliate-campaigns';
 export * from './campaign-parameters';
+export * from './pagination';
 

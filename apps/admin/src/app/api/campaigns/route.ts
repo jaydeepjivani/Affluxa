@@ -15,6 +15,8 @@ export async function GET(request: Request) {
     const result = await listCampaigns({
       status: url.searchParams.get('status') ?? undefined,
       q: url.searchParams.get('q') ?? undefined,
+      page: url.searchParams.get('page') ?? undefined,
+      pageSize: url.searchParams.get('pageSize') ?? undefined,
     });
     if (!result.ok) {
       return NextResponse.json(

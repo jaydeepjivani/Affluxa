@@ -10,6 +10,7 @@ import {
 } from '@affluxa/ui';
 import { requirePermission } from '@/lib/auth/authorize';
 import { listAssignments } from '@/lib/affiliate-campaigns/assignment-service';
+import { ConfirmSubmitButton } from '@/components/confirm-submit-button';
 import { setAssignmentStatusAction } from './actions';
 
 type SearchParams = Promise<{
@@ -113,13 +114,19 @@ export default async function AssignmentsPage({
               <td style={{ padding: '0.5rem' }}>
                 <form action={setAssignmentStatusAction}>
                   <input type="hidden" name="id" value={row.id} />
-                  <Button
-                    type="submit"
-                    name="status"
-                    value={row.status === 'active' ? 'inactive' : 'active'}
-                  >
-                    {row.status === 'active' ? 'Unassign' : 'Activate'}
-                  </Button>
+                  {row.status === 'active' ? (
+                    <ConfirmSubmitButton
+                      name="status"
+                      value="inactive"
+                      message="Unassign this affiliate from the campaign?"
+                    >
+                      Unassign
+                    </ConfirmSubmitButton>
+                  ) : (
+                    <Button type="submit" name="status" value="active">
+                      Activate
+                    </Button>
+                  )}
                 </form>
               </td>
             </tr>

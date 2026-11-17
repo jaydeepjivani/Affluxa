@@ -31,7 +31,7 @@ export default async function LandingPageDetailPage({
   const query = await searchParams;
   const [pageResult, campaigns] = await Promise.all([
     getLandingPage(id),
-    listCampaigns(),
+    listCampaigns({ pageSize: '100' }),
   ]);
 
   if (!pageResult.ok) {
@@ -67,7 +67,7 @@ export default async function LandingPageDetailPage({
         <LandingPageForm
           action={updateLandingPageAction}
           landingPage={page}
-          campaigns={campaigns.value}
+          campaigns={campaigns.value.items}
           submitLabel="Save changes"
         />
       )}

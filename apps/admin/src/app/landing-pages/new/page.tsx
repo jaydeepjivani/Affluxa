@@ -24,7 +24,7 @@ export default async function NewLandingPagePage({
   }
 
   const params = await searchParams;
-  const campaigns = await listCampaigns();
+  const campaigns = await listCampaigns({ pageSize: '100' });
 
   return (
     <AdminShell>
@@ -38,7 +38,7 @@ export default async function NewLandingPagePage({
       ) : null}
       {!campaigns.ok ? (
         <ErrorState title="Campaigns unavailable" detail={campaigns.error} />
-      ) : campaigns.value.length === 0 ? (
+      ) : campaigns.value.items.length === 0 ? (
         <EmptyState
           title="Create a campaign first"
           detail="Landing pages require a campaign association."
@@ -46,7 +46,7 @@ export default async function NewLandingPagePage({
       ) : (
         <LandingPageForm
           action={createLandingPageAction}
-          campaigns={campaigns.value}
+          campaigns={campaigns.value.items}
           submitLabel="Create landing page"
         />
       )}

@@ -37,7 +37,7 @@ export default async function NewAssignmentPage({
       .from('affiliate_companies')
       .select('id, name, status')
       .order('name', { ascending: true }),
-    listCampaigns(),
+    listCampaigns({ pageSize: '100' }),
   ]);
 
   return (
@@ -52,7 +52,7 @@ export default async function NewAssignmentPage({
       ) : null}
       {!campaigns.ok ? (
         <ErrorState title="Campaigns unavailable" detail={campaigns.error} />
-      ) : (affiliates?.length ?? 0) === 0 || campaigns.value.length === 0 ? (
+      ) : (affiliates?.length ?? 0) === 0 || campaigns.value.items.length === 0 ? (
         <EmptyState
           title="Need affiliates and campaigns"
           detail="Create at least one affiliate company and one campaign first."
@@ -81,7 +81,7 @@ export default async function NewAssignmentPage({
               <option value="" disabled>
                 Select campaign
               </option>
-              {campaigns.value.map((campaign) => (
+              {campaigns.value.items.map((campaign) => (
                 <option key={campaign.id} value={campaign.id}>
                   {campaign.name} ({campaign.status})
                 </option>
