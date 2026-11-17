@@ -2,7 +2,7 @@
 
 - Module: M01 — Platform Foundation & System Configuration
 - Tasks: M01.1–M01.8
-- PRs: #1, #2, #4, #5, #6, #7, #8, #9 (M01.8)
+- PRs: [#1](https://github.com/jaydeepjivani/Affluxa/pull/1), [#2](https://github.com/jaydeepjivani/Affluxa/pull/2), [#4](https://github.com/jaydeepjivani/Affluxa/pull/4), [#5](https://github.com/jaydeepjivani/Affluxa/pull/5), [#6](https://github.com/jaydeepjivani/Affluxa/pull/6), [#7](https://github.com/jaydeepjivani/Affluxa/pull/7), [#8](https://github.com/jaydeepjivani/Affluxa/pull/8), [#9](https://github.com/jaydeepjivani/Affluxa/pull/9)
 - Final module status: **Ready to Merge** (not Merged; not Closed — human merge required per ADR-012)
 - Closeout date: 2026-11-17
 

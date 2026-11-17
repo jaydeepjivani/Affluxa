@@ -11,7 +11,7 @@ Use statuses: Not Started, In Progress, Implemented, In Review, Changes Required
 | M01.5 — System configuration data model and APIs | M01 | Ready to Merge | M01.4 | https://github.com/jaydeepjivani/Affluxa/pull/6 | Settings API + validation + audit migration; `pnpm test` |
 | M01.6 — Branding assets and theme engine | M01 | Ready to Merge | M01.5 | https://github.com/jaydeepjivani/Affluxa/pull/7 | Theme/assets schema + APIs + validators; `pnpm test` |
 | M01.7 — Global layout and reusable UI foundation | M01 | Ready to Merge | M01.6 | https://github.com/jaydeepjivani/Affluxa/pull/8 | `@affluxa/ui` + admin shell; build smoke passed |
-| M01.8 — Foundation security and closeout | M01 | Ready to Merge | M01.7 | TBD | Security review + runbook + CI + module closeout; live verification blocker open |
+| M01.8 — Foundation security and closeout | M01 | Ready to Merge | M01.7 | https://github.com/jaydeepjivani/Affluxa/pull/9 | Security review + runbook + CI + module closeout; live verification blocker open |
 | M02.1 — Affiliate administration | M02 | Not Started | See module specification | — | — |
 | M02.2 — Campaign management | M02 | Not Started | See module specification | — | — |
 | M02.3 — Landing page registry | M02 | Not Started | See module specification | — | — |
