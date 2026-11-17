@@ -49,9 +49,11 @@ describe('finance period and rounding', () => {
     expect(buildSettlementPeriod(2024, 2).period_end).toBe('2024-02-29');
   });
 
-  it('rounds half-up to settlement precision', () => {
+  it('rounds half-up to settlement precision including classic float traps', () => {
     expect(roundHalfUp(1.225, 2)).toBe(1.23);
     expect(roundHalfUp(1.224, 2)).toBe(1.22);
+    expect(roundHalfUp(1.005, 2)).toBe(1.01);
+    expect(roundHalfUp(1.015, 2)).toBe(1.02);
     expect(assertSettlementAmount(10.999)).toBe(11);
   });
 
@@ -125,6 +127,7 @@ describe('state machine and validators', () => {
     expect(canTransitionInvoiceStatus('uploaded', 'approved').ok).toBe(false);
     expect(canTransitionInvoiceStatus('under_review', 'approved').ok).toBe(true);
     expect(canTransitionPaymentStatus(null, 'pending').ok).toBe(true);
+    expect(canTransitionPaymentStatus(null, 'paid').ok).toBe(false);
     expect(canTransitionPaymentStatus('paid', 'failed').ok).toBe(false);
     expect(canAffiliateUploadInvoice('approved')).toBe(false);
     expect(canAffiliateUploadInvoice('rejected')).toBe(true);
@@ -145,6 +148,13 @@ describe('state machine and validators', () => {
     ).toBe(true);
     expect(
       validatePaymentUpdateInput({ payment_status: 'paid' }).ok,
+    ).toBe(false);
+    expect(
+      validateApproveRejectInput({
+        action: 'approve',
+        approved_amount: 9,
+        allow_discrepancy: true,
+      }).ok,
     ).toBe(false);
   });
 
@@ -249,30 +259,73 @@ describe('FinanceMemoryStore', () => {
     expect(approved.ok).toBe(true);
     expect(store.getInvoice(invA.id)?.payment_status).toBe('pending');
 
-    const paid = store.updatePayment(invA.id, 'admin', {
+    expect(store.listPaymentHistory(invA.id).some((h) => h.to_status === 'pending')).toBe(
+      true,
+    );
+
+    const blockedDirectPaid = store.updatePayment(invA.id, 'admin', {
       payment_status: 'paid',
       payment_date: '2026-04-20',
       payment_reference: 'NEFT-1',
       note: 'Settled',
     });
-    expect(paid.ok).toBe(true);
+    // pending → paid is allowed; null → paid is not.
+    expect(blockedDirectPaid.ok).toBe(true);
     expect(store.getInvoice(invA.id)?.invoice_status).toBe('paid');
-    expect(store.listPaymentHistory(invA.id)).toHaveLength(1);
     expect(store.audit.some((a) => a.action === 'invoice.approve')).toBe(true);
     expect(store.audit.some((a) => a.action === 'invoice.payment.update')).toBe(
       true,
     );
+
+    const discrepant = store.reviewInvoice(invB.id, 'admin', 'approve', {
+      approved_amount: 999,
+    });
+    // invB still awaiting_upload / not uploaded — transition blocked first
+    expect(discrepant.ok).toBe(false);
   });
 
-  it('isolates affiliate invoice lists', () => {
+  it('blocks approve amount discrepancy without explicit allowance', () => {
+    const store = new FinanceMemoryStore();
+    store.seedLedger([
+      entry({ id: '1', event_id: 'e1', payout: 5, occurred_at: '2026-03-05T00:00:00Z' }),
+    ]);
+    const gen = store.generateInvoices({ year: 2026, month: 3 }, 'admin');
+    expect(gen.ok).toBe(true);
+    if (!gen.ok) return;
+    const id = gen.value.created[0].id;
+    store.uploadDocument(A, 'user-a', {
+      invoice_id: id,
+      filename: 'a.pdf',
+      content_type: 'application/pdf',
+      byte_size: 10,
+    });
+    const blocked = store.reviewInvoice(id, 'admin', 'approve', {
+      approved_amount: 4,
+    });
+    expect(blocked.ok).toBe(false);
+    const allowed = store.reviewInvoice(id, 'admin', 'approve', {
+      approved_amount: 4,
+      allow_discrepancy: true,
+      discrepancy_reason: 'manual credit note',
+    });
+    expect(allowed.ok).toBe(true);
+  });
+
+  it('isolates affiliate invoice lists and skips zero-ledger by default', () => {
     const store = new FinanceMemoryStore();
     store.seedAffiliate(A);
     store.seedAffiliate(B);
-    store.generateInvoices({ year: 2026, month: 1 }, 'admin');
-    expect(store.listInvoices({ affiliate_id: A }).every((r) => r.affiliate_id === A)).toBe(
+    store.seedLedger([
+      entry({ id: '1', event_id: 'e1', payout: 1, occurred_at: '2026-01-05T00:00:00Z' }),
+    ]);
+    const gen = store.generateInvoices({ year: 2026, month: 1 }, 'admin');
+    expect(gen.ok).toBe(true);
+    if (!gen.ok) return;
+    expect(gen.value.created).toHaveLength(1);
+    expect(gen.value.skipped.some((s) => s.reason === 'zero_ledger_events')).toBe(
       true,
     );
-    expect(store.listInvoices({ affiliate_id: B }).every((r) => r.affiliate_id === B)).toBe(
+    expect(store.listInvoices({ affiliate_id: A }).every((r) => r.affiliate_id === A)).toBe(
       true,
     );
   });

@@ -17,10 +17,68 @@ import {
 } from '@affluxa/shared';
 import { getFinanceRuntimeStore } from './runtime-store';
 import { seedAffiliatePortalStore } from '@/lib/affiliate-portal/portal-runtime-store';
+import { createClient } from '@/lib/supabase/server';
+import { createServiceClient } from '@/lib/supabase/service';
 
 type ServiceResult<T> =
   | { ok: true; value: T }
   | { ok: false; error: string; status?: number };
+
+async function writeAudit(
+  actorId: string,
+  action: string,
+  resourceId: string,
+  metadata: Record<string, unknown> = {},
+): Promise<void> {
+  try {
+    const supabase = await createClient();
+    await supabase.from('admin_audit_logs').insert({
+      actor_id: actorId,
+      action,
+      resource_type: 'invoice',
+      resource_id: resourceId,
+      metadata,
+    });
+  } catch {
+    // Live DB may be unavailable in agent/CI; audit best-effort.
+  }
+}
+
+/**
+ * Prefer authoritative lead_payout_history via service role when configured.
+ * Falls back to in-memory ledger (ADR-037) when Supabase env is missing.
+ */
+export async function hydrateLedgerFromDatabase(): Promise<'db' | 'memory'> {
+  const store = getFinanceRuntimeStore();
+  try {
+    const supabase = createServiceClient();
+    const { data, error } = await supabase.from('lead_payout_history').select(
+      'id, event_id, payout, currency, occurred_at, lead_id, leads!inner(affiliate_id)',
+    );
+    if (error || !data) return 'memory';
+    const entries: PayoutLedgerEntry[] = [];
+    for (const row of data as Array<Record<string, unknown>>) {
+      const leads = row.leads as { affiliate_id?: string } | null;
+      const affiliateId = leads?.affiliate_id;
+      if (!affiliateId) continue;
+      entries.push({
+        id: String(row.id),
+        affiliate_id: affiliateId,
+        lead_id: row.lead_id ? String(row.lead_id) : null,
+        event_id: String(row.event_id),
+        payout: Number(row.payout),
+        currency: String(row.currency ?? 'USD'),
+        occurred_at: String(row.occurred_at),
+      });
+    }
+    if (entries.length === 0) return 'memory';
+    store.ledger = [];
+    store.seedLedger(entries);
+    return 'db';
+  } catch {
+    return 'memory';
+  }
+}
 
 export function toInvoiceSummary(row: InvoiceRecord): AffiliateInvoiceSummary {
   return {
@@ -114,6 +172,7 @@ export async function previewInvoiceGeneration(
   if (!parsed.ok) {
     return { ok: false, error: parsed.error, status: 400 };
   }
+  await hydrateLedgerFromDatabase();
   const store = getFinanceRuntimeStore();
   return { ok: true, value: store.previewSettlement(parsed.value) };
 }
@@ -126,24 +185,34 @@ export async function generateInvoices(
     created: AffiliateInvoiceSummary[];
     skipped: Array<{ affiliate_id: string; reason: string; invoice_id?: string }>;
     previews: SettlementPreview[];
+    ledger_source: 'db' | 'memory';
   }>
 > {
   const parsed = validateGenerateInvoicesInput(input);
   if (!parsed.ok) {
     return { ok: false, error: parsed.error, status: 400 };
   }
+  const ledger_source = await hydrateLedgerFromDatabase();
   const store = getFinanceRuntimeStore();
   const result = store.generateInvoices(parsed.value as GenerateInvoicesInput, actorId);
   if (!result.ok) {
     return { ok: false, error: result.error, status: 400 };
   }
   syncPortalInvoices();
+  for (const row of result.value.created) {
+    await writeAudit(actorId, 'invoice.generate', row.id, {
+      invoice_reference: row.invoice_reference,
+      amount: row.amount,
+      ledger_source,
+    });
+  }
   return {
     ok: true,
     value: {
       created: result.value.created.map(toInvoiceSummary),
       skipped: result.value.skipped,
       previews: result.value.previews,
+      ledger_source,
     },
   };
 }
@@ -162,11 +231,23 @@ export async function reviewInvoice(
     approved_amount: parsed.value.approved_amount,
     rejection_reason: parsed.value.rejection_reason,
     notes: parsed.value.notes,
+    allow_discrepancy: parsed.value.allow_discrepancy,
+    discrepancy_reason: parsed.value.discrepancy_reason,
   });
   if (!result.ok) {
     return { ok: false, error: result.error, status: result.status };
   }
   syncPortalInvoices();
+  await writeAudit(
+    actorId,
+    parsed.value.action === 'approve' ? 'invoice.approve' : 'invoice.reject',
+    invoiceId,
+    {
+      approved_amount: result.value.approved_amount,
+      rejection_reason: result.value.rejection_reason,
+      allow_discrepancy: Boolean(parsed.value.allow_discrepancy),
+    },
+  );
   return { ok: true, value: toInvoiceSummary(result.value) };
 }
 
@@ -190,6 +271,11 @@ export async function updateInvoicePayment(
     return { ok: false, error: result.error, status: result.status };
   }
   syncPortalInvoices();
+  await writeAudit(actorId, 'invoice.payment.update', invoiceId, {
+    to_status: parsed.value.payment_status,
+    payment_date: parsed.value.payment_date,
+    payment_reference: parsed.value.payment_reference,
+  });
   return {
     ok: true,
     value: {

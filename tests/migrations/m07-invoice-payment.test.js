@@ -27,6 +27,14 @@ describe('M07 invoice payment migration', () => {
     assert.match(sql, /invoice_payout_snapshots_affiliate_select/);
     assert.match(sql, /invoice_payment_history_affiliate_select/);
     assert.match(sql, /affiliate_id = public\.current_affiliate_id\(\)/);
+    assert.match(
+      sql,
+      /GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public\.invoice_payout_snapshots/,
+    );
+    assert.match(
+      sql,
+      /GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public\.invoice_payment_history/,
+    );
   });
 
   it('exposes service-role ledger sum and guards document storage paths', () => {

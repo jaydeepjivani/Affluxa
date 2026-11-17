@@ -213,6 +213,14 @@ export class FinanceMemoryStore {
     const now = this.nowIso();
 
     for (const preview of previews) {
+      if (!input.include_zero && preview.event_count === 0) {
+        skipped.push({
+          affiliate_id: preview.affiliate_id,
+          reason: 'zero_ledger_events',
+        });
+        continue;
+      }
+
       const existing = this.findByPeriod(
         preview.affiliate_id,
         period.period_start,
@@ -418,6 +426,8 @@ export class FinanceMemoryStore {
       approved_amount?: number;
       rejection_reason?: string;
       notes?: string | null;
+      allow_discrepancy?: boolean;
+      discrepancy_reason?: string;
     },
   ):
     | { ok: true; value: InvoiceRecord }
@@ -448,15 +458,62 @@ export class FinanceMemoryStore {
 
     const now = this.nowIso();
     if (action === 'approve') {
+      const reconciled = this.reconcileInvoice(invoiceId);
+      if (!reconciled.ok && !options?.allow_discrepancy) {
+        return {
+          ok: false,
+          error: reconciled.error ?? 'Invoice does not reconcile to ledger.',
+          status: 409,
+        };
+      }
       const amount =
         options?.approved_amount != null
           ? assertSettlementAmount(options.approved_amount)
           : invoice.amount;
+      if (
+        amount !== invoice.amount &&
+        !options?.allow_discrepancy
+      ) {
+        return {
+          ok: false,
+          error:
+            'approved_amount differs from settlement amount; set allow_discrepancy with discrepancy_reason.',
+          status: 409,
+        };
+      }
+      if (options?.allow_discrepancy && !options.discrepancy_reason?.trim()) {
+        return {
+          ok: false,
+          error: 'discrepancy_reason is required when allow_discrepancy is set.',
+          status: 400,
+        };
+      }
       invoice.approved_amount = amount;
       invoice.rejection_reason = null;
+      const priorPayment = invoice.payment_status;
       invoice.payment_status = invoice.payment_status ?? 'pending';
       invoice.invoice_status = 'approved';
-      invoice.notes = options?.notes ?? invoice.notes;
+      const noteParts = [
+        options?.notes ?? invoice.notes,
+        options?.discrepancy_reason
+          ? `Discrepancy: ${options.discrepancy_reason}`
+          : null,
+      ].filter(Boolean);
+      invoice.notes = noteParts.length ? noteParts.join(' | ') : invoice.notes;
+      if (priorPayment == null && invoice.payment_status === 'pending') {
+        this.paymentHistory.push({
+          id: this.newId(),
+          invoice_id: invoice.id,
+          affiliate_id: invoice.affiliate_id,
+          from_status: null,
+          to_status: 'pending',
+          payment_date: null,
+          payment_reference: null,
+          note: 'Set pending on approval',
+          actor_id: actorId,
+          created_at: now,
+        });
+      }
     } else {
       if (!options?.rejection_reason?.trim()) {
         return {
@@ -480,6 +537,8 @@ export class FinanceMemoryStore {
       {
         approved_amount: invoice.approved_amount,
         rejection_reason: invoice.rejection_reason,
+        allow_discrepancy: Boolean(options?.allow_discrepancy),
+        discrepancy_reason: options?.discrepancy_reason ?? null,
       },
     );
     return { ok: true, value: invoice };
@@ -522,13 +581,20 @@ export class FinanceMemoryStore {
 
     const from = invoice.payment_status;
     const now = this.nowIso();
+    if (input.payment_status === 'paid') {
+      const invoiceTransition = canTransitionInvoiceStatus(
+        invoice.invoice_status,
+        'paid',
+      );
+      if (!invoiceTransition.ok && invoice.invoice_status !== 'paid') {
+        return { ok: false, error: invoiceTransition.error, status: 409 };
+      }
+      invoice.invoice_status = 'paid';
+    }
     invoice.payment_status = input.payment_status;
     invoice.payment_date = input.payment_date;
     invoice.payment_reference = input.payment_reference;
     if (input.note) invoice.notes = input.note;
-    if (input.payment_status === 'paid') {
-      invoice.invoice_status = 'paid';
-    }
     invoice.updated_at = now;
 
     const history: PaymentHistoryRecord = {

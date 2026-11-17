@@ -77,7 +77,7 @@ CREATE INDEX IF NOT EXISTS invoice_payout_snapshots_invoice_idx
 ALTER TABLE public.invoice_payout_snapshots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.invoice_payout_snapshots FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.invoice_payout_snapshots FROM anon, authenticated;
-GRANT SELECT ON TABLE public.invoice_payout_snapshots TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.invoice_payout_snapshots TO authenticated;
 
 DROP POLICY IF EXISTS invoice_payout_snapshots_admin_all ON public.invoice_payout_snapshots;
 CREATE POLICY invoice_payout_snapshots_admin_all
@@ -125,7 +125,7 @@ CREATE INDEX IF NOT EXISTS invoice_payment_history_affiliate_idx
 ALTER TABLE public.invoice_payment_history ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.invoice_payment_history FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.invoice_payment_history FROM anon, authenticated;
-GRANT SELECT ON TABLE public.invoice_payment_history TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.invoice_payment_history TO authenticated;
 
 DROP POLICY IF EXISTS invoice_payment_history_admin_all ON public.invoice_payment_history;
 CREATE POLICY invoice_payment_history_admin_all
@@ -241,7 +241,19 @@ RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = public
 AS $$
+DECLARE
+  inv public.affiliate_invoices%ROWTYPE;
 BEGIN
+  SELECT * INTO inv FROM public.affiliate_invoices WHERE id = NEW.invoice_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'invoice document references missing invoice';
+  END IF;
+  IF NEW.affiliate_id <> inv.affiliate_id THEN
+    RAISE EXCEPTION 'invoice document affiliate_id must match invoice owner';
+  END IF;
+  IF inv.invoice_status NOT IN ('draft', 'awaiting_upload', 'rejected', 'uploaded') THEN
+    RAISE EXCEPTION 'invoice document upload not allowed for status %', inv.invoice_status;
+  END IF;
   IF NEW.storage_path IS NULL
      OR NEW.storage_path !~ ('^invoices/' || NEW.affiliate_id::text || '/' || NEW.invoice_id::text || '/')
   THEN

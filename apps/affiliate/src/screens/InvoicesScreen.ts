@@ -46,6 +46,26 @@ function asInvoiceRows(data: unknown): AffiliateInvoiceSummary[] {
   );
 }
 
+export async function uploadInvoiceDocument(
+  api: AffiliateApiClient,
+  input: {
+    invoice_id: string;
+    filename: string;
+    content_type: string;
+    byte_size: number;
+  },
+): Promise<{ ok: true; storage_path: string } | { ok: false; error: string }> {
+  const result = await api.uploadInvoice(input);
+  if (!result.ok) {
+    return { ok: false, error: result.error };
+  }
+  const data = result.data as { storage_path?: string } | null;
+  return {
+    ok: true,
+    storage_path: data?.storage_path ?? '',
+  };
+}
+
 export async function loadInvoicesScreen(
   api: AffiliateApiClient,
   selectedInvoiceId?: string,

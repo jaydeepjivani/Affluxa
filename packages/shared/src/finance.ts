@@ -113,6 +113,8 @@ export type GenerateInvoicesInput = {
   affiliate_ids?: string[];
   /** Only regenerates draft/awaiting_upload; otherwise duplicate period is skipped. */
   force_regenerate?: boolean;
+  /** Include affiliates with zero ledger events (default false). */
+  include_zero?: boolean;
 };
 
 export type InvoiceStatusTransition =
@@ -125,11 +127,11 @@ export type PaymentStatusTransition =
 
 const INVOICE_TRANSITIONS: Record<InvoiceStatus, readonly InvoiceStatus[]> = {
   draft: ['awaiting_upload'],
-  awaiting_upload: ['uploaded', 'under_review'],
-  uploaded: ['under_review', 'awaiting_upload'],
-  under_review: ['approved', 'rejected', 'uploaded'],
+  awaiting_upload: ['uploaded'],
+  uploaded: ['under_review'],
+  under_review: ['approved', 'rejected'],
   approved: ['paid'],
-  rejected: ['awaiting_upload', 'uploaded', 'under_review'],
+  rejected: ['uploaded'],
   paid: [],
 };
 
@@ -137,7 +139,7 @@ const PAYMENT_TRANSITIONS: Record<
   PaymentStatus | 'null',
   readonly PaymentStatus[]
 > = {
-  null: ['pending', 'processing', 'paid', 'failed'],
+  null: ['pending', 'processing'],
   pending: ['processing', 'paid', 'failed'],
   processing: ['paid', 'failed', 'pending'],
   paid: [],
@@ -145,19 +147,19 @@ const PAYMENT_TRANSITIONS: Record<
 };
 
 /**
- * Half-up rounding to `places` decimal digits using integer arithmetic.
- * Avoids IEEE float surprises for typical money magnitudes.
+ * Half-up rounding to `places` decimal digits.
+ * Uses decimal exponent strings to avoid IEEE binary float half-up failures
+ * (e.g. 1.005 * 100 === 100.4999… under IEEE754).
  */
 export function roundHalfUp(value: number, places = SETTLEMENT_DECIMAL_PLACES): number {
   if (!Number.isFinite(value)) {
     throw new Error('Amount must be a finite number.');
   }
-  const factor = 10 ** places;
-  const scaled = value * factor;
-  const sign = scaled < 0 ? -1 : 1;
-  const abs = Math.abs(scaled);
-  const rounded = Math.floor(abs + 0.5) * sign;
-  return rounded / factor;
+  const sign = value < 0 ? -1 : 1;
+  const abs = Math.abs(value);
+  const shifted = Number(`${abs}e${places}`);
+  const rounded = Math.round(shifted);
+  return sign * Number(`${rounded}e-${places}`);
 }
 
 export function assertSettlementAmount(value: number): number {
@@ -270,16 +272,31 @@ export function sumLedgerPayouts(entries: readonly PayoutLedgerEntry[]): {
   };
 }
 
-/** Stable hash of ledger event ids for snapshot auditability. */
+/**
+ * Stable snapshot digest of ledger events (id + amount + currency).
+ * Prefer SHA-256 when Node crypto is available; fall back to FNV-1a for
+ * non-Node runtimes (Expo) with an explicit prefix.
+ */
 export function ledgerSnapshotHash(entries: readonly PayoutLedgerEntry[]): string {
-  const ids = entries.map((e) => e.event_id).sort();
-  // Lightweight deterministic digest without crypto dependency in browsers.
-  let hash = 0;
-  const joined = ids.join('|');
-  for (let i = 0; i < joined.length; i += 1) {
-    hash = (hash * 31 + joined.charCodeAt(i)) >>> 0;
+  const material = entries
+    .map(
+      (e) =>
+        `${e.event_id}:${assertSettlementAmount(e.payout)}:${e.currency.toUpperCase()}`,
+    )
+    .sort()
+    .join('|');
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { createHash } = require('node:crypto') as typeof import('node:crypto');
+    return `sha256_${createHash('sha256').update(material).digest('hex')}`;
+  } catch {
+    let hash = 2166136261;
+    for (let i = 0; i < material.length; i += 1) {
+      hash ^= material.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return `fnv1a_${entries.length}_${(hash >>> 0).toString(16).padStart(8, '0')}`;
   }
-  return `lh_${ids.length}_${hash.toString(16).padStart(8, '0')}`;
 }
 
 export function reconcileInvoiceToLedger(
@@ -381,6 +398,8 @@ export function validateApproveRejectInput(input: unknown):
         approved_amount?: number;
         rejection_reason?: string;
         notes?: string | null;
+        allow_discrepancy?: boolean;
+        discrepancy_reason?: string;
       };
     }
   | { ok: false; error: string } {
@@ -407,12 +426,20 @@ export function validateApproveRejectInput(input: unknown):
     };
   }
   let approved_amount: number | undefined;
-  if (data.approved_amount != null) {
+  if (data.approved_amount != null && String(data.approved_amount).trim() !== '') {
     const n = Number(data.approved_amount);
     if (!Number.isFinite(n) || n < 0) {
       return { ok: false, error: 'approved_amount must be a non-negative number.' };
     }
     approved_amount = assertSettlementAmount(n);
+  }
+  const allow_discrepancy = Boolean(data.allow_discrepancy);
+  const discrepancy_reason = String(data.discrepancy_reason ?? '').trim();
+  if (allow_discrepancy && !discrepancy_reason) {
+    return {
+      ok: false,
+      error: 'discrepancy_reason is required when allow_discrepancy is set.',
+    };
   }
   return {
     ok: true,
@@ -420,6 +447,8 @@ export function validateApproveRejectInput(input: unknown):
       action,
       approved_amount,
       notes: data.notes == null ? null : String(data.notes),
+      allow_discrepancy,
+      discrepancy_reason: discrepancy_reason || undefined,
     },
   };
 }
@@ -513,6 +542,7 @@ export function validateGenerateInvoicesInput(input: unknown):
       currency: data.currency ? String(data.currency).toUpperCase() : undefined,
       affiliate_ids,
       force_regenerate: Boolean(data.force_regenerate),
+      include_zero: Boolean(data.include_zero),
     },
   };
 }

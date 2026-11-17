@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   invoiceFinanceFields,
   loadInvoicesScreen,
+  uploadInvoiceDocument,
 } from './InvoicesScreen';
 import type { AffiliateApiClient } from '../api/client';
 
@@ -101,5 +102,33 @@ describe('InvoicesScreen', () => {
     );
     expect(model.invoices).toEqual([]);
     expect(model.error).toBe('FORBIDDEN');
+  });
+
+  it('uploads invoice document metadata through BFF client', async () => {
+    const uploaded = await uploadInvoiceDocument(mockClient(), {
+      invoice_id: 'inv-1',
+      filename: 'tax.pdf',
+      content_type: 'application/pdf',
+      byte_size: 100,
+    });
+    expect(uploaded.ok).toBe(true);
+
+    const denied = await uploadInvoiceDocument(
+      mockClient({
+        uploadInvoice: async () => ({
+          ok: false,
+          error: 'FORBIDDEN',
+          status: 403,
+        }),
+      }),
+      {
+        invoice_id: 'inv-other',
+        filename: 'x.pdf',
+        content_type: 'application/pdf',
+        byte_size: 10,
+      },
+    );
+    expect(denied.ok).toBe(false);
+    if (!denied.ok) expect(denied.error).toBe('FORBIDDEN');
   });
 });

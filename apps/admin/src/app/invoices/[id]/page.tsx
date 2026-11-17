@@ -135,6 +135,17 @@ export default async function InvoiceDetailPage({
               style={{ display: 'block', width: '100%', marginTop: '0.25rem' }}
             />
           </label>
+          <label style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+            <input name="allow_discrepancy" type="checkbox" />
+            Allow amount discrepancy vs ledger
+          </label>
+          <label>
+            Discrepancy reason
+            <input
+              name="discrepancy_reason"
+              style={{ display: 'block', width: '100%', marginTop: '0.25rem' }}
+            />
+          </label>
           <Button type="submit">Submit review</Button>
         </form>
       </section>

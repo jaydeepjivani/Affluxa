@@ -48,6 +48,10 @@ export async function reviewInvoiceAction(formData: FormData) {
   if (approvedRaw != null && String(approvedRaw).trim() !== '') {
     payload.approved_amount = Number(approvedRaw);
   }
+  if (formData.get('allow_discrepancy') === 'on') {
+    payload.allow_discrepancy = true;
+    payload.discrepancy_reason = String(formData.get('discrepancy_reason') || '');
+  }
 
   const result = await reviewInvoice(invoiceId, profile.id, payload);
   if (!result.ok) {

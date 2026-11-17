@@ -4,7 +4,9 @@ import {
   buildAffiliateCampaignLink,
   buildAffiliateRotatorLink,
   canAccessInvoiceDocument,
+  canAffiliateUploadInvoice,
   effectiveWhatsAppOptIn,
+  invoiceStatusAfterUpload,
   isAffiliateMetricPeriod,
   redactPostbackConfig,
   toAffiliateNotificationView,
@@ -445,6 +447,14 @@ export async function uploadAffiliateInvoiceDocument(
     return { ok: false, error: 'FORBIDDEN', status: 403 };
   }
 
+  if (!canAffiliateUploadInvoice(invoice.invoice_status)) {
+    return {
+      ok: false,
+      error: `Cannot upload for invoice status ${invoice.invoice_status}.`,
+      status: 409,
+    };
+  }
+
   const parsed = validateAffiliateInvoiceUpload(
     input,
     sessionAffiliateId,
@@ -458,12 +468,21 @@ export async function uploadAffiliateInvoiceDocument(
     };
   }
 
+  let nextStatus;
+  try {
+    nextStatus = invoiceStatusAfterUpload(invoice.invoice_status);
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'Upload not allowed.',
+      status: 409,
+    };
+  }
+
   const storage_path = `invoices/${sessionAffiliateId}/${invoice.id}/${parsed.value.filename}`;
   invoice.has_document = true;
-  invoice.invoice_status =
-    invoice.invoice_status === 'awaiting_upload'
-      ? 'uploaded'
-      : invoice.invoice_status;
+  invoice.invoice_status = nextStatus;
+  invoice.rejection_reason = null;
   invoice.updated_at = new Date().toISOString();
   void actorId;
   return { ok: true, value: { storage_path, invoice_id: invoice.id } };

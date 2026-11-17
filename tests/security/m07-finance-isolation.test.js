@@ -40,24 +40,23 @@ describe('M07 finance isolation and security', () => {
     assert.match(payments, /requirePermission\('invoices\.manage'\)/);
   });
 
-  it('migration forbids broad affiliate mutation of payment history', () => {
+  it('payment history grants writes under admin RLS only (no affiliate insert policy)', () => {
     const sql = read('supabase/migrations/20261117170000_m07_invoice_payment.sql');
-    assert.match(sql, /GRANT SELECT ON TABLE public\.invoice_payment_history/);
-    assert.doesNotMatch(
+    assert.match(
       sql,
-      /GRANT INSERT, UPDATE ON TABLE public\.invoice_payment_history TO authenticated/,
+      /GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public\.invoice_payment_history/,
     );
-    assert.doesNotMatch(
-      sql,
-      /invoice_payment_history_affiliate_insert/,
-    );
+    assert.doesNotMatch(sql, /invoice_payment_history_affiliate_insert/);
+    assert.match(sql, /invoice_payment_history_admin_all/);
   });
 
-  it('documents private storage path ownership contract', () => {
+  it('documents private storage path ownership and status-gated upload', () => {
     const finance = read('packages/shared/src/finance.ts');
     assert.match(finance, /buildInvoiceStoragePath/);
     assert.match(finance, /invoices\/\$\{affiliateId\}\/\$\{invoiceId\}/);
     const sql = read('supabase/migrations/20261117170000_m07_invoice_payment.sql');
     assert.match(sql, /guard_invoice_document_storage_path/);
+    assert.match(sql, /invoice document affiliate_id must match invoice owner/);
+    assert.match(sql, /invoice document upload not allowed for status/);
   });
 });
