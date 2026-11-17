@@ -122,6 +122,8 @@ export interface IntegrationIngestStore {
     event_id: string;
     external_lead_id: string;
     lead_id: string;
+    affiliate_id?: string | null;
+    campaign_id?: string | null;
   }): Promise<'queued' | 'duplicate' | 'skipped'>;
   recordRequestLog(log: RequestLogRecord): Promise<void>;
   getRequestLog(
@@ -207,6 +209,8 @@ async function applyDownstream(
       event_id: eventId,
       external_lead_id: lead.external_lead_id,
       lead_id: lead.id,
+      affiliate_id: lead.affiliate_id,
+      campaign_id: lead.campaign_id,
     });
   }
 

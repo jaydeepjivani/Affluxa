@@ -32,10 +32,13 @@
 | ADR-028 | Affiliates may manage their own postback configs and read own redacted delivery logs via `/api/affiliate/postbacks*`; cross-affiliate access remains forbidden. Supersedes ADR-023 deferral. | Approved (M05.4) |
 | ADR-029 | Affiliate portal BFF lives under admin deployment `/api/affiliate/*` with `requireAffiliateSession`; Expo client never receives service-role keys or lead-detail payloads. | Approved (M05) |
 | ADR-030 | Affiliate dashboard metrics are aggregate-only (SECURITY DEFINER RPC + shared aggregators); affiliates never SELECT `leads` or receive `fields`/customer PII. | Approved (M05.2) |
+| ADR-031 | WhatsApp template macros are an allow-list without customer PII macros by default; unknown macros fail closed. | Approved (M06.3) |
+| ADR-032 | Local/CI WhatsApp runtime may use in-memory `WhatsAppMemoryStore` when live Supabase is unavailable; production uses M06 migrations + service role (extends ADR-019). | Approved (M06; environmental) |
+| ADR-033 | GREEN-API webhooks authenticate with a shared secret (`X-Green-Api-Secret` or `Authorization: Bearer`); delivery statuses are `accepted` (API accept) ≠ `sent`/`delivered`/`read`/`failed`, with callback dedupe on `(provider_message_id, provider_event_id)`. | Approved (M06.6) |
 
 ## Decisions requiring technical confirmation during implementation
 - Final currency precision and payout ledger semantics.
 - Exact hosting/runtime for the integration API and redirect engine (provider confirmation; ADR-014 is provisional).
-- GREEN-API webhook authentication and supported delivery status semantics.
 - Data retention, PII minimization and legal requirements.
 - Supabase project credentials / staging access for live migration and Auth E2E verification.
+- Production worker hosting (cron vs dedicated worker process) for `claim_notification_queue_batch` (ADR-014 provisional).

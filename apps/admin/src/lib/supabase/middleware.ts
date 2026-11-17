@@ -9,6 +9,8 @@ const PUBLIC_PATHS = [
   '/api/v1/integration',
   // Public rotator redirect engine (ADR-014); selection is server-side.
   '/r',
+  // GREEN-API delivery callbacks authenticate via shared webhook secret (ADR-033).
+  '/api/webhooks/green-api',
 ];
 
 export function isPublicPath(pathname: string): boolean {

@@ -16,6 +16,11 @@ export type AffiliateNotificationSettings = {
   verification_status: NotificationVerificationStatus;
   /** Admin suspension always wins over affiliate preference. */
   admin_suspended: boolean;
+  /** Per-event opt-in map (M06.2). */
+  event_preferences?: Record<string, boolean>;
+  verified_at?: string | null;
+  consent_updated_at?: string | null;
+  admin_suspension_reason?: string | null;
   updated_at: string;
 };
 

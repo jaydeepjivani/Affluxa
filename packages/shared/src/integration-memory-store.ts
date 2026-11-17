@@ -9,6 +9,7 @@ import type {
 } from './integration-ingest';
 import type { IntegrationRecord } from './integrations';
 import type { LeadProjection, LeadStatus, LeadTracking } from './lead-projection';
+import { getWhatsAppMemoryStore } from './whatsapp-store';
 
 type StatusHistory = {
   lead_id: string;
@@ -145,10 +146,21 @@ export class MemoryIntegrationStore implements IntegrationIngestStore {
     event_id: string;
     external_lead_id: string;
     lead_id: string;
+    affiliate_id?: string | null;
+    campaign_id?: string | null;
   }): Promise<'queued' | 'duplicate' | 'skipped'> {
     const dedupe = `${input.integration_id}:${input.external_lead_id}:sold`;
     if (this.whatsappQueue.has(dedupe)) return 'duplicate';
     this.whatsappQueue.set(dedupe, true);
+    // Mirror into M06 WhatsApp runtime queue (non-blocking, idempotent).
+    getWhatsAppMemoryStore().enqueueSold({
+      integration_id: input.integration_id,
+      lead_id: input.lead_id,
+      external_lead_id: input.external_lead_id,
+      event_id: input.event_id,
+      affiliate_id: input.affiliate_id ?? null,
+      campaign_id: input.campaign_id ?? null,
+    });
     return 'queued';
   }
 
