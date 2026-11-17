@@ -39,4 +39,5 @@ export * from './system-settings';
 export * from './branding';
 export * from './affiliates';
 export * from './campaigns';
+export * from './landing-pages';
 
