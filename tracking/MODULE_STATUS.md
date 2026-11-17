@@ -2,7 +2,7 @@
 | Module | Name | Status | Completed tasks | PRs | Blockers |
 |---|---|---|---|---|---|
 | M01 | Foundation & System Configuration | Ready to Merge | 7/8 Merged (#1 #2 #4–#8); 1/8 open (#9) | #1 #2 #4–#9 | Docker/Supabase credentials needed for live DB/Auth/RLS/storage |
-| M02 | Admin Management | In Progress | 2/6 Merged (#11 #12); M02.3 Ready to Merge | #11 #12 #13 | Live DB/Auth still blocked; merge stack human-controlled |
+| M02 | Admin Management | In Progress | 2/6 Merged (#11 #12); M02.3–M02.4 Ready to Merge | #11 #12 #13 #15 | Live DB/Auth still blocked; merge stack human-controlled |
 | M03 | Lead & Tracking Management | Not Started | 0/8 | — | — |
 | M04 | Dynamic Link Rotator | Not Started | 0/8 | — | — |
 | M05 | Affiliate Portal | Not Started | 0/8 | — | — |
