@@ -8,6 +8,7 @@
     "test:m02": "node --test tests/migrations/m02-affiliate-admin.test.js tests/security/affiliate-notes-isolation.test.js && pnpm --filter @affluxa/shared test && pnpm --filter admin test",
     "test:m03": "node --test tests/migrations/m03-lead-tracking.test.js tests/security/m03-lead-privacy.test.js && pnpm --filter @affluxa/shared test && pnpm --filter admin test",
     "test:m05": "node --test tests/migrations/m05-affiliate-portal.test.js tests/security/m05-affiliate-privacy.test.js && pnpm --filter @affluxa/shared test && pnpm --filter affiliate test && pnpm --filter admin test",
+    "test:m07": "node --test tests/migrations/m07-invoice-payment.test.js tests/security/m07-finance-isolation.test.js && pnpm --filter @affluxa/shared test && pnpm --filter affiliate test && pnpm --filter admin test",
     "test:m09": "node --test tests/migrations/m09-integration-schema.test.js tests/security/m09-integration-secrets.test.js tests/baseline/m09-docs-consistency.test.js && pnpm --filter @affluxa/shared test && pnpm --filter admin test",
     "test:m06": "node --test tests/migrations/m06-whatsapp-schema.test.js tests/security/m06-whatsapp-secrets.test.js tests/baseline/m06-docs-consistency.test.js && pnpm --filter @affluxa/shared test && pnpm --filter admin test",
     "test:baseline": "node --test tests/baseline/*.test.js",

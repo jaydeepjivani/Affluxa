@@ -1,0 +1,326 @@
+/**
+ * M07 admin finance service — generation, review, payments, reconciliation.
+ * Uses in-memory FinanceMemoryStore when live Supabase is unavailable (ADR-037).
+ */
+
+import {
+  type AffiliateInvoiceSummary,
+  type GenerateInvoicesInput,
+  type InvoiceDocumentRecord,
+  type InvoiceRecord,
+  type PaymentHistoryRecord,
+  type PayoutLedgerEntry,
+  type SettlementPreview,
+  validateApproveRejectInput,
+  validateGenerateInvoicesInput,
+  validatePaymentUpdateInput,
+} from '@affluxa/shared';
+import { getFinanceRuntimeStore } from './runtime-store';
+import { seedAffiliatePortalStore } from '@/lib/affiliate-portal/portal-runtime-store';
+import { createClient } from '@/lib/supabase/server';
+import { createServiceClient } from '@/lib/supabase/service';
+
+type ServiceResult<T> =
+  | { ok: true; value: T }
+  | { ok: false; error: string; status?: number };
+
+async function writeAudit(
+  actorId: string,
+  action: string,
+  resourceId: string,
+  metadata: Record<string, unknown> = {},
+): Promise<void> {
+  try {
+    const supabase = await createClient();
+    await supabase.from('admin_audit_logs').insert({
+      actor_id: actorId,
+      action,
+      resource_type: 'invoice',
+      resource_id: resourceId,
+      metadata,
+    });
+  } catch {
+    // Live DB may be unavailable in agent/CI; audit best-effort.
+  }
+}
+
+/**
+ * Prefer authoritative lead_payout_history via service role when configured.
+ * Falls back to in-memory ledger (ADR-037) when Supabase env is missing.
+ */
+export async function hydrateLedgerFromDatabase(): Promise<'db' | 'memory'> {
+  const store = getFinanceRuntimeStore();
+  try {
+    const supabase = createServiceClient();
+    const { data, error } = await supabase.from('lead_payout_history').select(
+      'id, event_id, payout, currency, occurred_at, lead_id, leads!inner(affiliate_id)',
+    );
+    if (error || !data) return 'memory';
+    const entries: PayoutLedgerEntry[] = [];
+    for (const row of data as Array<Record<string, unknown>>) {
+      const leads = row.leads as { affiliate_id?: string } | null;
+      const affiliateId = leads?.affiliate_id;
+      if (!affiliateId) continue;
+      entries.push({
+        id: String(row.id),
+        affiliate_id: affiliateId,
+        lead_id: row.lead_id ? String(row.lead_id) : null,
+        event_id: String(row.event_id),
+        payout: Number(row.payout),
+        currency: String(row.currency ?? 'USD'),
+        occurred_at: String(row.occurred_at),
+      });
+    }
+    if (entries.length === 0) return 'memory';
+    store.ledger = [];
+    store.seedLedger(entries);
+    return 'db';
+  } catch {
+    return 'memory';
+  }
+}
+
+export function toInvoiceSummary(row: InvoiceRecord): AffiliateInvoiceSummary {
+  return {
+    id: row.id,
+    affiliate_id: row.affiliate_id,
+    invoice_reference: row.invoice_reference,
+    period_start: row.period_start,
+    period_end: row.period_end,
+    timezone: row.timezone,
+    currency: row.currency,
+    amount: row.amount,
+    approved_amount: row.approved_amount,
+    invoice_status: row.invoice_status,
+    payment_status: row.payment_status,
+    payment_date: row.payment_date,
+    payment_reference: row.payment_reference,
+    notes: row.notes,
+    rejection_reason: row.rejection_reason,
+    has_document: row.has_document,
+    ledger_event_count: row.ledger_event_count,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
+}
+
+/** Keep affiliate portal list in sync with finance store for BFF reads. */
+export function syncPortalInvoices(): void {
+  const finance = getFinanceRuntimeStore();
+  seedAffiliatePortalStore({
+    invoices: finance.listInvoices().map(toInvoiceSummary),
+  });
+}
+
+export function seedFinanceLedgerForTests(entries: PayoutLedgerEntry[]): void {
+  getFinanceRuntimeStore().seedLedger(entries);
+  syncPortalInvoices();
+}
+
+export function seedFinanceAffiliateForTests(affiliateId: string): void {
+  getFinanceRuntimeStore().seedAffiliate(affiliateId);
+}
+
+export async function listAdminInvoices(options?: {
+  affiliate_id?: string;
+  invoice_status?: string;
+  period_start?: string;
+  period_end?: string;
+}): Promise<ServiceResult<AffiliateInvoiceSummary[]>> {
+  const store = getFinanceRuntimeStore();
+  const rows = store.listInvoices({
+    affiliate_id: options?.affiliate_id,
+    period_start: options?.period_start,
+    period_end: options?.period_end,
+    invoice_status: options?.invoice_status as InvoiceRecord['invoice_status'] | undefined,
+  });
+  return { ok: true, value: rows.map(toInvoiceSummary) };
+}
+
+export async function getAdminInvoice(
+  id: string,
+): Promise<
+  ServiceResult<{
+    invoice: AffiliateInvoiceSummary;
+    documents: InvoiceDocumentRecord[];
+    payment_history: PaymentHistoryRecord[];
+    reconciliation:
+      | { ok: true; expected: number; event_count: number }
+      | { ok: false; error: string; expected?: number };
+  }>
+> {
+  const store = getFinanceRuntimeStore();
+  const invoice = store.getInvoice(id);
+  if (!invoice) {
+    return { ok: false, error: 'Invoice not found.', status: 404 };
+  }
+  return {
+    ok: true,
+    value: {
+      invoice: toInvoiceSummary(invoice),
+      documents: store.listDocuments(id),
+      payment_history: store.listPaymentHistory(id),
+      reconciliation: store.reconcileInvoice(id),
+    },
+  };
+}
+
+export async function previewInvoiceGeneration(
+  input: unknown,
+): Promise<ServiceResult<SettlementPreview[]>> {
+  const parsed = validateGenerateInvoicesInput(input);
+  if (!parsed.ok) {
+    return { ok: false, error: parsed.error, status: 400 };
+  }
+  await hydrateLedgerFromDatabase();
+  const store = getFinanceRuntimeStore();
+  return { ok: true, value: store.previewSettlement(parsed.value) };
+}
+
+export async function generateInvoices(
+  input: unknown,
+  actorId: string,
+): Promise<
+  ServiceResult<{
+    created: AffiliateInvoiceSummary[];
+    skipped: Array<{ affiliate_id: string; reason: string; invoice_id?: string }>;
+    previews: SettlementPreview[];
+    ledger_source: 'db' | 'memory';
+  }>
+> {
+  const parsed = validateGenerateInvoicesInput(input);
+  if (!parsed.ok) {
+    return { ok: false, error: parsed.error, status: 400 };
+  }
+  const ledger_source = await hydrateLedgerFromDatabase();
+  const store = getFinanceRuntimeStore();
+  const result = store.generateInvoices(parsed.value as GenerateInvoicesInput, actorId);
+  if (!result.ok) {
+    return { ok: false, error: result.error, status: 400 };
+  }
+  syncPortalInvoices();
+  for (const row of result.value.created) {
+    await writeAudit(actorId, 'invoice.generate', row.id, {
+      invoice_reference: row.invoice_reference,
+      amount: row.amount,
+      ledger_source,
+    });
+  }
+  return {
+    ok: true,
+    value: {
+      created: result.value.created.map(toInvoiceSummary),
+      skipped: result.value.skipped,
+      previews: result.value.previews,
+      ledger_source,
+    },
+  };
+}
+
+export async function reviewInvoice(
+  invoiceId: string,
+  actorId: string,
+  input: unknown,
+): Promise<ServiceResult<AffiliateInvoiceSummary>> {
+  const parsed = validateApproveRejectInput(input);
+  if (!parsed.ok) {
+    return { ok: false, error: parsed.error, status: 400 };
+  }
+  const store = getFinanceRuntimeStore();
+  const result = store.reviewInvoice(invoiceId, actorId, parsed.value.action, {
+    approved_amount: parsed.value.approved_amount,
+    rejection_reason: parsed.value.rejection_reason,
+    notes: parsed.value.notes,
+    allow_discrepancy: parsed.value.allow_discrepancy,
+    discrepancy_reason: parsed.value.discrepancy_reason,
+  });
+  if (!result.ok) {
+    return { ok: false, error: result.error, status: result.status };
+  }
+  syncPortalInvoices();
+  await writeAudit(
+    actorId,
+    parsed.value.action === 'approve' ? 'invoice.approve' : 'invoice.reject',
+    invoiceId,
+    {
+      approved_amount: result.value.approved_amount,
+      rejection_reason: result.value.rejection_reason,
+      allow_discrepancy: Boolean(parsed.value.allow_discrepancy),
+    },
+  );
+  return { ok: true, value: toInvoiceSummary(result.value) };
+}
+
+export async function updateInvoicePayment(
+  invoiceId: string,
+  actorId: string,
+  input: unknown,
+): Promise<
+  ServiceResult<{
+    invoice: AffiliateInvoiceSummary;
+    history: PaymentHistoryRecord;
+  }>
+> {
+  const parsed = validatePaymentUpdateInput(input);
+  if (!parsed.ok) {
+    return { ok: false, error: parsed.error, status: 400 };
+  }
+  const store = getFinanceRuntimeStore();
+  const result = store.updatePayment(invoiceId, actorId, parsed.value);
+  if (!result.ok) {
+    return { ok: false, error: result.error, status: result.status };
+  }
+  syncPortalInvoices();
+  await writeAudit(actorId, 'invoice.payment.update', invoiceId, {
+    to_status: parsed.value.payment_status,
+    payment_date: parsed.value.payment_date,
+    payment_reference: parsed.value.payment_reference,
+  });
+  return {
+    ok: true,
+    value: {
+      invoice: toInvoiceSummary(result.value.invoice),
+      history: result.value.history,
+    },
+  };
+}
+
+export async function listPayments(options?: {
+  affiliate_id?: string;
+}): Promise<
+  ServiceResult<
+    Array<
+      AffiliateInvoiceSummary & {
+        latest_payment_note: string | null;
+      }
+    >
+  >
+> {
+  const store = getFinanceRuntimeStore();
+  const rows = store
+    .listInvoices({ affiliate_id: options?.affiliate_id })
+    .filter(
+      (r) =>
+        r.payment_status != null ||
+        r.invoice_status === 'approved' ||
+        r.invoice_status === 'paid',
+    )
+    .map((r) => {
+      const history = store.listPaymentHistory(r.id);
+      return {
+        ...toInvoiceSummary(r),
+        latest_payment_note: history[0]?.note ?? r.notes,
+      };
+    });
+  return { ok: true, value: rows };
+}
+
+export async function listPaymentHistoryForAffiliate(
+  affiliateId: string,
+): Promise<ServiceResult<PaymentHistoryRecord[]>> {
+  const store = getFinanceRuntimeStore();
+  const rows = store
+    .listPaymentHistory()
+    .filter((h) => h.affiliate_id === affiliateId);
+  return { ok: true, value: rows };
+}

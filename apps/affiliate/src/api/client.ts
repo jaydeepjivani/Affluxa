@@ -89,6 +89,8 @@ export function createAffiliateApiClient(
         body: JSON.stringify(body),
       }),
     getInvoices: () => request('/api/affiliate/invoices'),
+    getInvoice: (id: string) =>
+      request(`/api/affiliate/invoices/${encodeURIComponent(id)}`),
     uploadInvoice: (body: unknown) =>
       request('/api/affiliate/invoices', {
         method: 'POST',

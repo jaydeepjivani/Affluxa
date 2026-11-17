@@ -4,7 +4,9 @@ import {
   buildAffiliateCampaignLink,
   buildAffiliateRotatorLink,
   canAccessInvoiceDocument,
+  canAffiliateUploadInvoice,
   effectiveWhatsAppOptIn,
+  invoiceStatusAfterUpload,
   isAffiliateMetricPeriod,
   redactPostbackConfig,
   toAffiliateNotificationView,
@@ -24,6 +26,11 @@ import {
   type PostbackConfig,
   type PostbackLog,
 } from '@affluxa/shared';
+import {
+  syncPortalInvoices,
+  toInvoiceSummary,
+} from '@/lib/finance/finance-service';
+import { getFinanceRuntimeStore } from '@/lib/finance/runtime-store';
 import {
   createPostbackConfig,
   listPostbackConfigs,
@@ -380,6 +387,14 @@ export async function listAffiliateNotificationDeliveries(
 export async function listAffiliateInvoices(
   sessionAffiliateId: string,
 ): Promise<ServiceResult<AffiliateInvoiceSummary[]>> {
+  // Prefer M07 finance store; fall back to portal stub rows (M05 compatibility).
+  const finance = getFinanceRuntimeStore();
+  const financeRows = finance.listInvoices({ affiliate_id: sessionAffiliateId });
+  if (financeRows.length > 0) {
+    syncPortalInvoices();
+    return { ok: true, value: financeRows.map(toInvoiceSummary) };
+  }
+
   const store = getAffiliatePortalStore();
   return {
     ok: true,
@@ -394,11 +409,30 @@ export async function uploadAffiliateInvoiceDocument(
   actorId: string,
   input: unknown,
 ): Promise<ServiceResult<{ storage_path: string; invoice_id: string }>> {
-  const store = getAffiliatePortalStore();
   if (!input || typeof input !== 'object') {
     return { ok: false, error: 'Payload must be an object.', status: 400 };
   }
   const invoiceId = String((input as Record<string, unknown>).invoice_id ?? '');
+
+  // M07 finance path when the invoice was generated into the finance store.
+  const finance = getFinanceRuntimeStore();
+  const financeInvoice = finance.getInvoice(invoiceId);
+  if (financeInvoice) {
+    const result = finance.uploadDocument(sessionAffiliateId, actorId, input);
+    if (!result.ok) {
+      return { ok: false, error: result.error, status: result.status };
+    }
+    syncPortalInvoices();
+    return {
+      ok: true,
+      value: {
+        storage_path: result.value.storage_path,
+        invoice_id: invoiceId,
+      },
+    };
+  }
+
+  const store = getAffiliatePortalStore();
   const invoice = store.invoices.find((row) => row.id === invoiceId);
   if (!invoice) {
     return { ok: false, error: 'Invoice not found.', status: 404 };
@@ -411,6 +445,14 @@ export async function uploadAffiliateInvoiceDocument(
     })
   ) {
     return { ok: false, error: 'FORBIDDEN', status: 403 };
+  }
+
+  if (!canAffiliateUploadInvoice(invoice.invoice_status)) {
+    return {
+      ok: false,
+      error: `Cannot upload for invoice status ${invoice.invoice_status}.`,
+      status: 409,
+    };
   }
 
   const parsed = validateAffiliateInvoiceUpload(
@@ -426,12 +468,21 @@ export async function uploadAffiliateInvoiceDocument(
     };
   }
 
+  let nextStatus;
+  try {
+    nextStatus = invoiceStatusAfterUpload(invoice.invoice_status);
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'Upload not allowed.',
+      status: 409,
+    };
+  }
+
   const storage_path = `invoices/${sessionAffiliateId}/${invoice.id}/${parsed.value.filename}`;
   invoice.has_document = true;
-  invoice.invoice_status =
-    invoice.invoice_status === 'awaiting_upload'
-      ? 'uploaded'
-      : invoice.invoice_status;
+  invoice.invoice_status = nextStatus;
+  invoice.rejection_reason = null;
   invoice.updated_at = new Date().toISOString();
   void actorId;
   return { ok: true, value: { storage_path, invoice_id: invoice.id } };

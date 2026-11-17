@@ -22,16 +22,22 @@ export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 export type AffiliateInvoiceSummary = {
   id: string;
   affiliate_id: string;
+  /** Unique human reference (INV-YYYYMM-####). Present after M07 generation. */
+  invoice_reference?: string | null;
   period_start: string;
   period_end: string;
+  timezone?: string;
   currency: string;
   amount: number;
   approved_amount: number | null;
   invoice_status: InvoiceStatus;
   payment_status: PaymentStatus | null;
   payment_date: string | null;
+  payment_reference?: string | null;
   notes: string | null;
+  rejection_reason?: string | null;
   has_document: boolean;
+  ledger_event_count?: number;
   created_at: string;
   updated_at: string;
 };

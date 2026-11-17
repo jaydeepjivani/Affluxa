@@ -65,6 +65,8 @@ export * from './affiliate-portal';
 export * from './affiliate-notifications';
 export * from './affiliate-invoices';
 export * from './affiliate-profile';
+export * from './finance';
+export * from './finance-store';
 export * from './whatsapp-macros';
 export * from './whatsapp-settings';
 export * from './whatsapp-templates';
