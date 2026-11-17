@@ -9,7 +9,7 @@ Use statuses: Not Started, In Progress, Implemented, In Review, Changes Required
 | M01.3 — Authentication and session lifecycle | M01 | Ready to Merge | M01.2 | https://github.com/jaydeepjivani/Affluxa/pull/4 | Admin auth+middleware; affiliate session gate; `pnpm test` + admin build; live Auth E2E blocked |
 | M01.4 — Roles, permissions and RLS foundation | M01 | Ready to Merge | M01.3 | https://github.com/jaydeepjivani/Affluxa/pull/5 | Permission catalog + lead deny RLS; `pnpm test`; live multi-identity pending |
 | M01.5 — System configuration data model and APIs | M01 | Ready to Merge | M01.4 | https://github.com/jaydeepjivani/Affluxa/pull/6 | Settings API + validation + audit migration; `pnpm test` |
-| M01.6 — Branding assets and theme engine | M01 | Not Started | See module specification | — | — |
+| M01.6 — Branding assets and theme engine | M01 | Ready to Merge | M01.5 | https://github.com/jaydeepjivani/Affluxa/pull/7 | Theme/assets schema + APIs + validators; `pnpm test` |
 | M01.7 — Global layout and reusable UI foundation | M01 | Not Started | See module specification | — | — |
 | M01.8 — Foundation security and closeout | M01 | Not Started | See module specification | — | — |
 | M02.1 — Affiliate administration | M02 | Not Started | See module specification | — | — |
