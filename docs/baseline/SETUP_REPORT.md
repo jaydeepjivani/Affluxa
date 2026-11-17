@@ -82,7 +82,7 @@ Until product/ops confirm hosting:
 |---|---|
 | Docs / project-index consistency tests | Added in M01.1 (`tests/baseline`) |
 | Lint / typecheck / app builds | Not applicable until apps exist (M01.2+) |
-| Supabase migration apply | Blocked until Supabase project access (see risks) |
+| Supabase migration apply | Migrations authored in M01.2; live/`supabase start` blocked without Docker + project credentials |
 | RLS multi-identity tests | Planned M01.4 |
 | CI GitHub Actions | Not yet present; introduce with foundation scaffolding |
 

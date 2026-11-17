@@ -1,0 +1,41 @@
+# Affluxa Supabase local project configuration (M01.2)
+# Apply migrations with the Supabase CLI when Docker + credentials are available.
+# See docs/baseline/MIGRATION_STRATEGY.md
+
+project_id = "affluxa"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "storage", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 15
+
+[db.migrations]
+enabled = true
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed/00_foundation.sql"]
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:3000"
+additional_redirect_urls = ["http://127.0.0.1:3000/**"]
+enable_signup = true
+
+[auth.email]
+enabled = true
+enable_confirmations = false
+
+[storage]
+enabled = true
+file_size_limit = "25MiB"
+
+[studio]
+enabled = true
+port = 54323
