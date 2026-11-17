@@ -34,4 +34,5 @@ export function isAdminRole(role: AppRole): boolean {
 }
 
 export * from './permissions';
+export * from './system-settings';
 
