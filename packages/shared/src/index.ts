@@ -38,4 +38,5 @@ export * from './permissions';
 export * from './system-settings';
 export * from './branding';
 export * from './affiliates';
+export * from './campaigns';
 
