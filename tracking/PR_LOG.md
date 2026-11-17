@@ -22,3 +22,4 @@
 | M05.1–M05.8 | cursor/m05-affiliate-portal-643b | https://github.com/jaydeepjivani/Affluxa/pull/24 | Review Passed | F1–F2 Critical + F3–F7 High + Mediums fixed | Ready to Merge (unmerged) | docs/closeouts/M05-closeout.md + M05.1–M05.8 |
 | M06.1–M06.8 | cursor/m06-whatsapp-notification-system-c2be | https://github.com/jaydeepjivani/Affluxa/pull/26 | Review Passed | F1–F2 High + F3–F5 Medium fixed | Ready to Merge (unmerged) | docs/closeouts/M06-closeout.md + M06.1–M06.8 |
 | M07.1–M07.7 | cursor/m07-invoice-payment-9d3c | https://github.com/jaydeepjivani/Affluxa/pull/27 | Review Passed | F1–F5 High + F6–F14 fixed | Ready to Merge (unmerged) | docs/closeouts/M07-closeout.md + M07.1–M07.7 |
+| M08.1–M08.8 | cursor/m08-analytics-reporting-audit-6bb7 | https://github.com/jaydeepjivani/Affluxa/pull/29 | Review Passed | F1–F15 High/Medium fixed; F16 accepted | Ready to Merge (unmerged) | docs/closeouts/M08-closeout.md + M08.1–M08.8 |

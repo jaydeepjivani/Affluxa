@@ -28,6 +28,16 @@ describe('M08 reporting privacy and authorization', () => {
     assert.match(route, /Ignore client-supplied affiliate_id/);
   });
 
+  it('affiliate export route is session-scoped and aggregate-only', () => {
+    const route = read(
+      'apps/admin/src/app/api/affiliate/reports/export/route.ts',
+    );
+    assert.match(route, /affiliate_aggregates/);
+    assert.match(route, /requireAffiliatePermission/);
+    assert.match(route, /profile\.affiliate_id/);
+    assert.match(route, /Ignore any client affiliate_id/);
+  });
+
   it('export module blocks affiliate admin reports and scheduled jobs', () => {
     const exportsSrc = read('packages/shared/src/report-exports.ts');
     assert.match(exportsSrc, /SCHEDULED_REPORTS_APPROVED = false/);

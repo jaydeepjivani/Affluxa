@@ -8,5 +8,5 @@
 | M05 | Affiliate Portal | Closed — PR Ready for Merge | 8/8 Ready to Merge | #24 | Live Supabase Auth/RLS deferred (BLOCKERS) |
 | M06 | WhatsApp Notification System | Closed — PR Ready for Merge | 8/8 Ready to Merge | #26 | Live Supabase persistence deferred (ADR-032 / BLOCKERS) |
 | M07 | Invoice & Payment Management | Closed — PR Ready for Merge | 7/7 Ready to Merge | #27 | Live Supabase persistence/storage deferred (ADR-037 / BLOCKERS) |
-| M08 | Analytics, Reporting & Audit | Not Started | 0/8 | — | — |
+| M08 | Analytics, Reporting & Audit | Closed — PR Ready for Merge | 8/8 Ready to Merge | #29 | Live Supabase reporting p95/migration apply deferred (ADR-042 / BLOCKERS) |
 | M09 | Lead Ingestion API & CI4 Integration | Closed — PR Ready for Merge | 10/10 Ready to Merge | #19 | Live Supabase persistence deferred (ADR-019 / BLOCKERS) |

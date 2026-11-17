@@ -67,7 +67,7 @@ export function getAuditGovernanceNotes() {
   };
 }
 
-export async function listAuditLogs(options?: {
+function filterMemoryLogs(options?: {
   q?: string;
   resource_type?: string;
   action?: string;
@@ -75,86 +75,7 @@ export async function listAuditLogs(options?: {
   correlation_id?: string;
   from?: string;
   to?: string;
-  page?: string;
-  pageSize?: string;
-}): Promise<ServiceResult<PageResult<AuditExplorerRecord>>> {
-  const pageParams = parsePageParams({
-    page: options?.page,
-    pageSize: options?.pageSize,
-  });
-  const { from, to } = rangeOffset(pageParams);
-
-  try {
-    const supabase = await createClient();
-    let query = supabase
-      .from('admin_audit_logs')
-      .select(
-        'id, actor_id, action, resource_type, resource_id, metadata, created_at',
-        { count: 'exact' },
-      )
-      .order('created_at', { ascending: false })
-      .range(from, to);
-
-    if (options?.resource_type) {
-      query = query.eq('resource_type', options.resource_type);
-    }
-    if (options?.action) {
-      query = query.ilike('action', `%${options.action.replace(/[%_]/g, '')}%`);
-    }
-    if (options?.actor_id) {
-      query = query.eq('actor_id', options.actor_id);
-    }
-    if (options?.from) {
-      query = query.gte('created_at', options.from);
-    }
-    if (options?.to) {
-      query = query.lte('created_at', options.to);
-    }
-    if (options?.q) {
-      const q = options.q.replace(/[%_,.()]/g, ' ').trim();
-      if (q) {
-        query = query.or(
-          `action.ilike.%${q}%,resource_type.ilike.%${q}%,resource_id.ilike.%${q}%`,
-        );
-      }
-    }
-    if (options?.correlation_id) {
-      query = query.contains('metadata', {
-        correlation_id: options.correlation_id,
-      });
-    }
-
-    const { data, error, count } = await query;
-    if (!error && data) {
-      const total = count ?? 0;
-      return {
-        ok: true,
-        value: {
-          items: data.map((row) =>
-            toAuditExplorerRecord({
-              id: String(row.id),
-              actor_id: (row.actor_id as string | null) ?? null,
-              action: String(row.action),
-              resource_type: String(row.resource_type),
-              resource_id: (row.resource_id as string | null) ?? null,
-              metadata:
-                row.metadata && typeof row.metadata === 'object'
-                  ? (row.metadata as Record<string, unknown>)
-                  : {},
-              created_at: String(row.created_at),
-            }),
-          ),
-          page: pageParams.page,
-          pageSize: pageParams.pageSize,
-          total,
-          totalPages: Math.max(1, Math.ceil(total / pageParams.pageSize)),
-        },
-      };
-    }
-  } catch {
-    // Fall through to memory store for local/CI.
-  }
-
+}) {
   let rows = [...getMemoryAuditLogs()];
   if (options?.resource_type) {
     rows = rows.filter((r) => r.resource_type === options.resource_type);
@@ -188,7 +109,120 @@ export async function listAuditLogs(options?: {
         .includes(q),
     );
   }
+  return rows;
+}
 
+export async function listAuditLogs(options?: {
+  q?: string;
+  resource_type?: string;
+  action?: string;
+  actor_id?: string;
+  correlation_id?: string;
+  from?: string;
+  to?: string;
+  page?: string;
+  pageSize?: string;
+}): Promise<ServiceResult<PageResult<AuditExplorerRecord>>> {
+  const pageParams = parsePageParams({
+    page: options?.page,
+    pageSize: options?.pageSize,
+  });
+  const { from, to } = rangeOffset(pageParams);
+
+  // Vitest / explicit memory mode uses in-process store (ADR-042).
+  // Live configured environments must surface DB errors (no silent empty ok).
+  const forceMemory =
+    process.env.VITEST === 'true' ||
+    process.env.AFFLUXA_AUDIT_MEMORY === '1' ||
+    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+  if (!forceMemory) {
+    try {
+      const supabase = await createClient();
+      let query = supabase
+        .from('admin_audit_logs')
+        .select(
+          'id, actor_id, action, resource_type, resource_id, metadata, created_at',
+          { count: 'exact' },
+        )
+        .order('created_at', { ascending: false })
+        .range(from, to);
+
+      if (options?.resource_type) {
+        query = query.eq('resource_type', options.resource_type);
+      }
+      if (options?.action) {
+        query = query.ilike(
+          'action',
+          `%${options.action.replace(/[%_]/g, '')}%`,
+        );
+      }
+      if (options?.actor_id) {
+        query = query.eq('actor_id', options.actor_id);
+      }
+      if (options?.from) {
+        query = query.gte('created_at', options.from);
+      }
+      if (options?.to) {
+        query = query.lte('created_at', options.to);
+      }
+      if (options?.q) {
+        const q = options.q.replace(/[%_,.()]/g, ' ').trim();
+        if (q) {
+          query = query.or(
+            `action.ilike.%${q}%,resource_type.ilike.%${q}%,resource_id.ilike.%${q}%`,
+          );
+        }
+      }
+      if (options?.correlation_id) {
+        query = query.contains('metadata', {
+          correlation_id: options.correlation_id,
+        });
+      }
+
+      const { data, error, count } = await query;
+      if (error) {
+        return {
+          ok: false,
+          error: 'Failed to list audit logs.',
+          status: 500,
+        };
+      }
+      const total = count ?? 0;
+      return {
+        ok: true,
+        value: {
+          items: (data ?? []).map((row) =>
+            toAuditExplorerRecord({
+              id: String(row.id),
+              actor_id: (row.actor_id as string | null) ?? null,
+              action: String(row.action),
+              resource_type: String(row.resource_type),
+              resource_id: (row.resource_id as string | null) ?? null,
+              metadata:
+                row.metadata && typeof row.metadata === 'object'
+                  ? (row.metadata as Record<string, unknown>)
+                  : {},
+              created_at: String(row.created_at),
+            }),
+          ),
+          page: pageParams.page,
+          pageSize: pageParams.pageSize,
+          total,
+          totalPages: Math.max(1, Math.ceil(total / pageParams.pageSize)),
+        },
+      };
+    } catch {
+      return {
+        ok: false,
+        error: 'Failed to list audit logs.',
+        status: 500,
+      };
+    }
+  }
+
+  const rows = filterMemoryLogs(options);
   const total = rows.length;
   const pageRows = rows.slice(from, to + 1);
   return {

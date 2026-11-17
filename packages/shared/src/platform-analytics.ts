@@ -13,7 +13,7 @@ import {
   type AffiliateMetricPeriod,
 } from './affiliate-metrics';
 import type { InvoiceRecord } from './finance';
-import type { LeadProjection } from './lead-projection';
+import type { LeadProjection, LeadStatus } from './lead-projection';
 import type { PostbackLog } from './postbacks';
 import {
   analyticsReconciles,
@@ -28,11 +28,54 @@ import {
   DEFAULT_REPORTING_TIMEZONE,
 } from './reporting-metrics';
 import type {
-  DeliveryStatus,
   NotificationLog,
   NotificationQueueItem,
-  QueueStatus,
 } from './whatsapp-queue';
+
+const SENT_STATUSES: ReadonlySet<LeadStatus> = new Set([
+  'created',
+  'accepted',
+  'filtered',
+  'sold',
+  'rejected',
+  'corrected',
+]);
+
+/** Validate IANA timezone; fall back to UTC when invalid. */
+export function resolveReportingTimezone(timezone?: string | null): string {
+  const candidate = (timezone ?? DEFAULT_REPORTING_TIMEZONE).trim() || DEFAULT_REPORTING_TIMEZONE;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: candidate }).format(new Date());
+    return candidate;
+  } catch {
+    return DEFAULT_REPORTING_TIMEZONE;
+  }
+}
+
+/**
+ * Deduplicate lead projections by external identity when available.
+ * Falls back to created_at+affiliate+campaign+status fingerprint.
+ */
+export function dedupeLeadInputs<T extends AffiliateMetricLeadInput & {
+  integration_id?: string | null;
+  external_lead_id?: string | null;
+  id?: string | null;
+}>(leads: T[]): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const lead of leads) {
+    const key =
+      lead.integration_id && lead.external_lead_id
+        ? `${lead.integration_id}:${lead.external_lead_id}`
+        : lead.id
+          ? `id:${lead.id}`
+          : `fp:${lead.affiliate_id}:${lead.campaign_id}:${lead.status}:${leadEventTs(lead)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(lead);
+  }
+  return out;
+}
 
 export type PlatformLeadTotals = {
   sent: number;
@@ -144,7 +187,7 @@ function leadEventTs(lead: AffiliateMetricLeadInput): string {
   );
 }
 
-function inBounds(
+export function inBounds(
   iso: string,
   start: string | null,
   end: string | null,
@@ -189,7 +232,7 @@ function bumpLeadTotals(
 ): void {
   const amount = typeof lead.payout === 'number' ? lead.payout : 0;
   if (lead.currency) totals.currency = lead.currency;
-  totals.sent += 1;
+  if (SENT_STATUSES.has(lead.status)) totals.sent += 1;
   if (lead.status === 'accepted' || lead.status === 'sold') totals.accepted += 1;
   if (lead.status === 'sold') {
     totals.sold += 1;
@@ -220,10 +263,10 @@ export function buildAdminDashboard(input: {
   invoices?: InvoiceRecord[];
   whatsapp?: WhatsAppReportSummary;
 }): AdminDashboardSummary {
-  const timezone = input.timezone ?? DEFAULT_REPORTING_TIMEZONE;
+  const timezone = resolveReportingTimezone(input.timezone);
   const currency = input.currency ?? DEFAULT_REPORTING_CURRENCY;
   const bounds = periodBounds(input.period, timezone, input.now);
-  const scoped = input.leads.filter((lead) =>
+  const scoped = dedupeLeadInputs(input.leads).filter((lead) =>
     inBounds(leadEventTs(lead), bounds.start, bounds.end),
   );
 
@@ -249,7 +292,7 @@ export function buildAdminDashboard(input: {
       };
       byAffiliate.set(affId, aff);
     }
-    aff.sent += 1;
+    if (SENT_STATUSES.has(lead.status)) aff.sent += 1;
     if (lead.status === 'accepted' || lead.status === 'sold') aff.accepted += 1;
     if (lead.status === 'sold') {
       aff.sold += 1;
@@ -263,7 +306,7 @@ export function buildAdminDashboard(input: {
       camp = { campaign_id: campId, sent: 0, accepted: 0, sold: 0, payout: 0 };
       byCampaign.set(campId, camp);
     }
-    camp.sent += 1;
+    if (SENT_STATUSES.has(lead.status)) camp.sent += 1;
     if (lead.status === 'accepted' || lead.status === 'sold') camp.accepted += 1;
     if (lead.status === 'sold') {
       camp.sold += 1;
@@ -276,7 +319,7 @@ export function buildAdminDashboard(input: {
       point = { date, sent: 0, accepted: 0, sold: 0, payout: 0 };
       trends.set(date, point);
     }
-    point.sent += 1;
+    if (SENT_STATUSES.has(lead.status)) point.sent += 1;
     if (lead.status === 'accepted' || lead.status === 'sold') point.accepted += 1;
     if (lead.status === 'sold') {
       point.sold += 1;
@@ -284,13 +327,13 @@ export function buildAdminDashboard(input: {
     }
   }
 
-  const invoices = input.invoices ?? [];
-  const invoice_amount_sum = invoices.reduce((s, i) => s + i.amount, 0);
-  const paid = invoices.filter((i) => i.payment_status === 'paid');
-  const paid_amount = paid.reduce(
-    (s, i) => s + (i.approved_amount ?? i.amount),
-    0,
-  );
+  const financeSummary = buildFinanceReport({
+    invoices: input.invoices ?? [],
+    timezone,
+    currency: totals.currency,
+    period_start: bounds.start,
+    period_end: bounds.end,
+  });
 
   const rotator = input.rotator ?? {
     total_clicks: 0,
@@ -335,10 +378,10 @@ export function buildAdminDashboard(input: {
       ),
     },
     finance: {
-      invoice_count: invoices.length,
-      invoice_amount_sum,
-      paid_count: paid.length,
-      paid_amount,
+      invoice_count: financeSummary.invoice_count,
+      invoice_amount_sum: financeSummary.invoice_amount_sum,
+      paid_count: financeSummary.paid_count,
+      paid_amount: financeSummary.paid_amount,
     },
     whatsapp,
     reconciles:
@@ -360,17 +403,19 @@ export function buildAffiliateAggregateReport(input: {
   const aggregates = aggregateAffiliateMetrics({
     affiliate_id: input.affiliate_id,
     period: input.period,
-    timezone: input.timezone ?? DEFAULT_REPORTING_TIMEZONE,
+    timezone: resolveReportingTimezone(input.timezone),
     currency: input.currency ?? DEFAULT_REPORTING_CURRENCY,
-    leads: input.leads,
+    leads: dedupeLeadInputs(input.leads),
     now: input.now,
   });
-  const privacy = assertAggregateOnly(
+  const privacy = sanitizeReportPayload(
     aggregates as unknown as Record<string, unknown>,
   );
+  const campaignSent = aggregates.by_campaign.reduce((s, r) => s + r.sent, 0);
   const breakdownSent =
-    aggregates.by_campaign.reduce((s, r) => s + r.sent, 0) === aggregates.sent ||
-    aggregates.by_campaign.length === 0;
+    aggregates.sent === 0
+      ? aggregates.by_campaign.length === 0
+      : campaignSent === aggregates.sent && aggregates.by_campaign.length > 0;
   return {
     ...aggregates,
     reconciles: breakdownSent,
@@ -422,6 +467,8 @@ export function buildTrackingReport(input: {
 export function buildWhatsAppReport(input: {
   queue: NotificationQueueItem[];
   logs: NotificationLog[];
+  period_start?: string | null;
+  period_end?: string | null;
 }): WhatsAppReportSummary {
   let queued = 0;
   let processing = 0;
@@ -431,22 +478,63 @@ export function buildWhatsAppReport(input: {
   let failed = 0;
   let dead_letter = 0;
 
-  const countDelivery = (status: DeliveryStatus | QueueStatus) => {
-    if (status === 'queued' || status === 'pending') queued += 1;
-    else if (status === 'processing') processing += 1;
-    else if (status === 'accepted') accepted += 1;
-    else if (status === 'sent') sent += 1;
-    else if (status === 'delivered' || status === 'read') delivered += 1;
-    else if (status === 'failed') failed += 1;
-    else if (status === 'dead_letter') dead_letter += 1;
-  };
+  const queue = input.queue.filter((item) =>
+    inBounds(item.created_at, input.period_start ?? null, input.period_end ?? null),
+  );
+  const logs = input.logs.filter((log) =>
+    inBounds(log.created_at, input.period_start ?? null, input.period_end ?? null),
+  );
 
-  for (const item of input.queue) {
-    countDelivery(item.delivery_status);
+  for (const item of queue) {
+    // Prefer richer delivery_status; fall back to queue lifecycle status.
+    const delivery = item.delivery_status;
+    if (delivery === 'delivered' || delivery === 'read') {
+      delivered += 1;
+      continue;
+    }
+    if (delivery === 'accepted') {
+      accepted += 1;
+      continue;
+    }
+    if (delivery === 'sent' || delivery === 'skipped') {
+      sent += 1;
+      continue;
+    }
+    if (delivery === 'failed' || item.status === 'failed') {
+      failed += 1;
+      continue;
+    }
+    if (delivery === 'dead_letter' || item.status === 'dead_letter') {
+      dead_letter += 1;
+      continue;
+    }
+    if (item.status === 'processing') {
+      processing += 1;
+      continue;
+    }
+    if (item.status === 'pending' || delivery === 'queued') {
+      queued += 1;
+      continue;
+    }
+    if (item.status === 'sent') {
+      sent += 1;
+      continue;
+    }
+    queued += 1;
   }
 
-  const fromQueue =
+  const classified =
     queued + processing + accepted + sent + delivered + failed + dead_letter;
+  const logAccepted = logs.filter((l) => l.outcome === 'accepted').length;
+  const logDelivered = logs.filter(
+    (l) => l.outcome === 'delivered' || l.outcome === 'read',
+  ).length;
+  // Prefer stronger delivery signal from provider logs when present.
+  if (logs.length > 0) {
+    accepted = Math.max(accepted, logAccepted);
+    delivered = Math.max(delivered, logDelivered);
+  }
+
   return {
     queued,
     processing,
@@ -455,8 +543,8 @@ export function buildWhatsAppReport(input: {
     delivered,
     failed,
     dead_letter,
-    log_attempts: input.logs.length,
-    reconciles: fromQueue === input.queue.length,
+    log_attempts: logs.length,
+    reconciles: classified === queue.length,
   };
 }
 
@@ -464,8 +552,10 @@ export function buildFinanceReport(input: {
   invoices: InvoiceRecord[];
   timezone?: string;
   currency?: string;
+  period_start?: string | null;
+  period_end?: string | null;
 }): FinanceReportSummary {
-  const timezone = input.timezone ?? DEFAULT_REPORTING_TIMEZONE;
+  const timezone = resolveReportingTimezone(input.timezone);
   const currency = input.currency ?? DEFAULT_REPORTING_CURRENCY;
   const by_status: Record<string, number> = {};
   let invoice_amount_sum = 0;
@@ -473,7 +563,19 @@ export function buildFinanceReport(input: {
   let paid_amount = 0;
   let pending_payment_count = 0;
 
-  for (const inv of input.invoices) {
+  const invoices = input.invoices.filter((inv) => {
+    // Period overlap: invoice period intersects reporting window when provided.
+    if (!input.period_start && !input.period_end) return true;
+    if (input.period_end && inv.period_start > input.period_end.slice(0, 10)) {
+      return false;
+    }
+    if (input.period_start && inv.period_end < input.period_start.slice(0, 10)) {
+      return false;
+    }
+    return true;
+  });
+
+  for (const inv of invoices) {
     by_status[inv.invoice_status] = (by_status[inv.invoice_status] ?? 0) + 1;
     invoice_amount_sum += inv.amount;
     if (inv.payment_status === 'paid') {
@@ -493,13 +595,13 @@ export function buildFinanceReport(input: {
   return {
     timezone,
     currency,
-    invoice_count: input.invoices.length,
+    invoice_count: invoices.length,
     invoice_amount_sum,
     by_status,
     paid_count,
     paid_amount,
     pending_payment_count,
-    reconciles: statusSum === input.invoices.length,
+    reconciles: statusSum === invoices.length,
   };
 }
 
@@ -522,21 +624,52 @@ export function buildRotatorReport(input: {
   return { ...summary, reconciles: analyticsReconciles(summary) };
 }
 
+const FORBIDDEN_NESTED_KEYS = new Set([
+  'fields',
+  'customer',
+  'token',
+  'secret',
+  'password',
+  'email',
+  'phone',
+  'dynamic_fields',
+  'external_lead_id',
+  'lead_id',
+]);
+
+function containsForbiddenKeys(value: unknown, path = ''): string | null {
+  if (value == null) return null;
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i += 1) {
+      const hit = containsForbiddenKeys(value[i], `${path}[${i}]`);
+      if (hit) return hit;
+    }
+    return null;
+  }
+  if (typeof value === 'object') {
+    for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+      if (FORBIDDEN_NESTED_KEYS.has(key)) {
+        return path ? `${path}.${key}` : key;
+      }
+      const hit = containsForbiddenKeys(child, path ? `${path}.${key}` : key);
+      if (hit) return hit;
+    }
+  }
+  return null;
+}
+
 /** Strip forbidden keys from any report payload before client response. */
 export function sanitizeReportPayload(
   payload: Record<string, unknown>,
 ): { ok: true; value: Record<string, unknown> } | { ok: false; error: string } {
   const check = assertAggregateOnly(payload);
   if (!check.ok) return check;
-  const forbiddenNested = ['fields', 'customer', 'token', 'secret', 'password'];
-  const json = JSON.stringify(payload);
-  for (const key of forbiddenNested) {
-    if (json.includes(`"${key}"`)) {
-      return {
-        ok: false,
-        error: `Report payload must not include '${key}'.`,
-      };
-    }
+  const nested = containsForbiddenKeys(payload);
+  if (nested) {
+    return {
+      ok: false,
+      error: `Report payload must not include '${nested}'.`,
+    };
   }
   return { ok: true, value: payload };
 }

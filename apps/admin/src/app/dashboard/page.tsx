@@ -82,7 +82,10 @@ export default async function DashboardPage({
       {!result.ok ? (
         <ErrorState title="Unable to load dashboard" detail={result.error} />
       ) : result.value.totals.sent === 0 &&
-        result.value.finance.invoice_count === 0 ? (
+        result.value.finance.invoice_count === 0 &&
+        result.value.rotator.total_clicks === 0 &&
+        result.value.whatsapp.log_attempts === 0 &&
+        result.value.whatsapp.queued === 0 ? (
         <EmptyState
           title="No activity in this period"
           detail="Lead, rotator, WhatsApp and finance summaries appear here once data is synchronized."

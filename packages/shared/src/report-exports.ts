@@ -17,7 +17,6 @@ export const EXPORT_REPORT_TYPES = [
   'rotator_tracking',
   'whatsapp',
   'finance',
-  'audit_logs',
 ] as const;
 export type ExportReportType = (typeof EXPORT_REPORT_TYPES)[number];
 
@@ -82,12 +81,6 @@ export function assertExportAccess(
   }
 
   if (isAdminRole(ctx.role)) {
-    if (reportType === 'audit_logs') {
-      if (ctx.permission !== 'audit.read') {
-        return { ok: false, error: 'FORBIDDEN' };
-      }
-      return { ok: true };
-    }
     if (ctx.permission !== 'reports.export' && ctx.permission !== 'reports.read') {
       return { ok: false, error: 'FORBIDDEN' };
     }
@@ -125,10 +118,14 @@ export function rowsContainForbiddenKeys(
 
 function escapeCsvCell(value: unknown): string {
   if (value == null) return '';
-  const raw =
+  let raw =
     typeof value === 'number' || typeof value === 'boolean'
       ? String(value)
       : String(value);
+  // Neutralize spreadsheet formula injection.
+  if (/^[=+\-@\t\r]/.test(raw)) {
+    raw = `'${raw}`;
+  }
   if (/[",\n\r]/.test(raw)) {
     return `"${raw.replace(/"/g, '""')}"`;
   }
@@ -146,7 +143,15 @@ export function buildCsv(input: {
     generated_at: string;
     report_type: ExportReportType;
   };
+  soft_limit?: number;
 }): { ok: true; csv: string } | { ok: false; error: string } {
+  const softLimit = input.soft_limit ?? 50_000;
+  if (input.rows.length > softLimit) {
+    return {
+      ok: false,
+      error: `Export exceeds soft limit of ${softLimit} rows.`,
+    };
+  }
   const forbidden = rowsContainForbiddenKeys(input.rows);
   if (forbidden) {
     return {

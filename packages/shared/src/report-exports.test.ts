@@ -81,4 +81,13 @@ describe('M08.6 report exports', () => {
   it('does not enable scheduled reports without approval', () => {
     expect(SCHEDULED_REPORTS_APPROVED).toBe(false);
   });
+
+  it('neutralizes CSV formula injection prefixes', () => {
+    const csv = buildCsv({
+      columns: [{ key: 'label', header: 'label' }],
+      rows: [{ label: '=cmd()' }],
+    });
+    expect(csv.ok).toBe(true);
+    if (csv.ok) expect(csv.csv).toContain("'=cmd()");
+  });
 });

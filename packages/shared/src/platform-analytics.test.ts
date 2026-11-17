@@ -105,6 +105,30 @@ describe('M08.3 affiliate aggregate reporting', () => {
         JSON.stringify(report).includes('email'),
     ).toBe(false);
   });
+
+  it('isolates affiliates and rejects nested PII keys', () => {
+    const a = buildAffiliateAggregateReport({
+      affiliate_id: 'aff-a',
+      period: 'all_time',
+      leads,
+      now,
+    });
+    const b = buildAffiliateAggregateReport({
+      affiliate_id: 'aff-b',
+      period: 'all_time',
+      leads,
+      now,
+    });
+    expect(a.sent).toBe(2);
+    expect(b.sent).toBe(1);
+    expect(a.sent + b.sent).toBe(3);
+    expect(
+      sanitizeReportPayload({
+        sent: 1,
+        nested: { fields: { email: 'x' } },
+      }).ok,
+    ).toBe(false);
+  });
 });
 
 describe('M08.4 rotator and tracking reports', () => {
