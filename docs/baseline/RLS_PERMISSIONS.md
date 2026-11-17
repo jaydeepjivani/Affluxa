@@ -21,6 +21,7 @@ Affiliates intentionally lack `leads.read` / `leads.manage` (ADR-002).
 | `affiliate_companies` | own company read | full |
 | `affiliate_admin_notes` | **none** | full (M02.1) |
 | `campaigns` | none in M02.2 (assigned read in M02.4) | full |
+| `landing_pages` | none | full (M02.3) |
 | `admin_audit_logs` | none | read; insert own actor rows (M02.1) |
 | `lead_projections` | **none** | read |
 
