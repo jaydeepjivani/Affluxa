@@ -3,8 +3,9 @@
 - Module: M03
 - Tasks: M03.1–M03.8
 - PR: https://github.com/jaydeepjivani/Affluxa/pull/20
-- Final status: Closed — PR Ready for Merge
+- Final status: Closed — Merged
 - Closeout date: 2026-11-17 (Asia/Calcutta)
+- Merged: https://github.com/jaydeepjivani/Affluxa/pull/20 (confirmed on main)
 
 ## Delivered
 - Canonical lead projection extensions on M09 `leads` + filter logs
@@ -19,8 +20,7 @@
 - No unresolved Critical/High/Medium code findings
 - Required local checks pass (`test`, `typecheck`, `build`)
 - Tracker/decision log updated
-- Module marked **Closed — PR Ready for Merge**; merge remains human-controlled (ADR-012)
+- Module marked **Closed**; PR #20 merged on main (GitHub-confirmed)
 
 ## Remaining actions
-1. Human merge of PR #20 when authorized
-2. Live Supabase migration apply when credentials/Docker available (existing BLOCKERS / ADR-019)
+1. Live Supabase migration apply when credentials/Docker available (existing BLOCKERS / ADR-019)
