@@ -60,4 +60,9 @@ export * from './rotator-selection';
 export * from './rotator-caps';
 export * from './rotator-analytics';
 export * from './rotator-store';
+export * from './affiliate-metrics';
+export * from './affiliate-portal';
+export * from './affiliate-notifications';
+export * from './affiliate-invoices';
+export * from './affiliate-profile';
 

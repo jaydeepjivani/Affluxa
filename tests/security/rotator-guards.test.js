@@ -42,9 +42,13 @@ describe('M04.8 rotator security guards', () => {
       'utf8',
     );
     assert.match(permissions, /'rotators\.manage'/);
-    assert.match(
-      permissions,
-      /affiliate: \['affiliate\.dashboard\.read', 'affiliate\.profile\.update_self'\]/,
+    // Affiliate portal self-service perms are allowed; rotator admin is not.
+    assert.match(permissions, /affiliate:\s*\[[\s\S]*?affiliate\.dashboard\.read/);
+    const affiliateBlock = permissions.match(
+      /affiliate:\s*\[([\s\S]*?)\],\n\};/,
     );
+    assert.ok(affiliateBlock, 'expected affiliate permission block');
+    assert.doesNotMatch(affiliateBlock[1], /rotators\.manage/);
+    assert.doesNotMatch(affiliateBlock[1], /leads\.(read|manage)/);
   });
 });

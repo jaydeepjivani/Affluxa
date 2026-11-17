@@ -14,6 +14,13 @@ export const PERMISSIONS = [
   'branding.manage',
   'audit.read',
   'affiliate.dashboard.read',
+  'affiliate.links.read',
+  'affiliate.links.generate',
+  'affiliate.postbacks.read',
+  'affiliate.postbacks.manage_self',
+  'affiliate.notifications.manage_self',
+  'affiliate.invoices.read',
+  'affiliate.invoices.upload',
   'affiliate.profile.update_self',
 ] as const;
 
@@ -33,7 +40,17 @@ const ROLE_PERMISSIONS: Record<AppRole, readonly Permission[]> = {
     'branding.manage',
     'audit.read',
   ],
-  affiliate: ['affiliate.dashboard.read', 'affiliate.profile.update_self'],
+  affiliate: [
+    'affiliate.dashboard.read',
+    'affiliate.links.read',
+    'affiliate.links.generate',
+    'affiliate.postbacks.read',
+    'affiliate.postbacks.manage_self',
+    'affiliate.notifications.manage_self',
+    'affiliate.invoices.read',
+    'affiliate.invoices.upload',
+    'affiliate.profile.update_self',
+  ],
 };
 
 export function permissionsForRole(role: AppRole): readonly Permission[] {
