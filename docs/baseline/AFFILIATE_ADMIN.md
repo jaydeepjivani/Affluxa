@@ -3,7 +3,7 @@
 ## Capabilities
 Authorized admins (`affiliates.manage`) can:
 - Create / update affiliate companies (name, legal name, email, address, contact, external ID, status)
-- Activate / suspend / deactivate companies (linked affiliate profiles toggled active accordingly)
+- Activate / suspend / deactivate companies (suspend/deactivate locks linked affiliate profiles; activate does not blanket-reactivate users)
 - Maintain **admin-only** internal notes (`affiliate_admin_notes`)
 - Invite portal users via Supabase Auth Admin API (service role, server-only)
 - Trigger password reset emails for affiliate users

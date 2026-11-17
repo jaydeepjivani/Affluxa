@@ -100,7 +100,8 @@ export default async function AffiliateDetailPage({
           </Button>
         </form>
         <p style={{ color: 'var(--affluxa-color-muted)' }}>
-          Suspend/deactivate also marks linked affiliate user profiles inactive.
+          Suspend/deactivate marks linked affiliate user profiles inactive.
+          Activating the company does not automatically re-enable users.
         </p>
       </section>
 

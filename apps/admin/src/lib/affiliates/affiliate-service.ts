@@ -1,4 +1,5 @@
 import {
+  sanitizeAffiliateSearch,
   validateAffiliateInvite,
   validateAffiliateWrite,
   type AffiliateAdminRecord,
@@ -11,20 +12,27 @@ type ServiceResult<T> =
   | { ok: true; value: T }
   | { ok: false; error: string; status?: number };
 
+function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+    value,
+  );
+}
+
 async function writeAudit(
   actorId: string,
   action: string,
   resourceId: string,
   metadata: Record<string, unknown> = {},
-) {
+): Promise<string | null> {
   const supabase = await createClient();
-  await supabase.from('admin_audit_logs').insert({
+  const { error } = await supabase.from('admin_audit_logs').insert({
     actor_id: actorId,
     action,
     resource_type: 'affiliate_company',
     resource_id: resourceId,
     metadata,
   });
+  return error ? error.message : null;
 }
 
 async function loadNotesMap(
@@ -120,11 +128,15 @@ export async function listAffiliates(options?: {
     .order('created_at', { ascending: false });
 
   if (options?.status) {
+    if (!['active', 'suspended', 'inactive'].includes(options.status)) {
+      return { ok: false, error: 'status filter is invalid.', status: 400 };
+    }
     query = query.eq('status', options.status);
   }
   if (options?.q) {
-    const q = options.q.trim();
+    const q = sanitizeAffiliateSearch(options.q);
     if (q) {
+      // Values are sanitized to avoid PostgREST filter metacharacters.
       query = query.or(
         `name.ilike.%${q}%,company_email.ilike.%${q}%,external_affiliate_id.ilike.%${q}%`,
       );
@@ -157,6 +169,9 @@ export async function listAffiliates(options?: {
 export async function getAffiliate(
   id: string,
 ): Promise<ServiceResult<AffiliateAdminRecord>> {
+  if (!isUuid(id)) {
+    return { ok: false, error: 'Affiliate not found.', status: 404 };
+  }
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('affiliate_companies')
@@ -223,10 +238,17 @@ export async function createAffiliate(
     return { ok: false, error: 'Affiliate created but notes failed to save.', status: 500 };
   }
 
-  await writeAudit(actorId, 'affiliate.create', data.id, {
+  const auditError = await writeAudit(actorId, 'affiliate.create', data.id, {
     status: data.status,
     name: data.name,
   });
+  if (auditError) {
+    return {
+      ok: false,
+      error: 'Affiliate created but audit log failed.',
+      status: 500,
+    };
+  }
 
   return getAffiliate(data.id);
 }
@@ -271,10 +293,17 @@ export async function updateAffiliate(
     return { ok: false, error: 'Affiliate updated but notes failed to save.', status: 500 };
   }
 
-  await writeAudit(actorId, 'affiliate.update', id, {
+  const auditError = await writeAudit(actorId, 'affiliate.update', id, {
     status: data.status,
     name: data.name,
   });
+  if (auditError) {
+    return {
+      ok: false,
+      error: 'Affiliate updated but audit log failed.',
+      status: 500,
+    };
+  }
 
   return getAffiliate(id);
 }
@@ -304,6 +333,8 @@ export async function setAffiliateStatus(
     return { ok: false, error: 'Failed to update status.', status: 500 };
   }
 
+  // Suspend/deactivate locks portal users. Reactivation does not blanket-enable
+  // users (avoids re-enabling individually disabled accounts).
   if (nextStatus === 'suspended' || nextStatus === 'inactive') {
     await supabase
       .from('profiles')
@@ -311,18 +342,18 @@ export async function setAffiliateStatus(
       .eq('affiliate_id', id)
       .eq('role', 'affiliate');
   }
-  if (nextStatus === 'active') {
-    await supabase
-      .from('profiles')
-      .update({ is_active: true })
-      .eq('affiliate_id', id)
-      .eq('role', 'affiliate');
-  }
 
-  await writeAudit(actorId, 'affiliate.status_change', id, {
+  const auditError = await writeAudit(actorId, 'affiliate.status_change', id, {
     from: existing.value.status,
     to: nextStatus,
   });
+  if (auditError) {
+    return {
+      ok: false,
+      error: 'Status updated but audit log failed.',
+      status: 500,
+    };
+  }
 
   return getAffiliate(id);
 }
@@ -359,7 +390,6 @@ export async function inviteAffiliateUser(
       data: {
         affiliate_id: affiliateId,
         display_name: parsed.value.display_name,
-        role: 'affiliate',
       },
     });
 
@@ -391,10 +421,17 @@ export async function inviteAffiliateUser(
     };
   }
 
-  await writeAudit(actorId, 'affiliate.invite', affiliateId, {
+  const auditError = await writeAudit(actorId, 'affiliate.invite', affiliateId, {
     email: parsed.value.email,
     user_id: invited.user.id,
   });
+  if (auditError) {
+    return {
+      ok: false,
+      error: 'Invite succeeded but audit log failed.',
+      status: 500,
+    };
+  }
 
   return {
     ok: true,
@@ -436,10 +473,22 @@ export async function requestAffiliatePasswordReset(
     return { ok: false, error: error.message, status: 400 };
   }
 
-  await writeAudit(actorId, 'affiliate.password_reset', affiliateId, {
-    user_id: userId,
-    email: user.email,
-  });
+  const auditError = await writeAudit(
+    actorId,
+    'affiliate.password_reset',
+    affiliateId,
+    {
+      user_id: userId,
+      email: user.email,
+    },
+  );
+  if (auditError) {
+    return {
+      ok: false,
+      error: 'Password reset requested but audit log failed.',
+      status: 500,
+    };
+  }
 
   return { ok: true, value: { email: user.email } };
 }

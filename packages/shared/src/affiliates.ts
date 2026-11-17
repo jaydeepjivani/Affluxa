@@ -128,3 +128,8 @@ export function toAffiliateSafeCompany<T extends { internal_notes?: unknown }>(
   const { internal_notes: _notes, ...safe } = record;
   return safe;
 }
+
+/** Sanitize free-text search before embedding in PostgREST `or`/`ilike` filters. */
+export function sanitizeAffiliateSearch(value: string): string {
+  return value.replace(/[%_,.()]/g, ' ').replace(/\s+/g, ' ').trim();
+}

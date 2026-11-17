@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  sanitizeAffiliateSearch,
   toAffiliateSafeCompany,
   validateAffiliateInvite,
   validateAffiliateWrite,
@@ -46,5 +47,10 @@ describe('affiliate validation', () => {
     });
     expect(safe).toEqual({ id: '1', name: 'Acme' });
     expect('internal_notes' in safe).toBe(false);
+  });
+
+  it('sanitizes PostgREST filter metacharacters from search input', () => {
+    expect(sanitizeAffiliateSearch('acme%,other')).toBe('acme other');
+    expect(sanitizeAffiliateSearch('  (x)._  ')).toBe('x');
   });
 });
