@@ -1,0 +1,42 @@
+{
+  "product": "AFFLUXA",
+  "tagline": "Connect. Track. Optimize. Grow.",
+  "modules": [
+    [
+      "M01",
+      "Platform Foundation & System Configuration"
+    ],
+    [
+      "M02",
+      "Admin Management"
+    ],
+    [
+      "M03",
+      "Lead & Tracking Management"
+    ],
+    [
+      "M04",
+      "Dynamic Link Rotator"
+    ],
+    [
+      "M05",
+      "Affiliate Portal"
+    ],
+    [
+      "M06",
+      "WhatsApp Notification System"
+    ],
+    [
+      "M07",
+      "Invoice & Payment Management"
+    ],
+    [
+      "M08",
+      "Analytics, Reporting & Audit"
+    ],
+    [
+      "M09",
+      "Lead Ingestion API & CI4 Integration"
+    ]
+  ]
+}
