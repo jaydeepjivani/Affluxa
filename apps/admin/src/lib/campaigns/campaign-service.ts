@@ -1,9 +1,12 @@
 import {
   canTransitionCampaignStatus,
+  paginateArray,
+  parsePageParams,
   sanitizeCampaignSearch,
   validateCampaignWrite,
   type CampaignRecord,
   type CampaignStatus,
+  type PageResult,
 } from '@affluxa/shared';
 import { createClient } from '@/lib/supabase/server';
 
@@ -65,7 +68,9 @@ async function writeAudit(
 export async function listCampaigns(options?: {
   status?: string;
   q?: string;
-}): Promise<ServiceResult<CampaignRecord[]>> {
+  page?: string;
+  pageSize?: string;
+}): Promise<ServiceResult<PageResult<CampaignRecord>>> {
   const supabase = await createClient();
   let query = supabase
     .from('campaigns')
@@ -91,9 +96,13 @@ export async function listCampaigns(options?: {
   if (error) {
     return { ok: false, error: 'Failed to list campaigns.', status: 500 };
   }
+  const rows = (data ?? []).map((row) => mapRow(row as Record<string, unknown>));
   return {
     ok: true,
-    value: (data ?? []).map((row) => mapRow(row as Record<string, unknown>)),
+    value: paginateArray(
+      rows,
+      parsePageParams({ page: options?.page, pageSize: options?.pageSize }),
+    ),
   };
 }
 

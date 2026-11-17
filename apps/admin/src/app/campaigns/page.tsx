@@ -11,7 +11,7 @@ import {
 import { requirePermission } from '@/lib/auth/authorize';
 import { listCampaigns } from '@/lib/campaigns/campaign-service';
 
-type SearchParams = Promise<{ q?: string; status?: string }>;
+type SearchParams = Promise<{ q?: string; status?: string; page?: string }>;
 
 export default async function CampaignsPage({
   searchParams,
@@ -32,6 +32,7 @@ export default async function CampaignsPage({
   const result = await listCampaigns({
     q: params.q,
     status: params.status,
+    page: params.page,
   });
 
   return (
@@ -85,37 +86,51 @@ export default async function CampaignsPage({
 
       {!result.ok ? (
         <ErrorState title="Unable to load campaigns" detail={result.error} />
-      ) : result.value.length === 0 ? (
+      ) : result.value.items.length === 0 ? (
         <EmptyState
           title="No campaigns yet"
           detail="Create a campaign to configure payouts and availability."
         />
       ) : (
-        <DataTable
-          caption="Campaigns"
-          headers={['Name', 'Vertical', 'Status', 'Payout', 'Regions', '']}
-        >
-          {result.value.map((campaign) => (
-            <tr key={campaign.id}>
-              <td style={{ padding: '0.5rem' }}>{campaign.name}</td>
-              <td style={{ padding: '0.5rem' }}>{campaign.vertical ?? '—'}</td>
-              <td style={{ padding: '0.5rem' }}>{campaign.status}</td>
-              <td style={{ padding: '0.5rem' }}>
-                {campaign.payout_amount == null
-                  ? '—'
-                  : `${campaign.payout_amount} ${campaign.payout_currency} (${campaign.payout_model})`}
-              </td>
-              <td style={{ padding: '0.5rem' }}>
-                {campaign.allowed_regions.length
-                  ? campaign.allowed_regions.join(', ')
-                  : 'All'}
-              </td>
-              <td style={{ padding: '0.5rem' }}>
-                <Link href={`/campaigns/${campaign.id}`}>Open</Link>
-              </td>
-            </tr>
-          ))}
-        </DataTable>
+        <>
+          <DataTable
+            caption={`Campaigns (page ${result.value.page}/${result.value.totalPages})`}
+            headers={['Name', 'Vertical', 'Status', 'Payout', 'Regions', '']}
+          >
+            {result.value.items.map((campaign) => (
+              <tr key={campaign.id}>
+                <td style={{ padding: '0.5rem' }}>{campaign.name}</td>
+                <td style={{ padding: '0.5rem' }}>{campaign.vertical ?? '—'}</td>
+                <td style={{ padding: '0.5rem' }}>{campaign.status}</td>
+                <td style={{ padding: '0.5rem' }}>
+                  {campaign.payout_amount == null
+                    ? '—'
+                    : `${campaign.payout_amount} ${campaign.payout_currency} (${campaign.payout_model})`}
+                </td>
+                <td style={{ padding: '0.5rem' }}>
+                  {campaign.allowed_regions.length
+                    ? campaign.allowed_regions.join(', ')
+                    : 'All'}
+                </td>
+                <td style={{ padding: '0.5rem' }}>
+                  <Link href={`/campaigns/${campaign.id}`}>Open</Link>
+                </td>
+              </tr>
+            ))}
+          </DataTable>
+          <nav aria-label="Pagination" style={{ display: 'flex', gap: '0.75rem', marginTop: '1rem' }}>
+            {result.value.page > 1 ? (
+              <a href={`?page=${result.value.page - 1}&q=${encodeURIComponent(params.q ?? '')}&status=${encodeURIComponent(params.status ?? '')}`}>
+                Previous
+              </a>
+            ) : null}
+            {result.value.page < result.value.totalPages ? (
+              <a href={`?page=${result.value.page + 1}&q=${encodeURIComponent(params.q ?? '')}&status=${encodeURIComponent(params.status ?? '')}`}>
+                Next
+              </a>
+            ) : null}
+          </nav>
+        </>
       )}
     </AdminShell>
   );

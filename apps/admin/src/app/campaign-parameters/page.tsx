@@ -42,7 +42,7 @@ export default async function CampaignParametersPage({
 
   const params = await searchParams;
   const [campaigns, profiles] = await Promise.all([
-    listCampaigns(),
+    listCampaigns({ pageSize: '100' }),
     listProfiles(params.campaign_id),
   ]);
   const mappings = params.profile_id
@@ -69,7 +69,7 @@ export default async function CampaignParametersPage({
         <h2>Create profile</h2>
         {!campaigns.ok ? (
           <ErrorState title="Campaigns unavailable" detail={campaigns.error} />
-        ) : campaigns.value.length === 0 ? (
+        ) : campaigns.value.items.length === 0 ? (
           <EmptyState title="Create a campaign first" />
         ) : (
           <form
@@ -86,7 +86,7 @@ export default async function CampaignParametersPage({
                 <option value="" disabled>
                   Select campaign
                 </option>
-                {campaigns.value.map((campaign) => (
+                {campaigns.value.items.map((campaign) => (
                   <option key={campaign.id} value={campaign.id}>
                     {campaign.name}
                   </option>
