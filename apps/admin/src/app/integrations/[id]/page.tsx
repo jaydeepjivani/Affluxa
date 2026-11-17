@@ -15,9 +15,14 @@ import {
   listIntegrationKeys,
   listRequestLogs,
   revokeIntegrationKey,
+  rotateIntegrationKey,
   upsertFieldMapping,
   upsertStatusMapping,
 } from '@/lib/integration/admin-service';
+import {
+  consumeOneTimeSecret,
+  stashOneTimeSecret,
+} from '@/lib/integration/one-time-secret';
 
 type Params = {
   params: Promise<{ id: string }>;
@@ -33,9 +38,8 @@ async function issueKeyAction(formData: FormData) {
   if (!result.ok) {
     redirect(`/integrations/${integrationId}?error=${encodeURIComponent(result.error)}`);
   }
-  redirect(
-    `/integrations/${integrationId}?secret=${encodeURIComponent(result.value.secret)}&key_id=${encodeURIComponent(result.value.key_id)}`,
-  );
+  const token = stashOneTimeSecret(result.value.secret, result.value.key_id);
+  redirect(`/integrations/${integrationId}?issued=${encodeURIComponent(token)}`);
 }
 
 async function revokeKeyAction(formData: FormData) {
@@ -45,6 +49,19 @@ async function revokeKeyAction(formData: FormData) {
   const keyId = String(formData.get('key_row_id') ?? '');
   await revokeIntegrationKey(integrationId, keyId, profile.id);
   redirect(`/integrations/${integrationId}?revoked=1`);
+}
+
+async function rotateKeyAction(formData: FormData) {
+  'use server';
+  const profile = await requirePermission('integrations.manage');
+  const integrationId = String(formData.get('integration_id') ?? '');
+  const keyId = String(formData.get('key_row_id') ?? '');
+  const result = await rotateIntegrationKey(integrationId, keyId, profile.id);
+  if (!result.ok) {
+    redirect(`/integrations/${integrationId}?error=${encodeURIComponent(result.error)}`);
+  }
+  const token = stashOneTimeSecret(result.value.secret, result.value.key_id);
+  redirect(`/integrations/${integrationId}?issued=${encodeURIComponent(token)}`);
 }
 
 async function mappingAction(formData: FormData) {
@@ -92,6 +109,7 @@ export default async function IntegrationDetailPage({ params, searchParams }: Pa
 
   const { id } = await params;
   const query = await searchParams;
+  const issued = consumeOneTimeSecret(query.issued);
   const integration = await getIntegration(id);
   if (!integration.ok) {
     redirect('/integrations');
@@ -120,7 +138,7 @@ export default async function IntegrationDetailPage({ params, searchParams }: Pa
         </p>
       ) : null}
 
-      {query.secret ? (
+      {issued ? (
         <div
           role="status"
           style={{
@@ -132,10 +150,10 @@ export default async function IntegrationDetailPage({ params, searchParams }: Pa
         >
           <strong>Copy this secret now — it will not be shown again.</strong>
           <p>
-            Key ID: <code>{query.key_id}</code>
+            Key ID: <code>{issued.keyId}</code>
           </p>
           <p>
-            Secret: <code>{query.secret}</code>
+            Secret: <code>{issued.secret}</code>
           </p>
         </div>
       ) : null}
@@ -157,13 +175,20 @@ export default async function IntegrationDetailPage({ params, searchParams }: Pa
                 <td style={{ padding: '0.5rem' }}>{key.label}</td>
                 <td style={{ padding: '0.5rem' }}>{key.status}</td>
                 <td style={{ padding: '0.5rem' }}>{key.created_at}</td>
-                <td style={{ padding: '0.5rem' }}>
+                <td style={{ padding: '0.5rem', display: 'flex', gap: '0.35rem' }}>
                   {key.status === 'active' ? (
-                    <form action={revokeKeyAction}>
-                      <input type="hidden" name="integration_id" value={id} />
-                      <input type="hidden" name="key_row_id" value={key.id} />
-                      <Button type="submit">Revoke</Button>
-                    </form>
+                    <>
+                      <form action={rotateKeyAction}>
+                        <input type="hidden" name="integration_id" value={id} />
+                        <input type="hidden" name="key_row_id" value={key.id} />
+                        <Button type="submit">Rotate</Button>
+                      </form>
+                      <form action={revokeKeyAction}>
+                        <input type="hidden" name="integration_id" value={id} />
+                        <input type="hidden" name="key_row_id" value={key.id} />
+                        <Button type="submit">Revoke</Button>
+                      </form>
+                    </>
                   ) : (
                     '—'
                   )}

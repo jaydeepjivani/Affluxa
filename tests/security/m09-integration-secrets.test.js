@@ -51,4 +51,14 @@ describe('M09 integration secret hygiene', () => {
     );
     assert.match(middleware, /\/api\/v1\/integration/);
   });
+
+  it('does not put newly issued secrets into URL query strings', () => {
+    const page = fs.readFileSync(
+      path.join(root, 'apps/admin/src/app/integrations/[id]/page.tsx'),
+      'utf8',
+    );
+    assert.doesNotMatch(page, /\?secret=/);
+    assert.match(page, /stashOneTimeSecret/);
+    assert.match(page, /consumeOneTimeSecret/);
+  });
 });

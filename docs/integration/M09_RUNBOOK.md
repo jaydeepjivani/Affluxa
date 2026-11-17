@@ -18,10 +18,17 @@
 Local/CI without Supabase uses an in-process memory store for admin + ingest (documented blocker for live persistence).
 
 ## Key rotation
-1. Admin → Integrations → Issue key (copy secret once).
-2. Deploy secret to CI4 secret manager.
-3. Revoke previous key after cutover.
-4. Revoked keys fail authentication immediately.
+1. Admin → Integrations → Issue or Rotate key (copy secret once from the one-time banner).
+2. Secrets are never placed in URL query strings; a short-lived opaque token is used instead.
+3. Deploy secret to CI4 secret manager.
+4. Revoke previous key after cutover.
+5. Revoked keys fail authentication immediately.
+
+## IP allowlist notes
+Exact IPs and `/32`/`/128` entries are enforced. Broader CIDR matching is intentionally conservative in v1 (network equality / prefix); tighten with full CIDR math before production internet exposure if needed.
+
+## Request ID vs event ID
+Use a **new** `X-Request-Id` per HTTP attempt (see CI4 worker example). Reuse `event_id` / `Idempotency-Key` across retries so business side effects stay idempotent while replay protection remains effective.
 
 ## Monitoring
 - Search request logs by `request_id`, path, outcome.

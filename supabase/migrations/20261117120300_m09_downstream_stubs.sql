@@ -63,6 +63,8 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
+DECLARE
+  inserted integer := 0;
 BEGIN
   IF p_rotator_id IS NULL OR length(trim(p_rotator_id)) = 0
      OR p_destination_id IS NULL OR length(trim(p_destination_id)) = 0 THEN
@@ -76,7 +78,8 @@ BEGIN
   )
   ON CONFLICT DO NOTHING;
 
-  IF FOUND THEN
+  GET DIAGNOSTICS inserted = ROW_COUNT;
+  IF inserted > 0 THEN
     RETURN 'counted';
   END IF;
   RETURN 'duplicate';
@@ -96,6 +99,8 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
+DECLARE
+  inserted integer := 0;
 BEGIN
   INSERT INTO public.notification_queue (
     integration_id, lead_id, external_lead_id, event_id, event_type, status, payload_redacted
@@ -105,7 +110,8 @@ BEGIN
   )
   ON CONFLICT DO NOTHING;
 
-  IF FOUND THEN
+  GET DIAGNOSTICS inserted = ROW_COUNT;
+  IF inserted > 0 THEN
     RETURN 'queued';
   END IF;
   RETURN 'duplicate';
