@@ -17,9 +17,16 @@ AFFLUXA is a white-label affiliate and lead-exchange management platform with:
 ## Start here
 1. Read `docs/00_MASTER_PRODUCT_SPEC.md`.
 2. Read `docs/01_ARCHITECTURE.md` and `docs/02_ROADMAP.md`.
-3. Read the relevant `docs/modules/Mxx-*.md` file in full.
-4. Use `tracking/IMPLEMENTATION_TRACKER.md` to find task status and dependencies.
-5. Execute one task or one explicitly requested module using `prompts/Execute-Module.md`.
+3. Read the technical baseline in `docs/baseline/` (architecture, setup report, risks).
+4. Read the relevant `docs/modules/Mxx-*.md` file in full.
+5. Use `tracking/IMPLEMENTATION_TRACKER.md` to find task status and dependencies.
+6. Execute one task or one explicitly requested module using `prompts/Execute-Module.md`.
+
+## Baseline checks
+```bash
+pnpm test
+# or: npm test
+```
 
 ## One-prompt workflow
 Save/use `prompts/Execute-Module.md` in your coding agent. Your input can be just:

@@ -4,7 +4,7 @@ Use statuses: Not Started, In Progress, Implemented, In Review, Changes Required
 
 | Task | Module | Status | Dependencies | PR | Test evidence / notes |
 |---|---|---|---|---|---|
-| M01.1 — Repository discovery and technical baseline | M01 | Not Started | See module specification | — | — |
+| M01.1 — Repository discovery and technical baseline | M01 | In Review | See module specification | TBD | Baseline docs + `tests/baseline`; `pnpm test` |
 | M01.2 — Supabase environment and schema foundation | M01 | Not Started | See module specification | — | — |
 | M01.3 — Authentication and session lifecycle | M01 | Not Started | See module specification | — | — |
 | M01.4 — Roles, permissions and RLS foundation | M01 | Not Started | See module specification | — | — |

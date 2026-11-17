@@ -1,7 +1,7 @@
 # Module Status
 | Module | Name | Status | Completed tasks | PRs | Blockers |
 |---|---|---|---|---|---|
-| M01 | Foundation & System Configuration | Not Started | 0/8 | — | — |
+| M01 | Foundation & System Configuration | In Progress | 0/8 (M01.1 in review) | TBD | Supabase project access needed for live M01.2+ verification |
 | M02 | Admin Management | Not Started | 0/6 | — | — |
 | M03 | Lead & Tracking Management | Not Started | 0/8 | — | — |
 | M04 | Dynamic Link Rotator | Not Started | 0/8 | — | — |
