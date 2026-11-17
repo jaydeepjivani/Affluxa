@@ -12,6 +12,7 @@ export type AffiliateCompany = {
   legal_name: string | null;
   company_email: string | null;
   company_address: string | null;
+  primary_contact_name?: string | null;
   status: AffiliateCompanyStatus;
   external_affiliate_id: string | null;
   created_at: string;
@@ -36,4 +37,5 @@ export function isAdminRole(role: AppRole): boolean {
 export * from './permissions';
 export * from './system-settings';
 export * from './branding';
+export * from './affiliates';
 
