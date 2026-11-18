@@ -27,9 +27,10 @@ AFFLUXA_LIVE_STORE_TESTS=1 node scripts/live/smoke-m06-whatsapp.mjs
 ## What remains memory-first (ADR)
 | Domain | ADR | Notes |
 |---|---|---|
-| Rotator redirect/caps runtime | ADR-026 | SQL RPCs exist; Node runtime still `RotatorMemoryStore` (ADR-046 pending merge) |
-| Finance mutations | ADR-037 | Ledger hydrate from DB exists; invoice FSM still memory |
-| Analytics aggregates | ADR-042 | Lead/rotator hydrate best-effort; otherwise memory stores |
+| Rotator redirect/caps runtime | ADR-026 | SQL RPCs exist; Node runtime still `RotatorMemoryStore` |
+| WhatsApp queue/worker | ADR-032 | Connection live; runtime store still memory-first; outbound send E2E optional |
+| Finance mutations | ADR-037/048 | Generate/review/pay write-through when service-role configured; memory fallback retained |
+| Analytics aggregates | ADR-042 | Lead hydrate gated by `hasServiceRoleConfigured`; otherwise memory stores |
 | Postback / tracking-link repos | ADR-019 | Still process-local |
 
 ## How to re-run

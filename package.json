@@ -18,7 +18,7 @@
     "live:verify": "node scripts/live/provision-and-verify.mjs",
     "live:configure-green-api-webhook": "node scripts/live/configure-green-api-webhook.mjs",
     "live:smoke-m09-m03": "AFFLUXA_LIVE_STORE_TESTS=1 node scripts/live/smoke-m09-m03-ingest.mjs",
-    "live:smoke-m06": "AFFLUXA_LIVE_STORE_TESTS=1 node scripts/live/smoke-m06-whatsapp.mjs",
+    "live:smoke-m07": "AFFLUXA_LIVE_STORE_TESTS=1 node scripts/live/smoke-m07-finance.mjs",
     "lint": "pnpm --filter admin lint",
     "typecheck": "pnpm --filter admin typecheck && pnpm --filter affiliate typecheck",
     "build": "pnpm --filter admin build"
