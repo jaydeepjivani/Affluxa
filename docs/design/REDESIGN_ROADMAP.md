@@ -32,7 +32,7 @@ Fraunces + Manrope + JetBrains Mono, coral / amber / plum). Ported into `@afflux
 | 5 | Traffic | `/leads`, `/leads/[id]`, `/rotators` (+ new, [id]), `/tracking-links`, `/postbacks` | |
 | 6 | Messaging | `/whatsapp`, `/notification-logs` | |
 | 7 | Finance | `/invoices`, `/invoices/[id]`, `/payments` | |
-| 8 | Insight & platform | `/reports`, `/integrations` (+ new, [id]), `/audit-logs`, `/system` (nav item, page not built yet) | |
+| 8 | Insight & platform | `/reports`, `/integrations` (+ new, [id]), `/audit-logs`, `/system` | |
 | 9 | Affiliate app (Expo) | Dashboard, Links, Postbacks, Notifications, Invoices, Profile, Login screens — map tokens to React Native styles | |
 | 10 | Clean-up | Remove legacy aliases from `tokens.css` and `globals.css`; optional Dusk theme toggle | |
 

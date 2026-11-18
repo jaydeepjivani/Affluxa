@@ -52,7 +52,7 @@ describe('platform link catalog', () => {
     }
     const system = links.find((link) => link.path === '/system' && link.surface === 'Admin');
     expect(system?.kind).toBe('UI');
-    expect(system?.navigable).toBe(false);
+    expect(system?.navigable).toBe(true);
 
     const affiliateUi = links.filter((link) => link.surface === 'Affiliate portal' && link.kind === 'UI');
     for (const item of AFFILIATE_PORTAL_NAV) {
