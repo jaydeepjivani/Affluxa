@@ -19,6 +19,59 @@ export const LINK_SURFACES = [
 ] as const;
 export type LinkSurface = (typeof LINK_SURFACES)[number];
 
+/** Product modules from the AFFLUXA roadmap, in delivery order. */
+export const PLATFORM_MODULES = [
+  {
+    id: 'M01',
+    name: 'Foundation & system configuration',
+    summary: 'Sign-in, session callback, system settings, and this catalog.',
+  },
+  {
+    id: 'M02',
+    name: 'Admin management',
+    summary: 'Affiliates, campaigns, assignments, landing pages, and parameters.',
+  },
+  {
+    id: 'M03',
+    name: 'Lead & tracking management',
+    summary: 'Lead records, tracking links, and postbacks.',
+  },
+  {
+    id: 'M04',
+    name: 'Dynamic link rotator',
+    summary: 'Rotator admin and the public redirect.',
+  },
+  {
+    id: 'M05',
+    name: 'Affiliate portal',
+    summary: 'Affiliate sign-in, home, profile, and own links.',
+  },
+  {
+    id: 'M06',
+    name: 'WhatsApp notifications',
+    summary: 'Templates, rules, worker, logs, and the GREEN-API webhook.',
+  },
+  {
+    id: 'M07',
+    name: 'Invoice & payment management',
+    summary: 'Admin and affiliate invoice and payment URLs.',
+  },
+  {
+    id: 'M08',
+    name: 'Analytics, reporting & audit',
+    summary: 'Dashboards, reports, exports, and the audit log.',
+  },
+  {
+    id: 'M09',
+    name: 'Lead ingestion & CI4 integration',
+    summary: 'Integration admin and the CI4 ingestion API.',
+  },
+] as const;
+
+export type PlatformModuleId = (typeof PLATFORM_MODULES)[number]['id'];
+
+export type PlatformModule = (typeof PLATFORM_MODULES)[number];
+
 export type PlatformLink = {
   path: string;
   /** UI for a rendered screen, API for a route handler. */
@@ -28,7 +81,14 @@ export type PlatformLink = {
   name: string;
   /** Admin screens with no route parameters can be opened from the catalog. */
   navigable: boolean;
+  moduleId: PlatformModuleId;
 };
+
+export type PlatformLinkSection = PlatformModule & {
+  links: PlatformLink[];
+};
+
+type ScannedLink = Omit<PlatformLink, 'moduleId'>;
 
 const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'] as const;
 
@@ -55,31 +115,54 @@ export function listPlatformLinks(appDir = resolveAdminAppDir()): PlatformLink[]
   const links = [
     ...applyAdminNav(scanAdminApp(appDir)),
     ...affiliatePortalLinks(),
-  ];
+  ].map((link) => ({ ...link, moduleId: moduleIdFor(link) }));
   links.sort(compareLinks);
   return links;
 }
 
 export function filterPlatformLinks(
   links: readonly PlatformLink[],
-  query: { flag?: string; q?: string },
+  query: { flag?: string; q?: string; module?: string },
 ): PlatformLink[] {
   const flag = query.flag === 'UI' || query.flag === 'API' ? query.flag : '';
+  const moduleId = isModuleId(query.module) ? query.module : '';
   const q = (query.q ?? '').trim().toLowerCase();
   return links.filter((link) => {
     if (flag && link.kind !== flag) return false;
+    if (moduleId && link.moduleId !== moduleId) return false;
     if (!q) return true;
+    const module = platformModule(link.moduleId);
     const haystack = [
       link.path,
       link.kind,
       link.surface,
       link.name,
+      link.moduleId,
+      module.name,
       link.methods.join(' '),
     ]
       .join(' ')
       .toLowerCase();
     return haystack.includes(q);
   });
+}
+
+export function groupPlatformLinks(links: readonly PlatformLink[]): PlatformLinkSection[] {
+  return PLATFORM_MODULES.flatMap((module) => {
+    const sectionLinks = links.filter((link) => link.moduleId === module.id);
+    if (sectionLinks.length === 0) return [];
+    return [{ ...module, links: sectionLinks }];
+  });
+}
+
+export function isModuleId(value: string | undefined): value is PlatformModuleId {
+  return PLATFORM_MODULES.some((module) => module.id === value);
+}
+
+export function platformModule(id: PlatformModuleId): PlatformModule {
+  const module = PLATFORM_MODULES.find((item) => item.id === id);
+  if (!module) throw new Error(`Unknown platform module ${id}.`);
+  return module;
 }
 
 export function countByKind(links: readonly PlatformLink[]): { ui: number; api: number } {
@@ -89,7 +172,7 @@ export function countByKind(links: readonly PlatformLink[]): { ui: number; api: 
   };
 }
 
-function scanAdminApp(appDir: string): PlatformLink[] {
+function scanAdminApp(appDir: string): ScannedLink[] {
   const files = walkRouteFiles(appDir);
   return files.map((file) => {
     const rel = relative(appDir, file);
@@ -109,7 +192,7 @@ function scanAdminApp(appDir: string): PlatformLink[] {
 }
 
 /** Nav targets are links the shell already uses, even when the screen is not built yet. */
-function applyAdminNav(links: PlatformLink[]): PlatformLink[] {
+function applyAdminNav(links: ScannedLink[]): ScannedLink[] {
   const labels = new Map<string, string>(
     ADMIN_NAV.map((item) => [item.href, item.label]),
   );
@@ -190,7 +273,7 @@ function surfaceForAdminPath(path: string): LinkSurface {
   return 'Admin';
 }
 
-function affiliatePortalLinks(): PlatformLink[] {
+function affiliatePortalLinks(): ScannedLink[] {
   const byPath = new Map<string, string>();
   for (const item of AFFILIATE_PORTAL_NAV) {
     byPath.set(item.href, item.label);
@@ -241,7 +324,93 @@ function humanize(segment: string): string {
     .join(' ');
 }
 
+function moduleIdFor(link: { path: string; surface: LinkSurface }): PlatformModuleId {
+  const { path, surface } = link;
+  if (matchesPath(path, ['/api/v1/integration', '/integrations', '/api/integrations'])) {
+    return 'M09';
+  }
+  if (
+    matchesPath(path, [
+      '/whatsapp',
+      '/notification-logs',
+      '/api/whatsapp',
+      '/api/notification-logs',
+      '/api/webhooks',
+      '/api/affiliate/notifications',
+    ]) ||
+    (surface === 'Affiliate portal' && path === '/notifications')
+  ) {
+    return 'M06';
+  }
+  if (
+    matchesPath(path, [
+      '/invoices',
+      '/payments',
+      '/api/invoices',
+      '/api/payments',
+      '/api/affiliate/invoices',
+    ]) ||
+    (surface === 'Affiliate portal' && path === '/invoices')
+  ) {
+    return 'M07';
+  }
+  if (matchesPath(path, ['/rotators', '/r', '/api/rotators'])) return 'M04';
+  if (
+    matchesPath(path, [
+      '/leads',
+      '/tracking-links',
+      '/postbacks',
+      '/api/leads',
+      '/api/tracking-links',
+      '/api/postbacks',
+      '/api/affiliate/postbacks',
+    ]) ||
+    (surface === 'Affiliate portal' && path === '/postbacks')
+  ) {
+    return 'M03';
+  }
+  if (
+    matchesPath(path, [
+      '/affiliates',
+      '/campaigns',
+      '/assignments',
+      '/landing-pages',
+      '/campaign-parameters',
+      '/api/affiliates',
+      '/api/campaigns',
+      '/api/affiliate-campaigns',
+      '/api/landing-pages',
+      '/api/campaign-parameter-profiles',
+      '/api/campaign-parameter-mappings',
+    ])
+  ) {
+    return 'M02';
+  }
+  if (
+    (path === '/dashboard' && surface !== 'Affiliate portal') ||
+    matchesPath(path, [
+      '/reports',
+      '/audit-logs',
+      '/api/analytics',
+      '/api/audit-logs',
+      '/api/affiliate/reports',
+    ])
+  ) {
+    return 'M08';
+  }
+  if (surface === 'Affiliate portal') return 'M05';
+  return 'M01';
+}
+
+function matchesPath(path: string, prefixes: readonly string[]): boolean {
+  return prefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+}
+
 function compareLinks(a: PlatformLink, b: PlatformLink): number {
+  const byModule =
+    PLATFORM_MODULES.findIndex((module) => module.id === a.moduleId) -
+    PLATFORM_MODULES.findIndex((module) => module.id === b.moduleId);
+  if (byModule !== 0) return byModule;
   if (a.kind !== b.kind) return a.kind === 'UI' ? -1 : 1;
   const byPath = a.path.localeCompare(b.path);
   if (byPath !== 0) return byPath;

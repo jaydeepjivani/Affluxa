@@ -1,19 +1,28 @@
 import { DataTable, EmptyState } from '@affluxa/ui';
-import type { PlatformLink } from '@/lib/platform-links/catalog';
+import {
+  groupPlatformLinks,
+  PLATFORM_MODULES,
+  type PlatformLink,
+  type PlatformModuleId,
+} from '@/lib/platform-links/catalog';
 
 export function PlatformLinksView({
   links,
   flag,
   query,
+  moduleId,
   uiCount,
   apiCount,
 }: {
   links: readonly PlatformLink[];
   flag: '' | 'UI' | 'API';
   query: string;
+  moduleId: '' | PlatformModuleId;
   uiCount: number;
   apiCount: number;
 }) {
+  const sections = groupPlatformLinks(links);
+
   return (
     <>
       <p style={{ marginTop: 0 }}>
@@ -21,7 +30,8 @@ export function PlatformLinksView({
         {' · '}
         <KindFlag kind="API" /> {apiCount} route handlers
         {' · '}
-        showing {links.length}
+        showing {links.length} across {sections.length}{' '}
+        {sections.length === 1 ? 'module' : 'modules'}
       </p>
 
       <form
@@ -35,6 +45,22 @@ export function PlatformLinksView({
           marginBottom: '1rem',
         }}
       >
+        <label>
+          Module
+          <select
+            name="module"
+            defaultValue={moduleId}
+            aria-label="Module"
+            style={{ display: 'block', marginTop: '0.25rem' }}
+          >
+            <option value="">All modules</option>
+            {PLATFORM_MODULES.map((module) => (
+              <option key={module.id} value={module.id}>
+                {module.id} {module.name}
+              </option>
+            ))}
+          </select>
+        </label>
         <label>
           Flag
           <select
@@ -62,38 +88,82 @@ export function PlatformLinksView({
         <button type="submit">Apply</button>
       </form>
 
-      {links.length === 0 ? (
+      {sections.length > 1 ? (
+        <nav aria-label="Modules" style={{ marginBottom: '1.5rem' }}>
+          <ul
+            style={{
+              listStyle: 'none',
+              padding: 0,
+              margin: 0,
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '0.5rem 0.75rem',
+            }}
+          >
+            {sections.map((section) => (
+              <li key={section.id}>
+                <a href={`#module-${section.id}`}>
+                  {section.id} {section.name}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ) : null}
+
+      {sections.length === 0 ? (
         <EmptyState
           title="No links match"
-          detail="Clear the flag or search to see every platform URL."
+          detail="Clear the module, flag, or search to see every platform URL."
         />
       ) : (
-        <div style={{ overflowX: 'auto' }}>
-          <DataTable
-            caption="Platform URLs"
-            headers={['Path', 'Flag', 'Methods', 'Surface', 'Name']}
-          >
-            {links.map((link) => (
-              <tr key={`${link.surface}:${link.kind}:${link.path}`}>
-                <td style={{ padding: '0.5rem', fontFamily: 'monospace' }}>
-                  {canOpen(link) ? (
-                    <a href={link.path}>{link.path}</a>
-                  ) : (
-                    link.path
-                  )}
-                </td>
-                <td style={{ padding: '0.5rem' }}>
-                  <KindFlag kind={link.kind} />
-                </td>
-                <td style={{ padding: '0.5rem' }}>
-                  {link.methods.length > 0 ? link.methods.join(', ') : '—'}
-                </td>
-                <td style={{ padding: '0.5rem' }}>{link.surface}</td>
-                <td style={{ padding: '0.5rem' }}>{link.name}</td>
-              </tr>
-            ))}
-          </DataTable>
-        </div>
+        sections.map((section) => {
+          const ui = section.links.filter((link) => link.kind === 'UI').length;
+          const api = section.links.length - ui;
+          return (
+            <section
+              key={section.id}
+              id={`module-${section.id}`}
+              aria-labelledby={`module-${section.id}-title`}
+              style={{ marginBottom: '2rem' }}
+            >
+              <h2
+                id={`module-${section.id}-title`}
+                style={{
+                  margin: '0 0 0.25rem',
+                  fontFamily: 'var(--affluxa-font-display)',
+                }}
+              >
+                {section.id} · {section.name}
+              </h2>
+              <p style={{ margin: '0 0 0.75rem', color: 'var(--affluxa-color-muted)' }}>
+                {section.summary} {ui} UI · {api} API.
+              </p>
+              <div style={{ overflowX: 'auto' }}>
+                <DataTable
+                  caption={`${section.id} ${section.name}`}
+                  headers={['Path', 'Flag', 'Methods', 'Surface', 'Name']}
+                >
+                  {section.links.map((link) => (
+                    <tr key={`${link.surface}:${link.kind}:${link.path}`}>
+                      <td style={{ padding: '0.5rem', fontFamily: 'monospace' }}>
+                        {canOpen(link) ? <a href={link.path}>{link.path}</a> : link.path}
+                      </td>
+                      <td style={{ padding: '0.5rem' }}>
+                        <KindFlag kind={link.kind} />
+                      </td>
+                      <td style={{ padding: '0.5rem' }}>
+                        {link.methods.length > 0 ? link.methods.join(', ') : '—'}
+                      </td>
+                      <td style={{ padding: '0.5rem' }}>{link.surface}</td>
+                      <td style={{ padding: '0.5rem' }}>{link.name}</td>
+                    </tr>
+                  ))}
+                </DataTable>
+              </div>
+            </section>
+          );
+        })
       )}
     </>
   );

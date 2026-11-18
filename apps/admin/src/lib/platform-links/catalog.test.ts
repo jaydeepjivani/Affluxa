@@ -7,7 +7,9 @@ import { PlatformLinksView } from '@/components/platform-links-view';
 import {
   countByKind,
   filterPlatformLinks,
+  groupPlatformLinks,
   listPlatformLinks,
+  PLATFORM_MODULES,
   resolveAdminAppDir,
 } from './catalog';
 import { isPublicPath } from '@/lib/supabase/middleware';
@@ -74,6 +76,42 @@ describe('platform link catalog', () => {
     expect(portal?.kind).toBe('API');
   });
 
+  it('groups every link into a product module', () => {
+    const expected: Record<string, string> = {
+      '/login:Admin': 'M01',
+      '/system:Admin': 'M01',
+      '/platform-links:Admin': 'M01',
+      '/api/campaigns:Admin': 'M02',
+      '/api/affiliate-campaigns:Admin': 'M02',
+      '/api/leads:Admin': 'M03',
+      '/api/affiliate/postbacks:Affiliate portal': 'M03',
+      '/r/[slug]:Public': 'M04',
+      '/login:Affiliate portal': 'M05',
+      '/api/affiliate/links:Affiliate portal': 'M05',
+      '/api/whatsapp/worker:Admin': 'M06',
+      '/api/webhooks/green-api:Webhook': 'M06',
+      '/api/invoices:Admin': 'M07',
+      '/api/affiliate/invoices:Affiliate portal': 'M07',
+      '/dashboard:Admin': 'M08',
+      '/api/analytics/export:Admin': 'M08',
+      '/api/v1/integration/leads:Integration': 'M09',
+    };
+    for (const [key, moduleId] of Object.entries(expected)) {
+      const [path, surface] = key.split(':');
+      const link = links.find((item) => item.path === path && item.surface === surface);
+      expect(link?.moduleId, key).toBe(moduleId);
+    }
+
+    const sections = groupPlatformLinks(links);
+    expect(sections.map((section) => section.id)).toEqual(PLATFORM_MODULES.map((module) => module.id));
+    expect(sections.reduce((sum, section) => sum + section.links.length, 0)).toBe(links.length);
+
+    const onlyRotator = filterPlatformLinks(links, { module: 'M04' });
+    expect(onlyRotator.length).toBeGreaterThan(0);
+    expect(onlyRotator.every((link) => link.moduleId === 'M04')).toBe(true);
+    expect(groupPlatformLinks(onlyRotator)).toHaveLength(1);
+  });
+
   it('filters by the UI or API flag and by search text', () => {
     const uiOnly = filterPlatformLinks(links, { flag: 'UI' });
     const apiOnly = filterPlatformLinks(links, { flag: 'API' });
@@ -99,11 +137,14 @@ describe('platform link catalog', () => {
         links: sample,
         flag: '',
         query: 'leads',
+        moduleId: '',
         uiCount: countByKind(links).ui,
         apiCount: countByKind(links).api,
       }),
     );
 
+    expect(html).toContain('id="module-M03"');
+    expect(html).toContain('Lead &amp; tracking management');
     expect(html).toContain('data-flag="UI"');
     expect(html).toContain('data-flag="API"');
     expect(html).toContain('>UI<');
@@ -111,6 +152,7 @@ describe('platform link catalog', () => {
     expect(html).not.toContain('href="/api/leads"');
     expect(html).toContain('href="/leads"');
     expect(html).toContain('name="flag"');
+    expect(html).toContain('name="module"');
   });
 
   it('keeps the catalog behind admin sign-in', () => {
