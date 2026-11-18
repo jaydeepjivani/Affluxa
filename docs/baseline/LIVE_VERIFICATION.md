@@ -12,26 +12,26 @@
 - GREEN-API staging credentials; `getStateInstance` returns `authorized`
 - GREEN-API `webhookUrl` + `webhookUrlToken` configured for `https://leads.adafftech.com/api/webhooks/green-api`
 
-## Live repository wiring (ADR-045 / ADR-047)
+## Live repository wiring (ADR-045 / ADR-049)
 - M09 ingest: `getIngestStore()` → `SupabaseIntegrationStore` (service-role) with ADR-019 memory fallback
 - M09 admin registry/keys/mappings: service-role write-through when configured
 - M03 lead list/detail: service-role DB-first reads of `leads` (+ history/filter logs)
-- M06 WhatsApp: settings/templates/rules/prefs + `claim_notification_queue_batch` worker path + webhook history (ADR-047)
+- M03 postback configs/logs + tracking-link generations: service-role write-through when configured (ADR-049)
 
 ```bash
 # Opt-in live smokes
 AFFLUXA_LIVE_STORE_TESTS=1 node scripts/live/smoke-m09-m03-ingest.mjs
-AFFLUXA_LIVE_STORE_TESTS=1 node scripts/live/smoke-m06-whatsapp.mjs
+# Opt-in live postback + tracking smoke
+AFFLUXA_LIVE_STORE_TESTS=1 node scripts/live/smoke-postback-tracking.mjs
 ```
 
 ## What remains memory-first (ADR)
 | Domain | ADR | Notes |
 |---|---|---|
-| Rotator redirect/caps runtime | ADR-026 | SQL RPCs exist; Node runtime still `RotatorMemoryStore` |
-| WhatsApp queue/worker | ADR-032 | Connection live; runtime store still memory-first; outbound send E2E optional |
-| Finance mutations | ADR-037/048 | Generate/review/pay write-through when service-role configured; memory fallback retained |
-| Analytics aggregates | ADR-042 | Lead hydrate gated by `hasServiceRoleConfigured`; otherwise memory stores |
-| Postback / tracking-link repos | ADR-019 | Still process-local |
+| Rotator redirect/caps runtime | ADR-026 | SQL RPCs exist; Node runtime still `RotatorMemoryStore` (parallel PR) |
+| WhatsApp queue/worker | ADR-032 | Connection live; runtime store still memory-first (parallel PR); outbound send E2E optional |
+| Finance mutations | ADR-037 | Ledger hydrate from DB exists; invoice FSM still memory (parallel PR) |
+| Analytics aggregates | ADR-042 | Lead hydrate gated by service-role opt-in; otherwise memory stores |
 
 ## How to re-run
 ```bash

@@ -47,13 +47,13 @@
 | ADR-043 | Staging Supabase project credentials are configured via Cursor secrets; schema/migrations/storage buckets are applied. ADR-019/026/032/037/042 memory runtimes remain until service-role repositories are wired for production cutover. | Approved (2026-11-18 live enablement) |
 | ADR-044 | Private Storage buckets `branding-private` and `invoices-private` are authoritative for branding uploads and invoice documents; Storage RLS mirrors affiliate folder isolation. | Approved (2026-11-18) |
 | ADR-045 | M09 ingest uses `getIngestStore()` → `SupabaseIntegrationStore` when service-role is configured; `getRuntimeIntegrationStore()` stays memory for admin property accessors. Admin registry/keys/mappings and M03 lead list/detail write/read through service-role with ADR-019 fallback. | Approved (2026-11-18) |
-| ADR-048 | M07 invoice generate/review/pay persist via service-role (`supabase-finance-repository`) when configured; `FinanceMemoryStore` remains ADR-037 fallback. Ledger hydrate stays service-role read of `lead_payout_history`. | Approved (2026-11-18) |
+| ADR-049 | Postback configs/logs and tracking-link generations persist via service-role repositories when configured; in-memory lead runtime stores remain ADR-019 fallback. Secrets stay encrypted at rest (`secret_encrypted`) and are never returned on list/read APIs. | Approved (2026-11-18) |
 
 ## Decisions requiring technical confirmation during implementation
 - Exact hosting/runtime for the integration API and redirect engine (provider confirmation; ADR-014 is provisional).
 - Data retention beyond audit 365-day target, PII minimization and legal requirements.
 - Production worker hosting (cron vs dedicated worker process) for `claim_notification_queue_batch` (ADR-014 provisional).
 - Whether to approve scheduled report delivery (email/storage) after M08 CSV exports.
-- Remaining service-role repositories: postback/tracking-link persistence (M04/M06/M07 live wiring in parallel PRs / ADR-048).
+- Remaining service-role repositories: rotator/WhatsApp/finance live wiring (parallel PRs); postback/tracking done via ADR-049.
 - Optional GREEN-API outbound send + webhook delivery E2E against a sandbox recipient (connection authorized 2026-11-18).
 - Optional M08 reporting p95 measurement against staging under load.
