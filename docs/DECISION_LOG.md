@@ -54,6 +54,6 @@
 - Data retention beyond audit 365-day target, PII minimization and legal requirements.
 - Production worker hosting (cron vs dedicated worker process) for `claim_notification_queue_batch` (ADR-014 provisional).
 - Whether to approve scheduled report delivery (email/storage) after M08 CSV exports.
-- Remaining service-role repositories: rotator/WhatsApp/finance live wiring (parallel PRs); postback/tracking done via ADR-049.
+- Remaining service-role repositories: rotator/WhatsApp/finance/postback live wiring (parallel PRs; M09/M03 ingest+leads done via ADR-045).
 - Optional GREEN-API outbound send + webhook delivery E2E against a sandbox recipient (connection authorized 2026-11-18).
-- Optional M08 reporting p95 measurement against staging under load.
+- Optional M08 p95 re-measure under synthetic / larger staging load (baseline pass recorded 2026-11-18).

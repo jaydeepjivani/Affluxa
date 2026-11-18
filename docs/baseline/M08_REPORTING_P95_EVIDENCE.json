@@ -1,0 +1,80 @@
+{
+  "at": "2026-11-18T05:12:23.817Z",
+  "mode": "live_m08_reporting_p95",
+  "project_ref": "noehiymdvjjbgsnemaia",
+  "iterations": 20,
+  "note": "Measured against current staging row volume via service-role PostgREST. Not a synthetic load test.",
+  "indexes_present": [
+    "admin_audit_logs_action_created_idx",
+    "affiliate_invoices_status_period_idx",
+    "leads_affiliate_occurred_idx",
+    "leads_campaign_status_idx",
+    "leads_status_sold_at_idx",
+    "postback_logs_affiliate_created_idx"
+  ],
+  "queries": [
+    {
+      "label": "admin_dashboard_leads_scan",
+      "iterations": 20,
+      "min_ms": 114.41,
+      "median_ms": 310.86,
+      "p95_ms": 332.85,
+      "max_ms": 397.22
+    },
+    {
+      "label": "affiliate_report_period",
+      "iterations": 20,
+      "min_ms": 115.18,
+      "median_ms": 125.99,
+      "p95_ms": 313.75,
+      "max_ms": 315.87
+    },
+    {
+      "label": "audit_search_action",
+      "iterations": 20,
+      "min_ms": 114.44,
+      "median_ms": 120.84,
+      "p95_ms": 311.2,
+      "max_ms": 314.52
+    },
+    {
+      "label": "postback_logs_affiliate",
+      "iterations": 20,
+      "min_ms": 113.96,
+      "median_ms": 119.37,
+      "p95_ms": 310.89,
+      "max_ms": 319.26
+    },
+    {
+      "label": "affiliate_invoices_status_period",
+      "iterations": 20,
+      "min_ms": 114,
+      "median_ms": 116.87,
+      "p95_ms": 134.9,
+      "max_ms": 155.27
+    }
+  ],
+  "targets": {
+    "admin_dashboard_p95_ms": 1500,
+    "affiliate_report_p95_ms": 1000,
+    "audit_search_p95_ms": 1200
+  },
+  "comparisons": {
+    "admin_dashboard": {
+      "target_ms": 1500,
+      "p95_ms": 332.85,
+      "pass": true
+    },
+    "affiliate_report": {
+      "target_ms": 1000,
+      "p95_ms": 313.75,
+      "pass": true
+    },
+    "audit_search": {
+      "target_ms": 1200,
+      "p95_ms": 311.2,
+      "pass": true
+    }
+  },
+  "ok": true
+}
