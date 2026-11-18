@@ -10,6 +10,7 @@
 - Private Storage buckets: `branding-private`, `invoices-private` with Storage RLS
 - Auth sign-in + RLS scenarios A–D from `supabase/tests/rls_cross_affiliate.sql`
 - GREEN-API staging credentials; `getStateInstance` returns `authorized`
+- GREEN-API `webhookUrl` + `webhookUrlToken` configured for `https://leads.adafftech.com/api/webhooks/green-api`
 
 ## What remains memory-first (ADR)
 | Domain | ADR | Notes |

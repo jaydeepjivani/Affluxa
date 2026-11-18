@@ -55,11 +55,8 @@ loadEnvFile(resolve(root, 'apps/admin/.env.local'));
 const apiUrl = (process.env.GREEN_API_API_URL || '').replace(/\/+$/, '');
 const instanceId = process.env.GREEN_API_INSTANCE_ID || '';
 const apiToken = process.env.GREEN_API_TOKEN || '';
-const publicBase = (
-  process.env.AFFLUXA_PUBLIC_APP_URL ||
-  process.env.NEXT_PUBLIC_APP_URL ||
-  ''
-).replace(/\/+$/, '');
+// Webhook origin must be the public Affluxa URL — never fall back to local NEXT_PUBLIC_APP_URL.
+const publicBase = (process.env.AFFLUXA_PUBLIC_APP_URL || '').replace(/\/+$/, '');
 
 if (!apiUrl || !instanceId || !apiToken) {
   console.error('Missing GREEN_API_API_URL / GREEN_API_INSTANCE_ID / GREEN_API_TOKEN');

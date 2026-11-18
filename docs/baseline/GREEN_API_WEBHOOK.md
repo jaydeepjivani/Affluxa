@@ -38,6 +38,13 @@ This writes `GREEN_API_WEBHOOK_AUTH_TOKEN` to gitignored `.env` and calls GREEN-
 
 Also paste the same token into admin **WhatsApp → Webhook authorization token** (or rely on encrypted settings sync in a later wiring pass).
 
+## Staging example
+
+With `AFFLUXA_PUBLIC_APP_URL=https://leads.adafftech.com`:
+
+- Webhook URL: `https://leads.adafftech.com/api/webhooks/green-api`
+- Authorization header: `Authorization: <GREEN_API_WEBHOOK_AUTH_TOKEN>` (from gitignored `.env`)
+
 ## Local note
 
-`http://127.0.0.1:3000` cannot receive GREEN-API callbacks. Set `AFFLUXA_PUBLIC_APP_URL` to a public HTTPS origin first.
+`http://127.0.0.1:3000` cannot receive GREEN-API callbacks. Keep `NEXT_PUBLIC_APP_URL` local for admin dev; use `AFFLUXA_PUBLIC_APP_URL` for provider webhooks.
