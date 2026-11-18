@@ -48,7 +48,17 @@ Machine-readable definitions live in `packages/shared/src/reporting-metrics.ts` 
 `hydrateLeadsForAnalytics()` best-effort reads `leads` via service role when configured; otherwise analytics aggregate in-memory lead/rotator/WhatsApp/finance stores (ADR-042). Rotator counters are **business-date** scoped (daily caps). Multi-currency payouts are summed without FX — invoice currency remains authoritative per record. Production should prefer SQL indexes from `20261117180000_m08_analytics_reporting_audit.sql`.
 
 ## Performance targets (M08.8)
-Documented in `REPORTING_PERFORMANCE_TARGETS` (admin dashboard p95 1.5s, affiliate report 1s, audit search 1.2s, export soft limit 50k rows). Live measurement requires staging credentials (see `tracking/BLOCKERS.md`).
+Documented in `REPORTING_PERFORMANCE_TARGETS` (admin dashboard p95 1.5s, affiliate report 1s, audit search 1.2s, export soft limit 50k rows).
+
+Live staging measurement (2026-11-18, 20 iterations, current row volume):
+
+| Path | Target p95 | Measured p95 | Result |
+|---|---|---|---|
+| Admin dashboard leads scan | 1500 ms | 333 ms | Pass |
+| Affiliate report period | 1000 ms | 314 ms | Pass |
+| Audit search by action | 1200 ms | 311 ms | Pass |
+
+Evidence: `docs/baseline/M08_REPORTING_P95_EVIDENCE.json`. Re-run: `pnpm live:measure-m08-p95`.
 
 ## Testing
 ```bash

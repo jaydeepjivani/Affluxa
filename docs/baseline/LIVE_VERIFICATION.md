@@ -31,11 +31,17 @@ AFFLUXA_LIVE_STORE_TESTS=1 node scripts/live/smoke-m09-m03-ingest.mjs
 | Analytics aggregates | ADR-042 | Lead hydrate best-effort; otherwise memory stores |
 | Postback / tracking-link repos | ADR-019 | Still process-local |
 
+## M08 reporting p95 (staging)
+- Indexes from `20261117180000_m08_analytics_reporting_audit.sql` confirmed present
+- Measured 2026-11-18 via `pnpm live:measure-m08-p95` (20 iters): admin 333 ms, affiliate 314 ms, audit 311 ms — all under `REPORTING_PERFORMANCE_TARGETS`
+- Evidence: `docs/baseline/M08_REPORTING_P95_EVIDENCE.json` and `/opt/cursor/artifacts/m08-reporting-p95.json`
+
 ## How to re-run
 ```bash
 # Requires .env with URL, anon, service-role (and optional DATABASE_URL pooler)
 node --env-file=.env scripts/live/provision-and-verify.mjs
-# Evidence: docs/baseline/LIVE_VERIFICATION_EVIDENCE.json and /opt/cursor/artifacts/
+pnpm live:measure-m08-p95
+# Evidence: docs/baseline/LIVE_VERIFICATION_EVIDENCE.json, M08_REPORTING_P95_EVIDENCE.json, /opt/cursor/artifacts/
 ```
 
 Credentials for staged smoke users are written to gitignored `.env.live-users` only.
