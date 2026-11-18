@@ -38,7 +38,7 @@ import { getFinanceRuntimeStore } from '@/lib/finance/runtime-store';
 import { getWhatsAppRuntimeStore } from '@/lib/whatsapp/runtime-store';
 import { getAffiliatePortalStore } from '@/lib/affiliate-portal/portal-runtime-store';
 import { getRuntimeIntegrationStore } from '@/lib/integration/runtime-store';
-import { hydrateRotatorsIntoMemory } from '@/lib/rotators/supabase-rotator-repository';
+import { hasServiceRoleConfigured } from '@/lib/supabase/env';
 import { createServiceClient } from '@/lib/supabase/service';
 import { hasServiceRoleConfigured } from '@/lib/supabase/env';
 
