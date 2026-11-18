@@ -1,17 +1,136 @@
+/*
+ * Affluxa design tokens — "Sunset" (light) and "Dusk" (dark).
+ * Source of truth: the Affluxa Claude Design System (tokens.json v2).
+ * Every component in @affluxa/ui reads these names; never hard-code a hex in a page.
+ *
+ * White-label: a tenant's published theme emits the --brand-* slots
+ * (themeToCssVariables in @affluxa/shared). The palette tokens below read those
+ * slots first, so a tenant theme recolours the whole UI without touching components.
+ */
 :root {
-  --affluxa-space-1: 0.25rem;
-  --affluxa-space-2: 0.5rem;
-  --affluxa-space-3: 0.75rem;
-  --affluxa-space-4: 1rem;
-  --affluxa-space-6: 1.5rem;
-  --affluxa-radius: 0.5rem;
-  --affluxa-font-sans: var(--font-sans), "Source Sans 3", sans-serif;
-  --affluxa-font-display: var(--font-serif), "Source Serif 4", serif;
-  --affluxa-color-bg: var(--brand-background, #f4efe6);
-  --affluxa-color-ink: var(--brand-text, #142019);
-  --affluxa-color-muted: #4d5c54;
-  --affluxa-color-primary: var(--brand-primary, #2f6b4f);
-  --affluxa-color-danger: #8a2f2f;
-  --affluxa-color-border: rgba(20, 32, 25, 0.14);
-  --affluxa-shadow: 0 18px 40px rgba(0, 0, 0, 0.18);
+  color-scheme: light;
+
+  /* Ground */
+  --paper: var(--brand-background, #fff8f1);
+  --surface: #ffffff;
+  --surface-sunk: #fbede1;
+
+  /* Text */
+  --ink: var(--brand-text, #2a1433);
+  --ink-muted: #6b5670;
+  --ink-subtle: #8e7a90;
+  --line: rgba(42, 20, 51, 0.1);
+  --line-strong: rgba(42, 20, 51, 0.2);
+
+  /* Brand */
+  --coral: var(--brand-primary, #ff5a36);
+  --coral-hover: #ff7350;
+  --coral-strong: var(--brand-link, #b5320f);
+  --coral-soft: #ffe4da;
+  --coral-wash: rgba(255, 90, 54, 0.05);
+  --on-coral: #2a1433;
+  --amber: var(--brand-accent, #ffb020);
+  --amber-soft: #fff0cc;
+  --amber-ink: #8a5a00;
+
+  /* Chrome */
+  --plum: var(--brand-sidebar, #2a1433);
+  --plum-raised: #3d1f4a;
+  --on-plum: #fbefe6;
+  --on-plum-muted: #cdb8c9;
+
+  /* Status */
+  --success: #1f7a50;
+  --success-soft: #ddf3e8;
+  --danger: #b4233f;
+  --danger-soft: #fce1e6;
+  --on-danger: #ffffff;
+  --focus: rgba(255, 90, 54, 0.28);
+  --scrim: rgba(42, 20, 51, 0.45);
+
+  /* Type */
+  --font-display-stack: var(--font-display, 'Fraunces'), Georgia, serif;
+  --font-sans-stack: var(--font-sans, 'Manrope'), system-ui, sans-serif;
+  --font-mono-stack: var(--font-mono, 'JetBrains Mono'), ui-monospace, monospace;
+
+  /* Space (4px base) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Radius */
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --radius-pill: 999px;
+
+  /* Shadow */
+  --shadow-sm: 0 1px 2px rgba(42, 20, 51, 0.06), 0 4px 12px rgba(42, 20, 51, 0.05);
+  --shadow-md: 0 12px 32px rgba(42, 20, 51, 0.1);
+  --shadow-lg: 0 32px 80px rgba(42, 20, 51, 0.22);
+  --shadow-glow: 0 8px 24px rgba(255, 90, 54, 0.32);
+
+  /*
+   * Legacy aliases — pages not yet redesigned still read these names.
+   * Remove each once the last page using it has moved to the tokens above.
+   */
+  --affluxa-space-1: var(--space-1);
+  --affluxa-space-2: var(--space-2);
+  --affluxa-space-3: var(--space-3);
+  --affluxa-space-4: var(--space-4);
+  --affluxa-space-6: var(--space-6);
+  --affluxa-radius: var(--radius-md);
+  --affluxa-font-sans: var(--font-sans-stack);
+  --affluxa-font-display: var(--font-display-stack);
+  --affluxa-color-bg: var(--paper);
+  --affluxa-color-ink: var(--ink);
+  --affluxa-color-muted: var(--ink-muted);
+  --affluxa-color-primary: var(--coral);
+  --affluxa-color-danger: var(--danger);
+  --affluxa-danger: var(--danger);
+  --affluxa-color-border: var(--line-strong);
+  --affluxa-shadow: var(--shadow-md);
+}
+
+/* Dusk — opt in with <html data-theme="dark">. Same token names, night values. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: var(--brand-background, #1a0e20);
+  --surface: #24152c;
+  --surface-sunk: #301e39;
+  --ink: var(--brand-text, #fbefe6);
+  --ink-muted: #cdb8c9;
+  --ink-subtle: #9c859a;
+  --line: rgba(251, 239, 230, 0.1);
+  --line-strong: rgba(251, 239, 230, 0.2);
+  --coral: var(--brand-primary, #ff6b4a);
+  --coral-hover: #ff8466;
+  --coral-strong: var(--brand-link, #ff8466);
+  --coral-soft: #3d1e22;
+  --coral-wash: rgba(255, 107, 74, 0.08);
+  --on-coral: #1a0e20;
+  --amber: var(--brand-accent, #ffb84d);
+  --amber-soft: #3a2410;
+  --amber-ink: #ffc870;
+  --plum: var(--brand-sidebar, #2e1838);
+  --plum-raised: #3d2349;
+  --success: #5fd39a;
+  --success-soft: #14291f;
+  --danger: #ff7a90;
+  --danger-soft: #3a1420;
+  --on-danger: #1a0e20;
+  --focus: rgba(255, 107, 74, 0.4);
+  --scrim: rgba(10, 4, 14, 0.66);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 32px 80px rgba(0, 0, 0, 0.6);
+  --shadow-glow: 0 8px 24px rgba(255, 107, 74, 0.28);
 }
