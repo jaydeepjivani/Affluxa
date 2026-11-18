@@ -19,7 +19,7 @@
 - M03 postback configs/logs + tracking-link generations: service-role write-through when configured (ADR-049)
 
 ```bash
-# Opt-in live ingest smoke (writes a tagged integration + lead row)
+# Opt-in live smokes
 AFFLUXA_LIVE_STORE_TESTS=1 node scripts/live/smoke-m09-m03-ingest.mjs
 # Opt-in live postback + tracking smoke
 AFFLUXA_LIVE_STORE_TESTS=1 node scripts/live/smoke-postback-tracking.mjs

@@ -56,7 +56,7 @@ const vitest = spawnSync(
     env: {
       ...process.env,
       AFFLUXA_LIVE_STORE_TESTS: '1',
-      AFFLUXA_FORCE_MEMORY_STORES: '0',
+      AFFLUXA_FORCE_MEMORY_STORES: '',
     },
     encoding: 'utf8',
   },

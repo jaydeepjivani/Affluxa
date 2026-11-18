@@ -23,6 +23,7 @@ const live = process.env.AFFLUXA_LIVE_STORE_TESTS === '1';
 describe.runIf(live)('live M09/M03 Supabase ingest smoke', () => {
   it('ingests a lead and lists it from service-role leads table', async () => {
     process.env.AFFLUXA_LIVE_STORE_TESTS = '1';
+    process.env.AFFLUXA_FORCE_MEMORY_STORES = '0';
     delete process.env.AFFLUXA_FORCE_MEMORY_STORES;
     resetSupabaseIntegrationStoreForTests();
 
