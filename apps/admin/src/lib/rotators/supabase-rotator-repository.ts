@@ -1,0 +1,558 @@
+import { randomUUID } from 'node:crypto';
+import {
+  applyDestinationParamMappings,
+  buildRotatorAnalytics,
+  businessDateForTimezone,
+  generateClickId,
+  selectSmoothWeightedDestination,
+  type RotatorAnalyticsSummary,
+  type RotatorCampaignAssignment,
+  type RotatorClickRecord,
+  type RotatorDestinationParamRecord,
+  type RotatorDestinationRecord,
+  type RotatorRecord,
+  type SelectionResult,
+} from '@affluxa/shared';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { createServiceClient } from '@/lib/supabase/service';
+
+function mapRotator(row: Record<string, unknown>): RotatorRecord {
+  return {
+    id: String(row.id),
+    name: String(row.name ?? ''),
+    slug: String(row.slug ?? ''),
+    status: row.status as RotatorRecord['status'],
+    timezone: String(row.timezone ?? 'UTC'),
+    notes: String(row.notes ?? ''),
+    created_at: String(row.created_at),
+    updated_at: String(row.updated_at),
+  };
+}
+
+function mapDestination(row: Record<string, unknown>): RotatorDestinationRecord {
+  return {
+    id: String(row.id),
+    rotator_id: String(row.rotator_id),
+    landing_page_id: String(row.landing_page_id),
+    label: String(row.label ?? ''),
+    weight: Number(row.weight ?? 1),
+    daily_cap: row.daily_cap == null ? null : Number(row.daily_cap),
+    status: row.status as RotatorDestinationRecord['status'],
+    is_fallback: Boolean(row.is_fallback),
+    current_weight: Number(row.current_weight ?? 0),
+    sort_order: Number(row.sort_order ?? 0),
+    destination_url: String(row.destination_url),
+    created_at: String(row.created_at),
+    updated_at: String(row.updated_at),
+  };
+}
+
+function client(): SupabaseClient {
+  return createServiceClient();
+}
+
+export async function dbListRotators(): Promise<RotatorRecord[] | null> {
+  try {
+    const { data, error } = await client()
+      .from('rotators')
+      .select('*')
+      .order('name', { ascending: true });
+    if (error || !data) return null;
+    return (data as Record<string, unknown>[]).map(mapRotator);
+  } catch {
+    return null;
+  }
+}
+
+export async function dbGetRotator(id: string): Promise<RotatorRecord | null> {
+  try {
+    const { data, error } = await client()
+      .from('rotators')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+    if (error || !data) return null;
+    return mapRotator(data as Record<string, unknown>);
+  } catch {
+    return null;
+  }
+}
+
+export async function dbGetRotatorBySlug(
+  slug: string,
+): Promise<RotatorRecord | null> {
+  try {
+    const { data, error } = await client()
+      .from('rotators')
+      .select('*')
+      .eq('slug', slug)
+      .maybeSingle();
+    if (error || !data) return null;
+    return mapRotator(data as Record<string, unknown>);
+  } catch {
+    return null;
+  }
+}
+
+export async function dbListDestinations(
+  rotatorId: string,
+): Promise<RotatorDestinationRecord[] | null> {
+  try {
+    const { data, error } = await client()
+      .from('rotator_destinations')
+      .select('*')
+      .eq('rotator_id', rotatorId)
+      .order('sort_order', { ascending: true });
+    if (error || !data) return null;
+    return (data as Record<string, unknown>[]).map(mapDestination);
+  } catch {
+    return null;
+  }
+}
+
+export async function dbListCampaignIds(rotatorId: string): Promise<string[]> {
+  try {
+    const { data, error } = await client()
+      .from('rotator_campaigns')
+      .select('campaign_id')
+      .eq('rotator_id', rotatorId);
+    if (error || !data) return [];
+    return data.map((row) => String(row.campaign_id));
+  } catch {
+    return [];
+  }
+}
+
+export async function dbInsertRotator(
+  record: RotatorRecord,
+  campaignIds: string[],
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const supabase = client();
+    const { error } = await supabase.from('rotators').insert({
+      id: record.id,
+      name: record.name,
+      slug: record.slug,
+      status: record.status,
+      timezone: record.timezone,
+      notes: record.notes,
+      created_at: record.created_at,
+      updated_at: record.updated_at,
+    });
+    if (error) {
+      if (/unique|duplicate/i.test(error.message)) {
+        return { ok: false, error: 'slug already exists.' };
+      }
+      return { ok: false, error: error.message };
+    }
+    if (campaignIds.length) {
+      const { error: campErr } = await supabase.from('rotator_campaigns').insert(
+        campaignIds.map((campaign_id) => ({
+          rotator_id: record.id,
+          campaign_id,
+          created_at: record.created_at,
+        })),
+      );
+      if (campErr) return { ok: false, error: campErr.message };
+    }
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Failed to persist rotator.',
+    };
+  }
+}
+
+export async function dbUpdateRotator(
+  record: RotatorRecord,
+  campaignIds: string[],
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const supabase = client();
+    const { error } = await supabase
+      .from('rotators')
+      .update({
+        name: record.name,
+        slug: record.slug,
+        status: record.status,
+        timezone: record.timezone,
+        notes: record.notes,
+        updated_at: record.updated_at,
+      })
+      .eq('id', record.id);
+    if (error) {
+      if (/unique|duplicate/i.test(error.message)) {
+        return { ok: false, error: 'slug already exists.' };
+      }
+      return { ok: false, error: error.message };
+    }
+    await supabase.from('rotator_campaigns').delete().eq('rotator_id', record.id);
+    if (campaignIds.length) {
+      const { error: campErr } = await supabase.from('rotator_campaigns').insert(
+        campaignIds.map((campaign_id) => ({
+          rotator_id: record.id,
+          campaign_id,
+          created_at: record.updated_at,
+        })),
+      );
+      if (campErr) return { ok: false, error: campErr.message };
+    }
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Failed to update rotator.',
+    };
+  }
+}
+
+export async function dbUpsertDestination(
+  record: RotatorDestinationRecord,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const { error } = await client().from('rotator_destinations').upsert({
+      id: record.id,
+      rotator_id: record.rotator_id,
+      landing_page_id: record.landing_page_id,
+      label: record.label,
+      weight: record.weight,
+      daily_cap: record.daily_cap,
+      status: record.status,
+      is_fallback: record.is_fallback,
+      current_weight: record.current_weight,
+      sort_order: record.sort_order,
+      destination_url: record.destination_url,
+      created_at: record.created_at,
+      updated_at: record.updated_at,
+    });
+    if (error) return { ok: false, error: error.message };
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error ? err.message : 'Failed to persist destination.',
+    };
+  }
+}
+
+export async function dbReplaceDestinationParams(
+  destinationId: string,
+  rows: RotatorDestinationParamRecord[],
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const supabase = client();
+    await supabase
+      .from('rotator_destination_params')
+      .delete()
+      .eq('destination_id', destinationId);
+    if (rows.length) {
+      const { error } = await supabase.from('rotator_destination_params').insert(
+        rows.map((row) => ({
+          id: row.id,
+          destination_id: row.destination_id,
+          param_key: row.param_key,
+          macro_template: row.macro_template,
+          sort_order: row.sort_order,
+        })),
+      );
+      if (error) return { ok: false, error: error.message };
+    }
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Failed to persist params.',
+    };
+  }
+}
+
+export async function dbListDestinationParams(
+  destinationId: string,
+): Promise<RotatorDestinationParamRecord[]> {
+  try {
+    const { data, error } = await client()
+      .from('rotator_destination_params')
+      .select('*')
+      .eq('destination_id', destinationId)
+      .order('sort_order', { ascending: true });
+    if (error || !data) return [];
+    return data.map((row) => ({
+      id: String(row.id),
+      destination_id: String(row.destination_id),
+      param_key: String(row.param_key),
+      macro_template: String(row.macro_template),
+      sort_order: Number(row.sort_order ?? 0),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+async function loadAcceptedCaps(
+  rotatorId: string,
+  destinationIds: string[],
+  businessDate: string,
+): Promise<Map<string, number>> {
+  const caps = new Map<string, number>();
+  for (const id of destinationIds) caps.set(id, 0);
+  if (!destinationIds.length) return caps;
+  try {
+    const { data } = await client()
+      .from('rotator_daily_stats')
+      .select('destination_id, accepted_count')
+      .eq('rotator_id', rotatorId)
+      .eq('business_date', businessDate)
+      .in('destination_id', destinationIds);
+    for (const row of data ?? []) {
+      caps.set(String(row.destination_id), Number(row.accepted_count ?? 0));
+    }
+  } catch {
+    // leave zeros
+  }
+  return caps;
+}
+
+async function bumpDailyClick(
+  rotatorId: string,
+  destinationId: string,
+  businessDate: string,
+  isFallback: boolean,
+): Promise<void> {
+  const supabase = client();
+  const { data: existing } = await supabase
+    .from('rotator_daily_stats')
+    .select('click_count, fallback_click_count, accepted_count, sold_count')
+    .eq('rotator_id', rotatorId)
+    .eq('destination_id', destinationId)
+    .eq('business_date', businessDate)
+    .maybeSingle();
+
+  const click_count = Number(existing?.click_count ?? 0) + 1;
+  const fallback_click_count =
+    Number(existing?.fallback_click_count ?? 0) + (isFallback ? 1 : 0);
+
+  await supabase.from('rotator_daily_stats').upsert(
+    {
+      rotator_id: rotatorId,
+      destination_id: destinationId,
+      business_date: businessDate,
+      accepted_count: Number(existing?.accepted_count ?? 0),
+      sold_count: Number(existing?.sold_count ?? 0),
+      click_count,
+      fallback_click_count,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'rotator_id,destination_id,business_date' },
+  );
+}
+
+export async function dbResolveRedirect(input: {
+  slug: string;
+  affiliate_id?: string | null;
+  campaign_id?: string | null;
+  subid?: string | null;
+  subid1?: string | null;
+  subid2?: string | null;
+  subid3?: string | null;
+  source?: string | null;
+  user_agent?: string | null;
+  now?: string;
+}): Promise<SelectionResult & { click?: RotatorClickRecord; redirect_url?: string }> {
+  const now = input.now ?? new Date().toISOString();
+  const rotator = await dbGetRotatorBySlug(input.slug);
+  if (!rotator) {
+    return { ok: false, error: 'unavailable', detail: 'Rotator not found.' };
+  }
+  if (rotator.status !== 'active') {
+    return {
+      ok: false,
+      error: 'rotator_inactive',
+      detail: `Rotator status is ${rotator.status}.`,
+    };
+  }
+
+  const destinations = (await dbListDestinations(rotator.id)) ?? [];
+  const businessDate = businessDateForTimezone(now, rotator.timezone);
+  const caps = await loadAcceptedCaps(
+    rotator.id,
+    destinations.map((d) => d.id),
+    businessDate,
+  );
+  const priorWeights: Record<string, number> = {};
+  for (const dest of destinations) {
+    priorWeights[dest.id] = dest.current_weight;
+  }
+
+  const selected = selectSmoothWeightedDestination(
+    destinations,
+    caps,
+    priorWeights,
+  );
+  if (!selected.ok) return selected;
+
+  const supabase = client();
+  for (const dest of destinations) {
+    const nextWeight = selected.current_weights[dest.id] ?? dest.current_weight;
+    await supabase
+      .from('rotator_destinations')
+      .update({ current_weight: nextWeight, updated_at: now })
+      .eq('id', dest.id);
+  }
+
+  const click_id = generateClickId();
+  const paramRows = await dbListDestinationParams(selected.destination.id);
+  const rendered = applyDestinationParamMappings(
+    selected.destination.destination_url,
+    paramRows.map((m) => ({
+      param_key: m.param_key,
+      macro_template: m.macro_template,
+    })),
+    {
+      affiliate_id: input.affiliate_id,
+      campaign_id: input.campaign_id,
+      rotator_id: rotator.id,
+      click_id,
+      subid: input.subid,
+      subid1: input.subid1,
+      subid2: input.subid2,
+      subid3: input.subid3,
+      source: input.source,
+      destination_id: selected.destination.id,
+      landing_page_id: selected.destination.landing_page_id,
+      timestamp: now,
+    },
+  );
+  if (!rendered.ok) {
+    return { ok: false, error: 'unavailable', detail: rendered.error };
+  }
+
+  const click: RotatorClickRecord = {
+    id: randomUUID(),
+    click_id,
+    rotator_id: rotator.id,
+    destination_id: selected.destination.id,
+    landing_page_id: selected.destination.landing_page_id,
+    campaign_id: input.campaign_id ?? null,
+    affiliate_id: input.affiliate_id ?? null,
+    is_fallback: selected.used_fallback,
+    redirect_url: rendered.value,
+    business_date: businessDate,
+    subid: input.subid ?? null,
+    subid1: input.subid1 ?? null,
+    subid2: input.subid2 ?? null,
+    subid3: input.subid3 ?? null,
+    source: input.source ?? null,
+    user_agent: input.user_agent ?? null,
+    created_at: now,
+  };
+
+  const { error: clickErr } = await supabase.from('rotator_clicks').insert({
+    id: click.id,
+    click_id: click.click_id,
+    rotator_id: click.rotator_id,
+    destination_id: click.destination_id,
+    landing_page_id: click.landing_page_id,
+    campaign_id: click.campaign_id,
+    affiliate_id: click.affiliate_id,
+    is_fallback: click.is_fallback,
+    redirect_url: click.redirect_url,
+    business_date: click.business_date,
+    subid: click.subid,
+    subid1: click.subid1,
+    subid2: click.subid2,
+    subid3: click.subid3,
+    source: click.source,
+    user_agent: click.user_agent,
+    created_at: click.created_at,
+  });
+  if (clickErr) {
+    return { ok: false, error: 'unavailable', detail: clickErr.message };
+  }
+
+  await bumpDailyClick(
+    rotator.id,
+    selected.destination.id,
+    businessDate,
+    selected.used_fallback,
+  );
+
+  return { ...selected, click, redirect_url: rendered.value };
+}
+
+export async function dbRotatorAnalytics(
+  rotatorId: string,
+  businessDate: string,
+): Promise<RotatorAnalyticsSummary | null> {
+  const rotator = await dbGetRotator(rotatorId);
+  if (!rotator) return null;
+  const destinations = (await dbListDestinations(rotatorId)) ?? [];
+  try {
+    const supabase = client();
+    const { data: stats } = await supabase
+      .from('rotator_daily_stats')
+      .select('*')
+      .eq('rotator_id', rotatorId)
+      .eq('business_date', businessDate);
+
+    const byDest = new Map(
+      (stats ?? []).map((row) => [String(row.destination_id), row]),
+    );
+    const clickStats = destinations.map((d) => ({
+      destination_id: d.id,
+      is_fallback: d.is_fallback,
+      clicks: Number(byDest.get(d.id)?.click_count ?? 0),
+    }));
+    const conversionStats = destinations.map((d) => ({
+      destination_id: d.id,
+      accepted: Number(byDest.get(d.id)?.accepted_count ?? 0),
+      sold: Number(byDest.get(d.id)?.sold_count ?? 0),
+    }));
+    return buildRotatorAnalytics({
+      rotator_id: rotatorId,
+      business_date: businessDate,
+      timezone: rotator.timezone,
+      destinations: destinations.map((d) => ({
+        id: d.id,
+        label: d.label,
+        is_fallback: d.is_fallback,
+        weight: d.weight,
+        daily_cap: d.daily_cap,
+      })),
+      clicks: clickStats,
+      conversions: conversionStats,
+    });
+  } catch {
+    return null;
+  }
+}
+
+/** Seed memory store from DB for analytics rollups when SR configured. */
+export async function hydrateRotatorsIntoMemory(store: {
+  rotators: Map<string, RotatorRecord>;
+  destinations: Map<string, RotatorDestinationRecord>;
+  campaigns: Map<string, RotatorCampaignAssignment[]>;
+  reset: () => void;
+}): Promise<'db' | 'memory'> {
+  const rows = await dbListRotators();
+  if (!rows || rows.length === 0) return 'memory';
+  store.reset();
+  for (const rotator of rows) {
+    store.rotators.set(rotator.id, rotator);
+    const destinations = (await dbListDestinations(rotator.id)) ?? [];
+    for (const dest of destinations) {
+      store.destinations.set(dest.id, dest);
+    }
+    const campaignIds = await dbListCampaignIds(rotator.id);
+    store.campaigns.set(
+      rotator.id,
+      campaignIds.map((campaign_id) => ({
+        rotator_id: rotator.id,
+        campaign_id,
+        created_at: rotator.created_at,
+      })),
+    );
+  }
+  return 'db';
+}
