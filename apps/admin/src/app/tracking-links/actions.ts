@@ -18,6 +18,9 @@ export async function createTrackingLinkAction(formData: FormData) {
     campaign_id: String(formData.get('campaign_id') ?? ''),
     sub1: String(formData.get('sub1') ?? '') || null,
     sub2: String(formData.get('sub2') ?? '') || null,
+    sub3: String(formData.get('sub3') ?? '') || null,
+    sub4: String(formData.get('sub4') ?? '') || null,
+    sub5: String(formData.get('sub5') ?? '') || null,
     source: String(formData.get('source') ?? '') || null,
   };
 
