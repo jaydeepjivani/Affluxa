@@ -53,4 +53,4 @@
 - Production worker hosting (cron vs dedicated worker process) for `claim_notification_queue_batch` (ADR-014 provisional).
 - Whether to approve scheduled report delivery (email/storage) after M08 CSV exports.
 - Service-role repository write-through for integration/lead/rotator/WhatsApp/finance memory stores (ADR-043).
-- GREEN-API sandbox credentials for live WhatsApp delivery E2E.
+- Optional GREEN-API outbound send + webhook delivery E2E against a sandbox recipient (connection authorized 2026-11-18).

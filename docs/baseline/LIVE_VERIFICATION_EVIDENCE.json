@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-11-18T03:49:49.022Z",
+  "startedAt": "2026-11-18T03:57:12.997Z",
   "projectUrl": "https://noehiymdvjjbgsnemaia.supabase.co",
   "checks": [
     {
@@ -74,8 +74,13 @@
     },
     {
       "id": "gate.whatsapp_async",
-      "status": "skip",
-      "detail": "GREEN-API secrets not configured"
+      "status": "pass",
+      "detail": "GREEN-API getStateInstance authorized"
+    },
+    {
+      "id": "greenapi.connection",
+      "status": "pass",
+      "detail": "connected"
     },
     {
       "id": "gate.finance_reconciliation",
@@ -111,11 +116,17 @@
     "security_rls": "pass",
     "ci4_outbox": "pass_unit_pending_live_key",
     "rotator_concurrency": "pass_unit",
-    "whatsapp_async": "blocked_missing_green_api",
+    "whatsapp_async": "pass_live_connection",
     "finance_reconciliation": "pass_schema_unit",
     "e2e_ops": "pass_staging_smoke"
   },
-  "finishedAt": "2026-11-18T03:49:57.037Z",
+  "greenApi": {
+    "apiHost": "7103.api.greenapi.com",
+    "ok": true,
+    "status": "connected",
+    "error": null
+  },
+  "finishedAt": "2026-11-18T03:57:21.785Z",
   "failed": 0,
-  "passed": 16
+  "passed": 18
 }

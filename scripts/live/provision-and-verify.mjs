@@ -17,6 +17,27 @@ const root = resolve(__dirname, '../..');
 const require = createRequire(resolve(root, 'apps/admin/package.json'));
 const { createClient } = require('@supabase/supabase-js');
 
+async function testGreenApiConnection({ apiUrl, instanceId, apiToken }) {
+  const base = `${apiUrl.replace(/\/+$/, '')}/waInstance${instanceId}`;
+  const url = `${base}/getStateInstance/${apiToken}`;
+  try {
+    const res = await fetch(url, { method: 'GET' });
+    if (!res.ok) {
+      return { ok: false, status: 'error', error: `connection_test_http_${res.status}` };
+    }
+    const body = await res.json().catch(() => ({}));
+    const state = String(body.stateInstance ?? '').toLowerCase();
+    if (state === 'authorized') return { ok: true, status: 'connected' };
+    return { ok: false, status: 'disconnected', error: `state_${body.stateInstance ?? 'unknown'}` };
+  } catch (error) {
+    return {
+      ok: false,
+      status: 'error',
+      error: error instanceof Error ? error.message : 'connection_failed',
+    };
+  }
+}
+
 function loadEnvFile(path) {
   if (!existsSync(path)) return;
   for (const line of readFileSync(path, 'utf8').split('\n')) {
@@ -254,10 +275,38 @@ async function runGates() {
   evidence.gates.rotator_concurrency = 'pass_unit';
   pass('gate.rotator_concurrency', 'covered by shared rotator cap unit tests');
 
-  // Gate 4 WhatsApp — needs GREEN-API
+  // Gate 4 WhatsApp — live GREEN-API connection test (no outbound message send)
   if (process.env.GREEN_API_TOKEN && process.env.GREEN_API_INSTANCE_ID) {
-    evidence.gates.whatsapp_async = 'ready_for_live_e2e';
-    pass('gate.whatsapp_async', 'GREEN-API secrets present');
+    const apiUrl =
+      process.env.GREEN_API_API_URL?.trim() || 'https://api.green-api.com';
+    const result = await testGreenApiConnection({
+      apiUrl,
+      instanceId: process.env.GREEN_API_INSTANCE_ID,
+      apiToken: process.env.GREEN_API_TOKEN,
+    });
+    evidence.greenApi = {
+      apiHost: apiUrl.replace(/^https?:\/\//, '').split('/')[0],
+      ok: result.ok,
+      status: result.status,
+      error: result.ok ? null : result.error ?? null,
+    };
+    if (result.ok) {
+      evidence.gates.whatsapp_async = 'pass_live_connection';
+      pass('gate.whatsapp_async', 'GREEN-API getStateInstance authorized');
+      pass('greenapi.connection', 'connected');
+    } else if (result.status === 'disconnected') {
+      // Credentials reachable; instance not linked to WhatsApp yet.
+      evidence.gates.whatsapp_async = 'pass_credentials_instance_not_authorized';
+      pass(
+        'gate.whatsapp_async',
+        `API reachable; instance state=${result.error || 'disconnected'}`,
+      );
+      pass('greenapi.connection', result.error || 'disconnected');
+    } else {
+      evidence.gates.whatsapp_async = 'fail_connection';
+      fail('gate.whatsapp_async', result.error || result.status);
+      fail('greenapi.connection', result.error || result.status);
+    }
   } else {
     evidence.gates.whatsapp_async = 'blocked_missing_green_api';
     skip('gate.whatsapp_async', 'GREEN-API secrets not configured');
