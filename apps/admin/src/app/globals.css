@@ -1,53 +1,81 @@
-:root {
-  --bg: #0f1c17;
-  --bg-accent: #1c3228;
-  --panel: #f4efe6;
-  --ink: #142019;
-  --muted: #4d5c54;
-  --accent: #2f6b4f;
-  --danger: #8a2f2f;
-  --ok: #1f6b3a;
-  --border: rgba(20, 32, 25, 0.14);
-}
+/*
+ * App-level globals. Design tokens and component styles come from
+ * @affluxa/ui (tokens.css + styles.css), loaded in layout.tsx.
+ */
 
-* {
-  box-sizing: border-box;
+/*
+ * Legacy aliases for pages not yet redesigned (login, reset-password and the
+ * module pages). They map the old names onto the Sunset tokens so those pages
+ * stay readable until each is migrated. Remove once nothing reads them.
+ */
+:root {
+  --bg: var(--paper);
+  --bg-accent: var(--surface-sunk);
+  --panel: var(--surface);
+  --muted: var(--ink-muted);
+  --accent: var(--coral-strong);
+  --ok: var(--success);
+  --border: var(--line-strong);
+  --font-serif: var(--font-display);
 }
 
 html,
 body {
-  margin: 0;
   min-height: 100%;
-  font-family: var(--font-sans), 'Source Sans 3', sans-serif;
-  color: var(--ink);
-  background:
-    radial-gradient(circle at top left, rgba(47, 107, 79, 0.35), transparent 40%),
-    linear-gradient(160deg, var(--bg), var(--bg-accent));
 }
 
-a {
-  color: var(--accent);
-}
-
-button {
+/*
+ * Bare form controls on not-yet-redesigned pages. Elements that use the
+ * @affluxa/ui classes (.afx-btn, .afx-input, …) are styled by those classes.
+ */
+button:not([class]) {
   font: inherit;
+  font-size: 14px;
+  font-weight: 700;
   cursor: pointer;
-  border: 0;
-  border-radius: 0.4rem;
-  background: var(--accent);
-  color: #fff;
-  padding: 0.7rem 1rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--coral);
+  color: var(--on-coral);
+  padding: 9px 18px;
+}
+
+button:not([class]):hover:not(:disabled) {
+  background: var(--coral-hover);
 }
 
 button:disabled {
-  opacity: 0.7;
+  opacity: 0.6;
   cursor: wait;
 }
 
-input {
+input:not([class]),
+select:not([class]),
+textarea:not([class]) {
   font: inherit;
-  border: 1px solid var(--border);
-  border-radius: 0.4rem;
-  padding: 0.65rem 0.75rem;
-  background: #fff;
+  color: var(--ink);
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-md);
+  padding: 9px 12px;
+  background: var(--surface-sunk);
+}
+
+input:not([class]):focus,
+select:not([class]):focus,
+textarea:not([class]):focus {
+  outline: none;
+  background: var(--surface);
+  border-color: var(--coral);
+  box-shadow: 0 0 0 4px var(--focus);
+}
+
+input[type='checkbox']:not([class]),
+input[type='radio']:not([class]) {
+  accent-color: var(--coral);
+  padding: 0;
+}
+
+code,
+pre {
+  font-family: var(--font-mono-stack);
 }

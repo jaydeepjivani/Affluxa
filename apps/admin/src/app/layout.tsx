@@ -1,16 +1,26 @@
 import type { Metadata } from 'next';
-import { Source_Sans_3, Source_Serif_4 } from 'next/font/google';
+import { Fraunces, JetBrains_Mono, Manrope } from 'next/font/google';
 import '@affluxa/ui/tokens.css';
+import '@affluxa/ui/styles.css';
 import './globals.css';
 
-const sans = Source_Sans_3({
+const sans = Manrope({
   subsets: ['latin'],
   variable: '--font-sans',
+  display: 'swap',
 });
 
-const serif = Source_Serif_4({
+const display = Fraunces({
   subsets: ['latin'],
-  variable: '--font-serif',
+  variable: '--font-display',
+  display: 'swap',
+  axes: ['opsz'],
+});
+
+const mono = JetBrains_Mono({
+  subsets: ['latin'],
+  variable: '--font-mono',
+  display: 'swap',
 });
 
 export const metadata: Metadata = {
@@ -24,8 +34,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className={`${sans.variable} ${serif.variable}`}>{children}</body>
+    <html lang="en" className={`${sans.variable} ${display.variable} ${mono.variable}`}>
+      <body>{children}</body>
     </html>
   );
 }
