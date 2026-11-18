@@ -69,6 +69,8 @@ export function createAffiliateApiClient(
   return {
     getDashboard: (period = 'daily') =>
       request(`/api/affiliate/dashboard?period=${encodeURIComponent(period)}`),
+    getReports: (period = 'daily') =>
+      request(`/api/affiliate/reports?period=${encodeURIComponent(period)}`),
     getLinks: () => request('/api/affiliate/links'),
     generateLink: (body: unknown) =>
       request('/api/affiliate/links', {

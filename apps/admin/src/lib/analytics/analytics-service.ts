@@ -1,0 +1,489 @@
+/**
+ * M08 analytics service — admin dashboard, reports, exports.
+ * Best-effort DB hydrate for leads; falls back to in-memory stores (ADR-042).
+ */
+
+import {
+  AFFILIATE_METRIC_PERIODS,
+  assertExportAccess,
+  buildAdminDashboard,
+  buildAffiliateAggregateReport,
+  buildCsv,
+  buildFinanceReport,
+  buildTrackingReport,
+  buildWhatsAppReport,
+  businessDateForTimezone,
+  DASHBOARD_EXPORT_COLUMNS,
+  flattenDashboardTotals,
+  getRotatorMemoryStore,
+  inBounds,
+  isAffiliateMetricPeriod,
+  isExportReportType,
+  periodBounds,
+  REPORTING_METRIC_CATALOG,
+  resolveReportingTimezone,
+  sanitizeReportPayload,
+  SCHEDULED_REPORTS_APPROVED,
+  type AdminDashboardSummary,
+  type AffiliateMetricPeriod,
+  type AppRole,
+  type ExportReportType,
+  type FinanceReportSummary,
+  type LeadProjection,
+  type TrackingReportSummary,
+  type WhatsAppReportSummary,
+} from '@affluxa/shared';
+import { listRuntimeLeads, getPostbackLogs } from '@/lib/leads/lead-runtime-store';
+import { getFinanceRuntimeStore } from '@/lib/finance/runtime-store';
+import { getWhatsAppRuntimeStore } from '@/lib/whatsapp/runtime-store';
+import { getAffiliatePortalStore } from '@/lib/affiliate-portal/portal-runtime-store';
+import { getRuntimeIntegrationStore } from '@/lib/integration/runtime-store';
+import { createServiceClient } from '@/lib/supabase/service';
+
+type ServiceResult<T> =
+  | { ok: true; value: T }
+  | { ok: false; error: string; status?: number };
+
+function resolvePeriod(raw: string | null | undefined): AffiliateMetricPeriod {
+  return isAffiliateMetricPeriod(raw) ? raw : 'daily';
+}
+
+/**
+ * Prefer live leads table via service role when configured.
+ * Falls back to integration/runtime memory leads (ADR-042).
+ */
+export async function hydrateLeadsForAnalytics(): Promise<'db' | 'memory'> {
+  try {
+    const supabase = createServiceClient();
+    const { data, error } = await supabase
+      .from('leads')
+      .select(
+        'id, integration_id, external_lead_id, affiliate_id, campaign_id, status, payout, currency, tracking, source_occurred_at, accepted_at, sold_at, created_at, updated_at, fields, metadata, region, country, filter_reason, campaign_external_id, affiliate_external_id, last_event_id, last_event_occurred_at',
+      )
+      .limit(50_000);
+    if (error || !data || data.length === 0) return 'memory';
+    const store = getRuntimeIntegrationStore();
+    for (const row of data as LeadProjection[]) {
+      const key = `${row.integration_id}:${row.external_lead_id}`;
+      store.leads.set(key, {
+        ...row,
+        tracking: row.tracking ?? {},
+        fields: {},
+        metadata: row.metadata ?? {},
+      });
+    }
+    return 'db';
+  } catch {
+    return 'memory';
+  }
+}
+
+function platformRotatorRollup(timezone: string) {
+  const store = getRotatorMemoryStore();
+  let total_clicks = 0;
+  let total_accepted = 0;
+  let total_sold = 0;
+  let fallback_clicks = 0;
+  const date = businessDateForTimezone(new Date().toISOString(), timezone);
+  for (const rotator of store.rotators.values()) {
+    const summary = store.analytics(rotator.id, date);
+    if (!summary) continue;
+    total_clicks += summary.total_clicks;
+    total_accepted += summary.total_accepted;
+    total_sold += summary.total_sold;
+    fallback_clicks += summary.fallback_clicks;
+  }
+  return {
+    total_clicks,
+    total_accepted,
+    total_sold,
+    fallback_clicks,
+    business_date: date,
+  };
+}
+
+export function listMetricCatalog() {
+  return {
+    ok: true as const,
+    value: {
+      metrics: REPORTING_METRIC_CATALOG,
+      periods: AFFILIATE_METRIC_PERIODS,
+      scheduled_reports_approved: SCHEDULED_REPORTS_APPROVED,
+      rotator_scope_note:
+        'Rotator caps/clicks roll up for the current business date in the reporting timezone (daily counters).',
+      currency_note:
+        'Multi-currency payouts are summed without FX conversion; invoice currency remains authoritative per record.',
+    },
+  };
+}
+
+export async function getAdminDashboardSummary(options?: {
+  period?: string | null;
+  timezone?: string;
+}): Promise<ServiceResult<AdminDashboardSummary>> {
+  await hydrateLeadsForAnalytics();
+  const portal = getAffiliatePortalStore();
+  const timezone = resolveReportingTimezone(
+    options?.timezone ?? portal.timezone,
+  );
+  const period = resolvePeriod(options?.period);
+  const bounds = periodBounds(period, timezone);
+  const leads = listRuntimeLeads();
+  const financeStore = getFinanceRuntimeStore();
+  const waStore = getWhatsAppRuntimeStore();
+  const whatsapp = buildWhatsAppReport({
+    queue: [...waStore.queue.values()],
+    logs: waStore.logs,
+    period_start: bounds.start,
+    period_end: bounds.end,
+  });
+  const rotator = platformRotatorRollup(timezone);
+
+  const summary = buildAdminDashboard({
+    period,
+    timezone,
+    currency: portal.currency,
+    leads,
+    rotator,
+    invoices: financeStore.listInvoices(),
+    whatsapp,
+  });
+
+  const privacy = sanitizeReportPayload(
+    summary as unknown as Record<string, unknown>,
+  );
+  if (!privacy.ok) {
+    return { ok: false, error: privacy.error, status: 500 };
+  }
+  return { ok: true, value: summary };
+}
+
+export async function getAffiliateReport(input: {
+  affiliate_id: string;
+  period?: string | null;
+  timezone?: string;
+}): Promise<ServiceResult<ReturnType<typeof buildAffiliateAggregateReport>>> {
+  if (!input.affiliate_id) {
+    return { ok: false, error: 'affiliate_id is required.', status: 400 };
+  }
+  await hydrateLeadsForAnalytics();
+  const portal = getAffiliatePortalStore();
+  const period = resolvePeriod(input.period);
+  const report = buildAffiliateAggregateReport({
+    affiliate_id: input.affiliate_id,
+    period,
+    timezone: resolveReportingTimezone(input.timezone ?? portal.timezone),
+    currency: portal.currency,
+    leads: listRuntimeLeads(),
+  });
+  if (!report.privacy_ok) {
+    return { ok: false, error: 'Aggregate privacy check failed.', status: 500 };
+  }
+  return { ok: true, value: report };
+}
+
+export async function getTrackingAnalyticsReport(options?: {
+  rotator_id?: string;
+  business_date?: string;
+  timezone?: string;
+  period?: string | null;
+}): Promise<ServiceResult<TrackingReportSummary>> {
+  const portal = getAffiliatePortalStore();
+  const timezone = resolveReportingTimezone(
+    options?.timezone ?? portal.timezone,
+  );
+  const period = resolvePeriod(options?.period);
+  const bounds = periodBounds(period, timezone);
+  const rotatorStore = getRotatorMemoryStore();
+  let rotatorAnalytics = null;
+  if (options?.rotator_id) {
+    const date =
+      options.business_date ||
+      businessDateForTimezone(new Date().toISOString(), timezone);
+    rotatorAnalytics = rotatorStore.analytics(options.rotator_id, date);
+  } else {
+    const rollup = platformRotatorRollup(timezone);
+    rotatorAnalytics = {
+      rotator_id: 'platform',
+      business_date: rollup.business_date,
+      timezone,
+      total_clicks: rollup.total_clicks,
+      total_accepted: rollup.total_accepted,
+      total_sold: rollup.total_sold,
+      fallback_clicks: rollup.fallback_clicks,
+      conversion_rate:
+        rollup.total_clicks > 0
+          ? rollup.total_accepted / rollup.total_clicks
+          : null,
+      destinations: [],
+    };
+  }
+
+  const logs = getPostbackLogs().filter((log) =>
+    inBounds(log.created_at, bounds.start, bounds.end),
+  );
+  const report = buildTrackingReport({
+    timezone,
+    period_start: bounds.start,
+    period_end: bounds.end,
+    postbackLogs: logs,
+    rotatorAnalytics,
+  });
+  return { ok: true, value: report };
+}
+
+export async function getWhatsAppAnalyticsReport(options?: {
+  period?: string | null;
+  timezone?: string;
+}): Promise<ServiceResult<WhatsAppReportSummary>> {
+  const portal = getAffiliatePortalStore();
+  const timezone = resolveReportingTimezone(
+    options?.timezone ?? portal.timezone,
+  );
+  const period = resolvePeriod(options?.period);
+  const bounds = periodBounds(period, timezone);
+  const store = getWhatsAppRuntimeStore();
+  return {
+    ok: true,
+    value: buildWhatsAppReport({
+      queue: [...store.queue.values()],
+      logs: store.logs,
+      period_start: bounds.start,
+      period_end: bounds.end,
+    }),
+  };
+}
+
+export async function getFinanceAnalyticsReport(options?: {
+  period?: string | null;
+  timezone?: string;
+}): Promise<ServiceResult<FinanceReportSummary>> {
+  const store = getFinanceRuntimeStore();
+  const portal = getAffiliatePortalStore();
+  const timezone = resolveReportingTimezone(
+    options?.timezone ?? store.timezone ?? portal.timezone,
+  );
+  const period = resolvePeriod(options?.period);
+  const bounds = periodBounds(period, timezone);
+  return {
+    ok: true,
+    value: buildFinanceReport({
+      invoices: store.listInvoices(),
+      timezone,
+      currency: store.currency || portal.currency,
+      period_start: bounds.start,
+      period_end: bounds.end,
+    }),
+  };
+}
+
+export async function exportReportCsv(input: {
+  report_type: string;
+  role: AppRole;
+  affiliate_id: string | null;
+  period?: string | null;
+  timezone?: string;
+  request_affiliate_id?: string | null;
+}): Promise<ServiceResult<{ csv: string; filename: string }>> {
+  if (!isExportReportType(input.report_type)) {
+    return { ok: false, error: 'Unsupported report_type.', status: 400 };
+  }
+  const reportType = input.report_type as ExportReportType;
+
+  const permission =
+    input.role === 'affiliate'
+      ? ('affiliate.dashboard.read' as const)
+      : ('reports.export' as const);
+
+  const access = assertExportAccess(
+    {
+      role: input.role,
+      affiliate_id: input.affiliate_id,
+      permission,
+    },
+    reportType,
+    input.request_affiliate_id,
+  );
+  if (!access.ok) {
+    return { ok: false, error: access.error, status: 403 };
+  }
+
+  const generated_at = new Date().toISOString();
+  const portal = getAffiliatePortalStore();
+  const timezone = resolveReportingTimezone(
+    input.timezone ?? portal.timezone,
+  );
+  const period = resolvePeriod(input.period);
+
+  if (reportType === 'admin_dashboard') {
+    const dash = await getAdminDashboardSummary({ period, timezone });
+    if (!dash.ok) return dash;
+    const csv = buildCsv({
+      columns: DASHBOARD_EXPORT_COLUMNS,
+      rows: flattenDashboardTotals(dash.value),
+      metadata: {
+        timezone: dash.value.timezone,
+        currency: dash.value.currency,
+        period_start: dash.value.period_start,
+        period_end: dash.value.period_end,
+        generated_at,
+        report_type: reportType,
+      },
+    });
+    if (!csv.ok) return { ok: false, error: csv.error, status: 400 };
+    return {
+      ok: true,
+      value: {
+        csv: csv.csv,
+        filename: `affluxa-admin-dashboard-${period}.csv`,
+      },
+    };
+  }
+
+  if (reportType === 'affiliate_aggregates') {
+    // Prefer explicit request affiliate for admins; affiliates always use session id.
+    const affiliateId =
+      input.role === 'affiliate'
+        ? input.affiliate_id
+        : input.request_affiliate_id ?? input.affiliate_id;
+    if (!affiliateId) {
+      return { ok: false, error: 'affiliate_id required.', status: 400 };
+    }
+    const report = await getAffiliateReport({
+      affiliate_id: affiliateId,
+      period,
+      timezone,
+    });
+    if (!report.ok) return report;
+    const csv = buildCsv({
+      columns: DASHBOARD_EXPORT_COLUMNS,
+      rows: [
+        {
+          period: report.value.period,
+          timezone: report.value.timezone,
+          currency: report.value.currency,
+          sent: report.value.sent,
+          accepted: report.value.accepted,
+          sold: report.value.sold,
+          filtered: report.value.filtered,
+          payout: report.value.payout,
+          sell_rate: report.value.sell_rate,
+        },
+      ],
+      metadata: {
+        timezone: report.value.timezone,
+        currency: report.value.currency,
+        period_start: report.value.period_start,
+        period_end: report.value.period_end,
+        generated_at,
+        report_type: reportType,
+      },
+    });
+    if (!csv.ok) return { ok: false, error: csv.error, status: 400 };
+    return {
+      ok: true,
+      value: {
+        csv: csv.csv,
+        filename: `affluxa-affiliate-${affiliateId.slice(0, 8)}-${period}.csv`,
+      },
+    };
+  }
+
+  if (reportType === 'whatsapp') {
+    const report = await getWhatsAppAnalyticsReport({ period, timezone });
+    if (!report.ok) return report;
+    const csv = buildCsv({
+      columns: [
+        { key: 'queued', header: 'queued' },
+        { key: 'accepted', header: 'accepted' },
+        { key: 'delivered', header: 'delivered' },
+        { key: 'failed', header: 'failed' },
+        { key: 'dead_letter', header: 'dead_letter' },
+      ],
+      rows: [report.value as unknown as Record<string, unknown>],
+      metadata: {
+        timezone,
+        currency: portal.currency,
+        period_start: null,
+        period_end: null,
+        generated_at,
+        report_type: reportType,
+      },
+    });
+    if (!csv.ok) return { ok: false, error: csv.error, status: 400 };
+    return {
+      ok: true,
+      value: { csv: csv.csv, filename: 'affluxa-whatsapp-report.csv' },
+    };
+  }
+
+  if (reportType === 'finance') {
+    const report = await getFinanceAnalyticsReport({ period, timezone });
+    if (!report.ok) return report;
+    const csv = buildCsv({
+      columns: [
+        { key: 'invoice_count', header: 'invoice_count' },
+        { key: 'invoice_amount_sum', header: 'invoice_amount_sum' },
+        { key: 'paid_count', header: 'paid_count' },
+        { key: 'paid_amount', header: 'paid_amount' },
+        { key: 'currency', header: 'currency' },
+      ],
+      rows: [report.value as unknown as Record<string, unknown>],
+      metadata: {
+        timezone: report.value.timezone,
+        currency: report.value.currency,
+        period_start: null,
+        period_end: null,
+        generated_at,
+        report_type: reportType,
+      },
+    });
+    if (!csv.ok) return { ok: false, error: csv.error, status: 400 };
+    return {
+      ok: true,
+      value: { csv: csv.csv, filename: 'affluxa-finance-report.csv' },
+    };
+  }
+
+  if (reportType === 'rotator_tracking') {
+    const report = await getTrackingAnalyticsReport({ timezone, period });
+    if (!report.ok) return report;
+    const csv = buildCsv({
+      columns: [
+        { key: 'success', header: 'postback_success' },
+        { key: 'failed', header: 'postback_failed' },
+        { key: 'success_rate', header: 'postback_success_rate' },
+        { key: 'rotator_clicks', header: 'rotator_clicks' },
+        { key: 'rotator_accepted', header: 'rotator_accepted' },
+      ],
+      rows: [
+        {
+          success: report.value.postbacks.success,
+          failed: report.value.postbacks.failed,
+          success_rate: report.value.postbacks.success_rate,
+          rotator_clicks: report.value.rotator?.total_clicks ?? 0,
+          rotator_accepted: report.value.rotator?.total_accepted ?? 0,
+        },
+      ],
+      metadata: {
+        timezone,
+        currency: portal.currency,
+        period_start: report.value.period_start,
+        period_end: report.value.period_end,
+        generated_at,
+        report_type: reportType,
+      },
+    });
+    if (!csv.ok) return { ok: false, error: csv.error, status: 400 };
+    return {
+      ok: true,
+      value: { csv: csv.csv, filename: 'affluxa-tracking-report.csv' },
+    };
+  }
+
+  return {
+    ok: false,
+    error: 'Export for this report_type is not implemented.',
+    status: 400,
+  };
+}

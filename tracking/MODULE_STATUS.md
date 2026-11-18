@@ -9,4 +9,4 @@
 | M06 | WhatsApp Notification System | Closed — PR Ready for Merge | 8/8 Ready to Merge | #26 | Live Supabase persistence deferred (ADR-032 / BLOCKERS) |
 | M07 | Invoice & Payment Management | Closed | 7/7 Merged (#27) | #27 | Live Supabase persistence/storage deferred (ADR-037 / BLOCKERS) |
 | M08 | Analytics, Reporting & Audit | Not Started | 0/8 | — | — |
-| M09 | Lead Ingestion API & CI4 Integration | Closed — PR Ready for Merge | 10/10 Ready to Merge | #19 | Live Supabase persistence deferred (ADR-019 / BLOCKERS) |
+| M09 | Lead Ingestion API & CI4 Integration | Not Started | 0/10 | — | — |
