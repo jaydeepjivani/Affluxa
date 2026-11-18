@@ -1,8 +1,11 @@
 import {
   MemoryIntegrationStore,
+  type IntegrationIngestStore,
   type IntegrationRecord,
   type IntegrationKeyMaterial,
 } from '@affluxa/shared';
+import { hasServiceRoleConfigured } from '@/lib/supabase/env';
+import { getSupabaseIntegrationStore } from './supabase-integration-store';
 
 declare global {
   // eslint-disable-next-line no-var
@@ -15,6 +18,21 @@ export function getRuntimeIntegrationStore(): MemoryIntegrationStore {
     globalThis.__affluxaIntegrationStore = new MemoryIntegrationStore();
   }
   return globalThis.__affluxaIntegrationStore;
+}
+
+/**
+ * Ingest path prefers live service-role store when configured (ADR-043).
+ * Admin UI property accessors keep using getRuntimeIntegrationStore().
+ */
+export function getIngestStore(): IntegrationIngestStore {
+  if (hasServiceRoleConfigured()) {
+    try {
+      return getSupabaseIntegrationStore();
+    } catch {
+      // Fall through to memory if client construction fails.
+    }
+  }
+  return getRuntimeIntegrationStore();
 }
 
 export function resetRuntimeIntegrationStoreForTests(): void {

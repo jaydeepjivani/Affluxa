@@ -3,11 +3,19 @@ import {
   parseLeadListFilters,
   safeDynamicFieldEntries,
   type LeadDetail,
+  type LeadFilterLog,
   type LeadListFilters,
+  type LeadListQuery,
+  type LeadPayoutHistoryEntry,
   type LeadProjection,
+  type LeadStatus,
+  type LeadStatusHistoryEntry,
   type PageResult,
 } from '@affluxa/shared';
 import { createClient } from '@/lib/supabase/server';
+import { hasServiceRoleConfigured } from '@/lib/supabase/env';
+import { createServiceClient } from '@/lib/supabase/service';
+import { mapLeadRow } from '@/lib/integration/supabase-integration-store';
 import {
   getLeadFilterLogs,
   getRuntimeLead,
@@ -47,12 +55,132 @@ async function writeAudit(
   }
 }
 
+async function listLeadsFromDb(
+  query: LeadListQuery,
+): Promise<PageResult<LeadProjection> | null> {
+  if (!hasServiceRoleConfigured()) return null;
+  try {
+    const supabase = createServiceClient();
+    let builder = supabase.from('leads').select('*').limit(50_000);
+    if (query.status) builder = builder.eq('status', query.status);
+    if (query.campaign_id) builder = builder.eq('campaign_id', query.campaign_id);
+    if (query.affiliate_id) {
+      builder = builder.eq('affiliate_id', query.affiliate_id);
+    }
+    if (query.integration_id) {
+      builder = builder.eq('integration_id', query.integration_id);
+    }
+    if (query.region) builder = builder.ilike('region', query.region);
+    if (query.country) builder = builder.eq('country', query.country);
+    if (query.external_lead_id) {
+      builder = builder.ilike('external_lead_id', `%${query.external_lead_id}%`);
+    }
+    if (query.from) {
+      builder = builder.gte('source_occurred_at', query.from);
+    }
+    if (query.to) {
+      builder = builder.lte('source_occurred_at', query.to);
+    }
+
+    const { data, error } = await builder;
+    if (error || !data) return null;
+    const leads = (data as Record<string, unknown>[]).map(mapLeadRow);
+    // Apply remaining filters (q / click_id / edge cases) in memory for parity.
+    return filterLeadsInMemory(leads, query);
+  } catch {
+    return null;
+  }
+}
+
+async function getLeadDetailFromDb(id: string): Promise<LeadDetail | null> {
+  if (!hasServiceRoleConfigured()) return null;
+  try {
+    const supabase = createServiceClient();
+    const { data: leadRow, error } = await supabase
+      .from('leads')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+    if (error || !leadRow) return null;
+
+    const lead = mapLeadRow(leadRow as Record<string, unknown>);
+    const [statusRes, payoutRes, filterRes] = await Promise.all([
+      supabase
+        .from('lead_status_history')
+        .select('*')
+        .eq('lead_id', id)
+        .order('occurred_at', { ascending: false }),
+      supabase
+        .from('lead_payout_history')
+        .select('*')
+        .eq('lead_id', id)
+        .order('occurred_at', { ascending: false }),
+      supabase
+        .from('lead_filter_logs')
+        .select('*')
+        .eq('lead_id', id)
+        .order('occurred_at', { ascending: false }),
+    ]);
+
+    const status_history: LeadStatusHistoryEntry[] = (statusRes.data ?? []).map(
+      (row) => ({
+        id: String(row.id),
+        lead_id: String(row.lead_id),
+        integration_id: String(row.integration_id),
+        event_id: String(row.event_id),
+        from_status: (row.from_status as LeadStatus | null) ?? null,
+        to_status: row.to_status as LeadStatus,
+        occurred_at: String(row.occurred_at),
+        received_at: String(row.received_at),
+      }),
+    );
+    const payout_history: LeadPayoutHistoryEntry[] = (payoutRes.data ?? []).map(
+      (row) => ({
+        id: String(row.id),
+        lead_id: String(row.lead_id),
+        integration_id: String(row.integration_id),
+        event_id: String(row.event_id),
+        payout: Number(row.payout),
+        currency: row.currency == null ? null : String(row.currency),
+        occurred_at: String(row.occurred_at),
+        received_at: String(row.received_at),
+      }),
+    );
+    const filter_logs: LeadFilterLog[] = (filterRes.data ?? []).map((row) => ({
+      id: String(row.id),
+      lead_id: String(row.lead_id),
+      integration_id: String(row.integration_id),
+      event_id: String(row.event_id),
+      filter_reason: String(row.filter_reason),
+      occurred_at: String(row.occurred_at),
+      received_at: String(row.received_at),
+      metadata:
+        row.metadata && typeof row.metadata === 'object'
+          ? (row.metadata as Record<string, unknown>)
+          : {},
+    }));
+
+    return {
+      ...lead,
+      status_history,
+      payout_history,
+      filter_logs,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function listLeads(
   filters?: LeadListFilters,
 ): Promise<ServiceResult<PageResult<LeadProjection>>> {
   const parsed = parseLeadListFilters(filters);
   if (!parsed.ok) {
     return { ok: false, error: parsed.error, status: 400 };
+  }
+  const fromDb = await listLeadsFromDb(parsed.value);
+  if (fromDb) {
+    return { ok: true, value: fromDb };
   }
   const page = filterLeadsInMemory(listRuntimeLeads(), parsed.value);
   return { ok: true, value: page };
@@ -65,6 +193,18 @@ export async function getLeadDetail(
   if (!isUuid(id)) {
     return { ok: false, error: 'Lead not found.', status: 404 };
   }
+
+  const fromDb = await getLeadDetailFromDb(id);
+  if (fromDb) {
+    if (actorId) {
+      await writeAudit(actorId, 'lead.view', id, {
+        external_lead_id: fromDb.external_lead_id,
+        fields_keys: Object.keys(fromDb.fields),
+      });
+    }
+    return { ok: true, value: fromDb };
+  }
+
   const lead = getRuntimeLead(id);
   if (!lead) {
     return { ok: false, error: 'Lead not found.', status: 404 };

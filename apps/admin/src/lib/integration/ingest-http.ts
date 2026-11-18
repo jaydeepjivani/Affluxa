@@ -7,7 +7,7 @@ import {
   INTEGRATION_MAX_BODY_BYTES,
 } from '@affluxa/shared';
 import { NextResponse } from 'next/server';
-import { getRateBucket, getRuntimeIntegrationStore } from './runtime-store';
+import { getIngestStore, getRateBucket } from './runtime-store';
 
 function clientIp(request: Request): string | null {
   const forwarded = request.headers.get('x-forwarded-for');
@@ -62,7 +62,7 @@ async function readRawBody(request: Request): Promise<
 async function enforceRateLimit(request: Request): Promise<NextResponse | null> {
   const keyId = request.headers.get('x-integration-key');
   if (!keyId) return null;
-  const store = getRuntimeIntegrationStore();
+  const store = getIngestStore();
   const key = await store.getKeyByKeyId(keyId);
   if (!key) return null;
   const integration = await store.getIntegration(key.integration_id);
@@ -76,7 +76,7 @@ async function enforceRateLimit(request: Request): Promise<NextResponse | null> 
 export async function integrationHealth(request: Request): Promise<NextResponse> {
   const limited = await enforceRateLimit(request);
   if (limited) return limited;
-  const store = getRuntimeIntegrationStore();
+  const store = getIngestStore();
   const result = await handleIntegrationHealth(store, {
     headers: request.headers,
     rawBody: '',
@@ -90,7 +90,7 @@ export async function integrationLeadSync(request: Request): Promise<NextRespons
   if (limited) return limited;
   const body = await readRawBody(request);
   if (!body.ok) return body.response;
-  const store = getRuntimeIntegrationStore();
+  const store = getIngestStore();
   const result = await handleLeadSync(store, {
     headers: request.headers,
     rawBody: body.rawBody,
@@ -108,7 +108,7 @@ export async function integrationLeadPatch(
   if (limited) return limited;
   const body = await readRawBody(request);
   if (!body.ok) return body.response;
-  const store = getRuntimeIntegrationStore();
+  const store = getIngestStore();
   const result = await handleLeadPatch(store, {
     headers: request.headers,
     rawBody: body.rawBody,
@@ -124,7 +124,7 @@ export async function integrationLeadEvents(request: Request): Promise<NextRespo
   if (limited) return limited;
   const body = await readRawBody(request);
   if (!body.ok) return body.response;
-  const store = getRuntimeIntegrationStore();
+  const store = getIngestStore();
   const result = await handleLeadLifecycleEvent(store, {
     headers: request.headers,
     rawBody: body.rawBody,
@@ -140,7 +140,7 @@ export async function integrationRequestLookup(
 ): Promise<NextResponse> {
   const limited = await enforceRateLimit(request);
   if (limited) return limited;
-  const store = getRuntimeIntegrationStore();
+  const store = getIngestStore();
   const result = await handleRequestStatusLookup(store, {
     headers: request.headers,
     rawBody: '',

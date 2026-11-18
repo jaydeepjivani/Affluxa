@@ -12,15 +12,24 @@
 - GREEN-API staging credentials; `getStateInstance` returns `authorized`
 - GREEN-API `webhookUrl` + `webhookUrlToken` configured for `https://leads.adafftech.com/api/webhooks/green-api`
 
+## Live repository wiring (ADR-045)
+- M09 ingest: `getIngestStore()` → `SupabaseIntegrationStore` (service-role) with ADR-019 memory fallback
+- M09 admin registry/keys/mappings: service-role write-through when configured
+- M03 lead list/detail: service-role DB-first reads of `leads` (+ history/filter logs)
+
+```bash
+# Opt-in live ingest smoke (writes a tagged integration + lead row)
+AFFLUXA_LIVE_STORE_TESTS=1 node scripts/live/smoke-m09-m03-ingest.mjs
+```
+
 ## What remains memory-first (ADR)
 | Domain | ADR | Notes |
 |---|---|---|
-| Integration ingest / admin registry | ADR-019 | Schema live; process store still used for CRUD/ingest |
-| Lead admin list/detail | ADR-019/020 | Prefer hydrate path next |
 | Rotator redirect/caps runtime | ADR-026 | SQL RPCs exist; Node runtime still `RotatorMemoryStore` |
 | WhatsApp queue/worker | ADR-032 | Connection live; runtime store still memory-first; outbound send E2E optional |
 | Finance mutations | ADR-037 | Ledger hydrate from DB exists; invoice FSM still memory |
 | Analytics aggregates | ADR-042 | Lead hydrate best-effort; otherwise memory stores |
+| Postback / tracking-link repos | ADR-019 | Still process-local |
 
 ## How to re-run
 ```bash
