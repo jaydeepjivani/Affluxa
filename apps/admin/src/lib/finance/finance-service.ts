@@ -18,7 +18,17 @@ import {
 import { getFinanceRuntimeStore } from './runtime-store';
 import { seedAffiliatePortalStore } from '@/lib/affiliate-portal/portal-runtime-store';
 import { createClient } from '@/lib/supabase/server';
+import { hasServiceRoleConfigured } from '@/lib/supabase/env';
 import { createServiceClient } from '@/lib/supabase/service';
+import {
+  dbGetInvoice,
+  dbInsertPaymentHistory,
+  dbInsertSnapshot,
+  dbListDocuments,
+  dbListInvoices,
+  dbListPaymentHistory,
+  dbUpsertInvoice,
+} from './supabase-finance-repository';
 
 type ServiceResult<T> =
   | { ok: true; value: T }
@@ -49,6 +59,7 @@ async function writeAudit(
  * Falls back to in-memory ledger (ADR-037) when Supabase env is missing.
  */
 export async function hydrateLedgerFromDatabase(): Promise<'db' | 'memory'> {
+  if (!hasServiceRoleConfigured()) return 'memory';
   const store = getFinanceRuntimeStore();
   try {
     const supabase = createServiceClient();
@@ -78,6 +89,26 @@ export async function hydrateLedgerFromDatabase(): Promise<'db' | 'memory'> {
   } catch {
     return 'memory';
   }
+}
+
+/** Load live invoices so generate/review see period duplicates (ADR-048). */
+export async function hydrateInvoicesFromDatabase(): Promise<'db' | 'memory'> {
+  if (!hasServiceRoleConfigured()) return 'memory';
+  const fromDb = await dbListInvoices();
+  if (!fromDb || fromDb.length === 0) return 'memory';
+  const store = getFinanceRuntimeStore();
+  for (const row of fromDb) {
+    store.invoices.set(row.id, row);
+    store.affiliateIds.add(row.affiliate_id);
+    const match = /^INV-(\d{6})-(\d+)$/.exec(row.invoice_reference);
+    if (match) {
+      const periodLabel = match[1]!;
+      const seq = Number(match[2]);
+      const current = store.sequenceByPeriod.get(periodLabel) ?? 0;
+      if (seq > current) store.sequenceByPeriod.set(periodLabel, seq);
+    }
+  }
+  return 'db';
 }
 
 export function toInvoiceSummary(row: InvoiceRecord): AffiliateInvoiceSummary {
@@ -127,6 +158,17 @@ export async function listAdminInvoices(options?: {
   period_start?: string;
   period_end?: string;
 }): Promise<ServiceResult<AffiliateInvoiceSummary[]>> {
+  if (hasServiceRoleConfigured()) {
+    const fromDb = await dbListInvoices({
+      affiliate_id: options?.affiliate_id,
+      period_start: options?.period_start,
+      period_end: options?.period_end,
+      invoice_status: options?.invoice_status,
+    });
+    if (fromDb) {
+      return { ok: true, value: fromDb.map(toInvoiceSummary) };
+    }
+  }
   const store = getFinanceRuntimeStore();
   const rows = store.listInvoices({
     affiliate_id: options?.affiliate_id,
@@ -150,16 +192,29 @@ export async function getAdminInvoice(
   }>
 > {
   const store = getFinanceRuntimeStore();
-  const invoice = store.getInvoice(id);
+  let invoice = store.getInvoice(id);
+  if (!invoice && hasServiceRoleConfigured()) {
+    invoice = await dbGetInvoice(id);
+    if (invoice) store.invoices.set(invoice.id, invoice);
+  }
   if (!invoice) {
     return { ok: false, error: 'Invoice not found.', status: 404 };
   }
+  const documents = hasServiceRoleConfigured()
+    ? await dbListDocuments(id)
+    : store.listDocuments(id);
+  const payment_history = hasServiceRoleConfigured()
+    ? await dbListPaymentHistory(id)
+    : store.listPaymentHistory(id);
   return {
     ok: true,
     value: {
-      invoice: toInvoiceSummary(invoice),
-      documents: store.listDocuments(id),
-      payment_history: store.listPaymentHistory(id),
+      invoice: toInvoiceSummary({
+        ...invoice,
+        has_document: documents.length > 0 || invoice.has_document,
+      }),
+      documents,
+      payment_history,
       reconciliation: store.reconcileInvoice(id),
     },
   };
@@ -193,10 +248,21 @@ export async function generateInvoices(
     return { ok: false, error: parsed.error, status: 400 };
   }
   const ledger_source = await hydrateLedgerFromDatabase();
+  await hydrateInvoicesFromDatabase();
   const store = getFinanceRuntimeStore();
   const result = store.generateInvoices(parsed.value as GenerateInvoicesInput, actorId);
   if (!result.ok) {
     return { ok: false, error: result.error, status: 400 };
+  }
+  if (hasServiceRoleConfigured()) {
+    for (const row of result.value.created) {
+      const persisted = await dbUpsertInvoice(row);
+      if (!persisted.ok) {
+        return { ok: false, error: persisted.error, status: 500 };
+      }
+      const snap = store.snapshots.find((s) => s.invoice_id === row.id);
+      if (snap) await dbInsertSnapshot(snap);
+    }
   }
   syncPortalInvoices();
   for (const row of result.value.created) {
@@ -227,6 +293,10 @@ export async function reviewInvoice(
     return { ok: false, error: parsed.error, status: 400 };
   }
   const store = getFinanceRuntimeStore();
+  if (hasServiceRoleConfigured() && !store.getInvoice(invoiceId)) {
+    const live = await dbGetInvoice(invoiceId);
+    if (live) store.invoices.set(live.id, live);
+  }
   const result = store.reviewInvoice(invoiceId, actorId, parsed.value.action, {
     approved_amount: parsed.value.approved_amount,
     rejection_reason: parsed.value.rejection_reason,
@@ -236,6 +306,14 @@ export async function reviewInvoice(
   });
   if (!result.ok) {
     return { ok: false, error: result.error, status: result.status };
+  }
+  if (hasServiceRoleConfigured()) {
+    const persisted = await dbUpsertInvoice(result.value);
+    if (!persisted.ok) {
+      return { ok: false, error: persisted.error, status: 500 };
+    }
+    const history = store.listPaymentHistory(invoiceId)[0];
+    if (history) await dbInsertPaymentHistory(history);
   }
   syncPortalInvoices();
   await writeAudit(
@@ -266,9 +344,20 @@ export async function updateInvoicePayment(
     return { ok: false, error: parsed.error, status: 400 };
   }
   const store = getFinanceRuntimeStore();
+  if (hasServiceRoleConfigured() && !store.getInvoice(invoiceId)) {
+    const live = await dbGetInvoice(invoiceId);
+    if (live) store.invoices.set(live.id, live);
+  }
   const result = store.updatePayment(invoiceId, actorId, parsed.value);
   if (!result.ok) {
     return { ok: false, error: result.error, status: result.status };
+  }
+  if (hasServiceRoleConfigured()) {
+    const persisted = await dbUpsertInvoice(result.value.invoice);
+    if (!persisted.ok) {
+      return { ok: false, error: persisted.error, status: 500 };
+    }
+    await dbInsertPaymentHistory(result.value.history);
   }
   syncPortalInvoices();
   await writeAudit(actorId, 'invoice.payment.update', invoiceId, {
