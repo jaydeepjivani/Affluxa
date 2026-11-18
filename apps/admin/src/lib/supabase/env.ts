@@ -18,3 +18,16 @@ export function getServiceRoleKey(): string {
   }
   return key;
 }
+
+/** True when URL + service-role are present (live repository path). */
+export function hasServiceRoleConfigured(): boolean {
+  const configured = Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY,
+  );
+  // Explicit opt-in for live repository smoke tests (overrides memory force).
+  if (process.env.AFFLUXA_LIVE_STORE_TESTS === '1') return configured;
+  if (process.env.AFFLUXA_FORCE_MEMORY_STORES === '1') return false;
+  // Unit tests inherit Cursor secrets; keep ADR-019 memory unless opted in.
+  if (process.env.VITEST === 'true') return false;
+  return configured;
+}
