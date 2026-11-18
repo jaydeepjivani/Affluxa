@@ -1,7 +1,7 @@
 # UI, Branding and Metric Definitions
 
 ## Admin navigation
-Dashboard; Affiliates; Campaigns; Landing Pages; Leads; Link Rotators; Tracking Links; Postbacks; WhatsApp Notifications; Notification Logs; Invoices; Payments; Reports; Integrations; System Configuration; Audit Logs.
+Dashboard; Affiliates; Campaigns; Landing Pages; Leads; Link Rotators; Tracking Links; Postbacks; WhatsApp Notifications; Notification Logs; Invoices; Payments; Reports; Integrations; Platform Links; System Configuration; Audit Logs.
 
 ## Affiliate navigation
 Dashboard; Postbacks; Links; Notifications; Invoices; Profile. No individual Leads menu and no lead row/detail endpoint.
