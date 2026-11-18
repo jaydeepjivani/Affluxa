@@ -40,7 +40,7 @@ import { getAffiliatePortalStore } from '@/lib/affiliate-portal/portal-runtime-s
 import { getRuntimeIntegrationStore } from '@/lib/integration/runtime-store';
 import { hasServiceRoleConfigured } from '@/lib/supabase/env';
 import { createServiceClient } from '@/lib/supabase/service';
-import { hasServiceRoleConfigured } from '@/lib/supabase/env';
+import { hydrateRotatorsIntoMemory } from '@/lib/rotators/supabase-rotator-repository';
 
 type ServiceResult<T> =
   | { ok: true; value: T }
