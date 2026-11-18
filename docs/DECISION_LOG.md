@@ -44,11 +44,13 @@
 | ADR-040 | CSV exports only in v1; scheduled reports are **not** approved (`SCHEDULED_REPORTS_APPROVED=false`) until product owner enables them. | Approved (M08.6) |
 | ADR-041 | Audit explorer redacts sensitive metadata; retention target 365 days; append-only for authenticated roles (service-role retention jobs only). | Approved (M08.7) |
 | ADR-042 | Local/CI analytics may aggregate in-memory lead/rotator/WhatsApp/finance stores when live Supabase is unavailable (extends ADR-019/026/032/037). | Approved (M08; environmental) |
+| ADR-043 | Staging Supabase project credentials are configured via Cursor secrets; schema/migrations/storage buckets are applied. ADR-019/026/032/037/042 memory runtimes remain until service-role repositories are wired for production cutover. | Approved (2026-11-18 live enablement) |
+| ADR-044 | Private Storage buckets `branding-private` and `invoices-private` are authoritative for branding uploads and invoice documents; Storage RLS mirrors affiliate folder isolation. | Approved (2026-11-18) |
 
 ## Decisions requiring technical confirmation during implementation
 - Exact hosting/runtime for the integration API and redirect engine (provider confirmation; ADR-014 is provisional).
 - Data retention beyond audit 365-day target, PII minimization and legal requirements.
-- Supabase project credentials / staging access for live migration and Auth E2E verification.
 - Production worker hosting (cron vs dedicated worker process) for `claim_notification_queue_batch` (ADR-014 provisional).
-- Live private invoice storage bucket provisioning and signed-URL TTL policy (path contract shipped in M07).
 - Whether to approve scheduled report delivery (email/storage) after M08 CSV exports.
+- Service-role repository write-through for integration/lead/rotator/WhatsApp/finance memory stores (ADR-043).
+- GREEN-API sandbox credentials for live WhatsApp delivery E2E.
