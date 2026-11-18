@@ -1,5 +1,6 @@
 import { Button, TextField } from '@affluxa/ui';
 import type { CampaignRecord, LandingPageRecord } from '@affluxa/shared';
+import { UrlMacroHints } from '@/components/url-macro-hints';
 
 export function LandingPageForm({
   action,
@@ -54,8 +55,9 @@ export function LandingPageForm({
         name="destination_url"
         required
         defaultValue={landingPage?.destination_url ?? ''}
-        placeholder="https://offers.example.com/path"
+        placeholder="https://offers.example.com/path?aff={affiliate_id}&clk={click_id}"
       />
+      <UrlMacroHints kind="rotator" targetInputName="destination_url" />
       <label style={{ display: 'grid', gap: '0.35rem' }}>
         <span>Status</span>
         <select

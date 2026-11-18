@@ -13,6 +13,7 @@ import {
   getRotator,
   getRotatorAnalytics,
 } from '@/lib/rotators/rotator-service';
+import { UrlMacroHints } from '@/components/url-macro-hints';
 import {
   createDestinationAction,
   setRotatorStatusAction,
@@ -219,9 +220,11 @@ export default async function RotatorDetailPage({
             <input
               name="destination_url"
               required
+              placeholder="https://offers.example.com/land?aff={affiliate_id}&clk={click_id}"
               style={{ display: 'block', width: '100%' }}
             />
           </label>
+          <UrlMacroHints kind="rotator" targetInputName="destination_url" />
           <label>
             Weight
             <input
