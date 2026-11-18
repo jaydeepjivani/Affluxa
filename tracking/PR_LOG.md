@@ -23,4 +23,4 @@
 | M06.1–M06.8 | cursor/m06-whatsapp-notification-system-c2be | https://github.com/jaydeepjivani/Affluxa/pull/26 | Review Passed | F1–F2 High + F3–F5 Medium fixed | Merged 2026-11-17 | docs/closeouts/M06-closeout.md + M06.1–M06.8 |
 | M07.1–M07.7 | cursor/m07-invoice-payment-9d3c | https://github.com/jaydeepjivani/Affluxa/pull/27 | Review Passed | F1–F5 High + F6–F14 fixed | Merged 2026-11-17 | docs/closeouts/M07-closeout.md + M07.1–M07.7 |
 | M08.1–M08.8 | cursor/m08-analytics-reporting-audit-6bb7 | https://github.com/jaydeepjivani/Affluxa/pull/29 | Review Passed | F1–F15 High/Medium fixed; F16 accepted | Merged 2026-11-18 | docs/closeouts/M08-closeout.md + M08.1–M08.8 |
-| Live staging | cursor/live-supabase-verification-2923 | (this PR) | In progress | Tracker hygiene + storage buckets + Auth/RLS smoke | Open | docs/baseline/LIVE_VERIFICATION.md |
+| Live staging | cursor/live-supabase-verification-2923 | https://github.com/jaydeepjivani/Affluxa/pull/33 | In Review | Tracker hygiene + storage buckets + Auth/RLS smoke | Open | docs/baseline/LIVE_VERIFICATION.md |
