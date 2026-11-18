@@ -16,6 +16,7 @@
     "test:migrations": "node --test tests/migrations/*.test.js",
     "test:rls": "node --test tests/rls/*.test.js",
     "live:verify": "node scripts/live/provision-and-verify.mjs",
+    "live:configure-green-api-webhook": "node scripts/live/configure-green-api-webhook.mjs",
     "lint": "pnpm --filter admin lint",
     "typecheck": "pnpm --filter admin typecheck && pnpm --filter affiliate typecheck",
     "build": "pnpm --filter admin build"

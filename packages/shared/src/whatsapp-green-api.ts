@@ -111,8 +111,9 @@ export function hashWebhookSecret(secret: string): string {
 }
 
 /**
- * Authenticate GREEN-API webhook using shared secret.
- * Accepts `X-Green-Api-Secret` or `Authorization: Bearer <secret>`.
+ * Authenticate GREEN-API webhook callbacks.
+ * GREEN-API sends `webhookUrlToken` in the `Authorization` header (raw token or
+ * `Bearer <token>`). Legacy `X-Green-Api-Secret` is still accepted.
  */
 export function verifyGreenApiWebhookSecret(
   provided: string | null | undefined,
@@ -130,7 +131,18 @@ export function verifyGreenApiWebhookSecret(
   }
 }
 
-/** Extract secret from webhook request headers. */
+/** Build the Affluxa webhook URL GREEN-API should call. */
+export function buildGreenApiWebhookUrl(publicAppUrl: string): string {
+  const base = publicAppUrl.trim().replace(/\/+$/, '');
+  return `${base}/api/webhooks/green-api`;
+}
+
+/** Authorization header value to configure as GREEN-API `webhookUrlToken`. */
+export function buildGreenApiWebhookAuthorizationHeader(token: string): string {
+  return `Authorization: ${token.trim()}`;
+}
+
+/** Extract webhook auth token from inbound GREEN-API headers. */
 export function extractWebhookSecret(
   headers: Headers | Record<string, string | null | undefined>,
 ): string | null {
@@ -145,10 +157,12 @@ export function extractWebhookSecret(
   };
 
   const direct = get('x-green-api-secret');
-  if (direct) return direct;
+  if (direct) return direct.trim();
   const auth = get('authorization');
-  if (auth && /^Bearer\s+/i.test(auth)) {
+  if (!auth) return null;
+  if (/^Bearer\s+/i.test(auth)) {
     return auth.replace(/^Bearer\s+/i, '').trim();
   }
-  return null;
+  // GREEN-API webhookUrlToken is sent as the raw Authorization header value.
+  return auth.trim();
 }

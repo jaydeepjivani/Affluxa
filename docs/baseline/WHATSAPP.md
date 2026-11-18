@@ -13,11 +13,14 @@ Asynchronous sold-lead WhatsApp notifications via GREEN-API. Provider outages mu
 | Webhook | `POST /api/webhooks/green-api` |
 | Worker tick | `POST /api/whatsapp/worker` (admin) |
 
-## Secrets
+## Secrets / webhook auth
 - GREEN-API API token stored as `token_encrypted` (AES-256-GCM via `AFFLUXA_CREDENTIAL_ENCRYPTION_KEY`).
-- Webhook shared secret stored as SHA-256 `webhook_secret_hash`.
+- **Do not use `GREEN_API_WEBHOOK_SECRET`.** GREEN-API uses:
+  - **Webhook URL** (`webhookUrl`) → `{AFFLUXA_PUBLIC_APP_URL}/api/webhooks/green-api`
+  - **Webhook authorization** (`webhookUrlToken`) → sent as the HTTP `Authorization` header on callbacks
+- Affluxa stores that token as SHA-256 `webhook_secret_hash` and verifies `Authorization` (raw token or `Bearer`).
 - Public settings API returns `has_token` / `token_last4` / `has_webhook_secret` only — secrets are never returned to clients or written to logs.
-- Optional env placeholders: `GREEN_API_*` in `.env.example` (do not commit real values).
+- Ops helper: `pnpm live:configure-green-api-webhook` (see `docs/baseline/GREEN_API_WEBHOOK.md`).
 
 ## Eligibility
 A queue item is sendable only when:
@@ -41,9 +44,13 @@ Admin suspension always overrides affiliate preference (M05.5 / M06.2).
 Without live Supabase, runtime uses `WhatsAppMemoryStore` (ADR-032). Live migration apply remains blocked until Docker/credentials exist (see `tracking/BLOCKERS.md`).
 
 ## Ops checklist
-1. Configure instance ID + token + webhook secret in admin `/whatsapp`.
-2. Create active template (approved macros only) and sold rule.
-3. Verify affiliate number; clear admin suspension if appropriate.
-4. Point GREEN-API webhook to `/api/webhooks/green-api` with shared secret header `X-Green-Api-Secret`.
-5. Schedule worker ticks (`POST /api/whatsapp/worker`) or platform cron.
-6. Search redacted logs on `/notification-logs`.
+1. Configure instance ID + API token in admin `/whatsapp`.
+2. Set Affluxa webhook authorization token (same value as GREEN-API `webhookUrlToken`).
+3. Create active template (approved macros only) and sold rule.
+4. Verify affiliate number; clear admin suspension if appropriate.
+5. In GREEN-API console (or `pnpm live:configure-green-api-webhook`):
+   - Webhook URL = `{public origin}/api/webhooks/green-api`
+   - Webhook authorization header / `webhookUrlToken` = the Affluxa token
+   - Enable outgoing API / message status webhooks
+6. Schedule worker ticks (`POST /api/whatsapp/worker`) or platform cron.
+7. Search redacted logs on `/notification-logs`.

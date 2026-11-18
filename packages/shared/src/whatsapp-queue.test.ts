@@ -280,4 +280,19 @@ describe('whatsapp queue + delivery', () => {
     expect(verifyGreenApiWebhookSecret('wrong', hash)).toBe(false);
     expect(verifyGreenApiWebhookSecret(null, hash)).toBe(false);
   });
+
+  it('extracts GREEN-API webhookUrlToken from Authorization header', async () => {
+    const { extractWebhookSecret, buildGreenApiWebhookUrl, buildGreenApiWebhookAuthorizationHeader } =
+      await import('./whatsapp-green-api');
+    expect(extractWebhookSecret({ authorization: 'raw-webhook-token' })).toBe(
+      'raw-webhook-token',
+    );
+    expect(extractWebhookSecret({ Authorization: 'Bearer raw-webhook-token' })).toBe(
+      'raw-webhook-token',
+    );
+    expect(buildGreenApiWebhookUrl('https://admin.example.com/')).toBe(
+      'https://admin.example.com/api/webhooks/green-api',
+    );
+    expect(buildGreenApiWebhookAuthorizationHeader('tok')).toBe('Authorization: tok');
+  });
 });
