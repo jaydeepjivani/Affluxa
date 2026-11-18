@@ -42,5 +42,13 @@ pnpm --filter admin dev
 - Local emergency rollback notes: `docs/baseline/MIGRATION_STRATEGY.md`
 - Rotate compromised anon/service keys in Supabase dashboard; never commit replacements
 
+## Live staging verification
+```bash
+# After secrets are in .env / Cursor secret store:
+pnpm live:verify
+# Evidence: docs/baseline/LIVE_VERIFICATION_EVIDENCE.json
+```
+Release gate board: `docs/baseline/RELEASE_GATES.md`.
+
 ## Remaining environmental blockers
-See `tracking/BLOCKERS.md` — Docker and Supabase credentials required for live DB/Auth/RLS/storage verification.
+See `tracking/BLOCKERS.md` — credential/migration blockers resolved 2026-11-18; remaining items are memory-store repository wiring and optional GREEN-API sandbox.

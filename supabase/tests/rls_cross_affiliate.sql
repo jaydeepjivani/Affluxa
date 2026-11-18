@@ -1,6 +1,6 @@
 -- Manual/CI SQL scenarios for M01.4 (run against a seeded Supabase DB).
 -- Requires two affiliate auth users with profiles bound to different companies.
--- Not executed in this environment (no Docker/credentials).
+-- Automated live runner: `pnpm live:verify` (see docs/baseline/LIVE_VERIFICATION.md).
 
 -- Scenario A: Affiliate A cannot read Affiliate B company
 -- SET request.jwt.claim.sub = '<affiliate-a-user-id>';
