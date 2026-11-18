@@ -38,7 +38,9 @@ import { getFinanceRuntimeStore } from '@/lib/finance/runtime-store';
 import { getWhatsAppRuntimeStore } from '@/lib/whatsapp/runtime-store';
 import { getAffiliatePortalStore } from '@/lib/affiliate-portal/portal-runtime-store';
 import { getRuntimeIntegrationStore } from '@/lib/integration/runtime-store';
+import { hasServiceRoleConfigured } from '@/lib/supabase/env';
 import { createServiceClient } from '@/lib/supabase/service';
+import { hasServiceRoleConfigured } from '@/lib/supabase/env';
 
 type ServiceResult<T> =
   | { ok: true; value: T }
@@ -53,6 +55,7 @@ function resolvePeriod(raw: string | null | undefined): AffiliateMetricPeriod {
  * Falls back to integration/runtime memory leads (ADR-042).
  */
 export async function hydrateLeadsForAnalytics(): Promise<'db' | 'memory'> {
+  if (!hasServiceRoleConfigured()) return 'memory';
   try {
     const supabase = createServiceClient();
     const { data, error } = await supabase
@@ -78,8 +81,11 @@ export async function hydrateLeadsForAnalytics(): Promise<'db' | 'memory'> {
   }
 }
 
-function platformRotatorRollup(timezone: string) {
+async function platformRotatorRollup(timezone: string) {
   const store = getRotatorMemoryStore();
+  if (hasServiceRoleConfigured()) {
+    await hydrateRotatorsIntoMemory(store);
+  }
   let total_clicks = 0;
   let total_accepted = 0;
   let total_sold = 0;
@@ -137,7 +143,7 @@ export async function getAdminDashboardSummary(options?: {
     period_start: bounds.start,
     period_end: bounds.end,
   });
-  const rotator = platformRotatorRollup(timezone);
+  const rotator = await platformRotatorRollup(timezone);
 
   const summary = buildAdminDashboard({
     period,
@@ -202,7 +208,7 @@ export async function getTrackingAnalyticsReport(options?: {
       businessDateForTimezone(new Date().toISOString(), timezone);
     rotatorAnalytics = rotatorStore.analytics(options.rotator_id, date);
   } else {
-    const rollup = platformRotatorRollup(timezone);
+    const rollup = await platformRotatorRollup(timezone);
     rotatorAnalytics = {
       rotator_id: 'platform',
       business_date: rollup.business_date,

@@ -4,6 +4,10 @@ import path from 'node:path';
 export default defineConfig({
   test: {
     environment: 'node',
+    env: {
+      AFFLUXA_FORCE_MEMORY_STORES:
+        process.env.AFFLUXA_LIVE_STORE_TESTS === '1' ? '0' : '1',
+    },
   },
   resolve: {
     alias: {

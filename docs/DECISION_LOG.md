@@ -47,6 +47,7 @@
 | ADR-043 | Staging Supabase project credentials are configured via Cursor secrets; schema/migrations/storage buckets are applied. ADR-019/026/032/037/042 memory runtimes remain until service-role repositories are wired for production cutover. | Approved (2026-11-18 live enablement) |
 | ADR-044 | Private Storage buckets `branding-private` and `invoices-private` are authoritative for branding uploads and invoice documents; Storage RLS mirrors affiliate folder isolation. | Approved (2026-11-18) |
 | ADR-045 | M09 ingest uses `getIngestStore()` → `SupabaseIntegrationStore` when service-role is configured; `getRuntimeIntegrationStore()` stays memory for admin property accessors. Admin registry/keys/mappings and M03 lead list/detail write/read through service-role with ADR-019 fallback. | Approved (2026-11-18) |
+| ADR-049 | Postback configs/logs and tracking-link generations persist via service-role repositories when configured; in-memory lead runtime stores remain ADR-019 fallback. Secrets stay encrypted at rest (`secret_encrypted`) and are never returned on list/read APIs. | Approved (2026-11-18) |
 
 ## Decisions requiring technical confirmation during implementation
 - Exact hosting/runtime for the integration API and redirect engine (provider confirmation; ADR-014 is provisional).
