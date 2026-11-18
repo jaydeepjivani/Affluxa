@@ -3,7 +3,7 @@ import { handleGreenApiWebhook } from '@/lib/whatsapp/whatsapp-service';
 
 /**
  * GREEN-API delivery status callbacks.
- * Authenticated via shared webhook secret (not admin session).
+ * Authenticated via Authorization header (webhookUrlToken), not admin session.
  */
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));

@@ -54,8 +54,9 @@ export default async function WhatsAppPage() {
           Provider connection
         </h2>
         <p style={{ opacity: 0.8 }}>
-          API tokens and webhook secrets are stored encrypted server-side and never
-          returned to the browser after write.
+          API tokens are encrypted server-side. Point GREEN-API at the Affluxa
+          webhook URL with an Authorization header (webhookUrlToken) — do not use
+          a GREEN_API_WEBHOOK_SECRET env var.
         </p>
         <form
           action={saveWhatsAppSettingsAction}
@@ -95,7 +96,8 @@ export default async function WhatsAppPage() {
             />
           </label>
           <label>
-            Webhook secret {settingsRow?.has_webhook_secret ? '(configured)' : ''}
+            Webhook authorization token{' '}
+            {settingsRow?.has_webhook_secret ? '(configured)' : ''}
             <input
               name="webhook_secret"
               type="password"
@@ -103,10 +105,15 @@ export default async function WhatsAppPage() {
               placeholder={
                 settingsRow?.has_webhook_secret
                   ? 'Leave blank to keep existing'
-                  : ''
+                  : 'Same value as GREEN-API webhookUrlToken'
               }
               style={{ display: 'block', width: '100%', marginTop: '0.25rem' }}
             />
+            <span style={{ display: 'block', marginTop: '0.35rem', opacity: 0.75, fontSize: '0.9rem' }}>
+              GREEN-API sends this as the <code>Authorization</code> header to{' '}
+              <code>/api/webhooks/green-api</code>. Do not use a separate env named
+              GREEN_API_WEBHOOK_SECRET.
+            </span>
           </label>
           <label style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
             <input

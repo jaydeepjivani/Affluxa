@@ -34,7 +34,7 @@
 | ADR-030 | Affiliate dashboard metrics are aggregate-only (SECURITY DEFINER RPC + shared aggregators); affiliates never SELECT `leads` or receive `fields`/customer PII. | Approved (M05.2) |
 | ADR-031 | WhatsApp template macros are an allow-list without customer PII macros by default; unknown macros fail closed. | Approved (M06.3) |
 | ADR-032 | Local/CI WhatsApp runtime may use in-memory `WhatsAppMemoryStore` when live Supabase is unavailable; production uses M06 migrations + service role (extends ADR-019). | Approved (M06; environmental) |
-| ADR-033 | GREEN-API webhooks authenticate with a shared secret (`X-Green-Api-Secret` or `Authorization: Bearer`); delivery statuses are `accepted` (API accept) ≠ `sent`/`delivered`/`read`/`failed`, with callback dedupe on `(provider_message_id, provider_event_id)`. | Approved (M06.6) |
+| ADR-033 | GREEN-API webhooks use `webhookUrl` + `webhookUrlToken` (HTTP `Authorization` header; raw or Bearer). Affluxa does not use a `GREEN_API_WEBHOOK_SECRET` env. Delivery statuses are `accepted` (API accept) ≠ `sent`/`delivered`/`read`/`failed`, with callback dedupe on `(provider_message_id, provider_event_id)`. | Approved (M06.6; clarified 2026-11-18) |
 | ADR-034 | Settlement currency precision is 2 decimal places (matching `lead_payout_history`); amounts round half-up to 2 dp at generation/approval while invoice columns remain `numeric(18,4)`. | Approved (M07.1) |
 | ADR-035 | Generated settlement statement (`affiliate_invoices`) and affiliate-uploaded tax invoice (`affiliate_invoice_documents`) are separate artifacts. Monthly periods use calendar months in configured IANA timezone; unique references `INV-YYYYMM-####`; duplicate period generation is skipped unless force-regenerate on draft/awaiting_upload. | Approved (M07.1/M07.2) |
 | ADR-036 | Admin finance APIs require `invoices.manage`; affiliates remain owner-scoped via `affiliate.invoices.*` and RLS. Payment transitions append `invoice_payment_history`. | Approved (M07.4/M07.5) |
@@ -44,11 +44,13 @@
 | ADR-040 | CSV exports only in v1; scheduled reports are **not** approved (`SCHEDULED_REPORTS_APPROVED=false`) until product owner enables them. | Approved (M08.6) |
 | ADR-041 | Audit explorer redacts sensitive metadata; retention target 365 days; append-only for authenticated roles (service-role retention jobs only). | Approved (M08.7) |
 | ADR-042 | Local/CI analytics may aggregate in-memory lead/rotator/WhatsApp/finance stores when live Supabase is unavailable (extends ADR-019/026/032/037). | Approved (M08; environmental) |
+| ADR-043 | Staging Supabase project credentials are configured via Cursor secrets; schema/migrations/storage buckets are applied. ADR-019/026/032/037/042 memory runtimes remain until service-role repositories are wired for production cutover. | Approved (2026-11-18 live enablement) |
+| ADR-044 | Private Storage buckets `branding-private` and `invoices-private` are authoritative for branding uploads and invoice documents; Storage RLS mirrors affiliate folder isolation. | Approved (2026-11-18) |
 
 ## Decisions requiring technical confirmation during implementation
 - Exact hosting/runtime for the integration API and redirect engine (provider confirmation; ADR-014 is provisional).
 - Data retention beyond audit 365-day target, PII minimization and legal requirements.
-- Supabase project credentials / staging access for live migration and Auth E2E verification.
 - Production worker hosting (cron vs dedicated worker process) for `claim_notification_queue_batch` (ADR-014 provisional).
-- Live private invoice storage bucket provisioning and signed-URL TTL policy (path contract shipped in M07).
 - Whether to approve scheduled report delivery (email/storage) after M08 CSV exports.
+- Service-role repository write-through for integration/lead/rotator/WhatsApp/finance memory stores (ADR-043).
+- Optional GREEN-API outbound send + webhook delivery E2E against a sandbox recipient (connection authorized 2026-11-18).

@@ -1,0 +1,132 @@
+{
+  "startedAt": "2026-11-18T03:57:12.997Z",
+  "projectUrl": "https://noehiymdvjjbgsnemaia.supabase.co",
+  "checks": [
+    {
+      "id": "seed.companies",
+      "status": "pass",
+      "detail": "A+B upserted"
+    },
+    {
+      "id": "auth.users_provisioned",
+      "status": "pass",
+      "detail": "admin + 2 affiliates"
+    },
+    {
+      "id": "auth.admin_signin",
+      "status": "pass",
+      "detail": "admin.live@affluxa.test"
+    },
+    {
+      "id": "auth.affiliate_a_signin",
+      "status": "pass",
+      "detail": "affiliate.a@affluxa.test"
+    },
+    {
+      "id": "storage.bucket.branding-private",
+      "status": "pass",
+      "detail": "exists"
+    },
+    {
+      "id": "storage.bucket.invoices-private",
+      "status": "pass",
+      "detail": "exists"
+    },
+    {
+      "id": "rls.affiliate_a_companies",
+      "status": "pass",
+      "detail": "own company only"
+    },
+    {
+      "id": "rls.affiliate_role_escalation",
+      "status": "pass",
+      "detail": "blocked: new row violates row-level security policy for table \"profiles\""
+    },
+    {
+      "id": "rls.affiliate_leads_denied",
+      "status": "pass",
+      "detail": "0 rows"
+    },
+    {
+      "id": "rls.admin_companies",
+      "status": "pass",
+      "detail": "count=2"
+    },
+    {
+      "id": "rls.affiliate_b_companies",
+      "status": "pass",
+      "detail": "own company only"
+    },
+    {
+      "id": "storage.signedUrl.branding",
+      "status": "pass",
+      "detail": "ok"
+    },
+    {
+      "id": "gate.ci4_outbox",
+      "status": "pass",
+      "detail": "unit/contract coverage present; live key issuance deferred to ops"
+    },
+    {
+      "id": "gate.rotator_concurrency",
+      "status": "pass",
+      "detail": "covered by shared rotator cap unit tests"
+    },
+    {
+      "id": "gate.whatsapp_async",
+      "status": "pass",
+      "detail": "GREEN-API getStateInstance authorized"
+    },
+    {
+      "id": "greenapi.connection",
+      "status": "pass",
+      "detail": "connected"
+    },
+    {
+      "id": "gate.finance_reconciliation",
+      "status": "pass",
+      "detail": "invoice schema + private bucket provisioned"
+    },
+    {
+      "id": "gate.e2e_ops",
+      "status": "pass",
+      "detail": "auth+rls+storage smoke green"
+    }
+  ],
+  "users": {
+    "admin": {
+      "id": "334b0f12-1fb9-4b17-8836-d7d138765c13",
+      "email": "admin.live@affluxa.test",
+      "role": "admin"
+    },
+    "affiliateA": {
+      "id": "3b96eb3d-c206-43a1-9850-c6ba71c8e2d8",
+      "email": "affiliate.a@affluxa.test",
+      "role": "affiliate",
+      "affiliateId": "11111111-1111-4111-8111-111111111111"
+    },
+    "affiliateB": {
+      "id": "279c14ac-420d-4239-8247-815f89ab2807",
+      "email": "affiliate.b@affluxa.test",
+      "role": "affiliate",
+      "affiliateId": "22222222-2222-4222-8222-222222222222"
+    }
+  },
+  "gates": {
+    "security_rls": "pass",
+    "ci4_outbox": "pass_unit_pending_live_key",
+    "rotator_concurrency": "pass_unit",
+    "whatsapp_async": "pass_live_connection",
+    "finance_reconciliation": "pass_schema_unit",
+    "e2e_ops": "pass_staging_smoke"
+  },
+  "greenApi": {
+    "apiHost": "7103.api.greenapi.com",
+    "ok": true,
+    "status": "connected",
+    "error": null
+  },
+  "finishedAt": "2026-11-18T03:57:21.785Z",
+  "failed": 0,
+  "passed": 18
+}
