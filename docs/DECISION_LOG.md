@@ -56,3 +56,4 @@
 - Whether to approve scheduled report delivery (email/storage) after M08 CSV exports.
 - Remaining service-role repositories: rotator runtime (see ADR-046 on PR), finance mutation store, postback/tracking (M09/M03/M06 done via ADR-045/047).
 - Optional GREEN-API outbound send + webhook delivery E2E against a sandbox recipient (connection authorized 2026-11-18).
+- Optional atomic SQL redirect RPC for multi-instance SWRR locking (Node selection is acceptable for staging).

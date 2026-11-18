@@ -29,7 +29,7 @@ AFFLUXA_LIVE_STORE_TESTS=1 node scripts/live/smoke-m06-whatsapp.mjs
 |---|---|---|
 | Rotator redirect/caps runtime | ADR-026 | SQL RPCs exist; Node runtime still `RotatorMemoryStore` (ADR-046 pending merge) |
 | Finance mutations | ADR-037 | Ledger hydrate from DB exists; invoice FSM still memory |
-| Analytics aggregates | ADR-042 | Lead hydrate best-effort; otherwise memory stores |
+| Analytics aggregates | ADR-042 | Lead/rotator hydrate best-effort; otherwise memory stores |
 | Postback / tracking-link repos | ADR-019 | Still process-local |
 
 ## How to re-run

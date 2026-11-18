@@ -9,6 +9,19 @@ import {
   validateRotatorMacroTemplate,
 } from '@affluxa/shared';
 import { createClient } from '@/lib/supabase/server';
+import { hasServiceRoleConfigured } from '@/lib/supabase/env';
+import {
+  dbGetRotator,
+  dbInsertRotator,
+  dbListCampaignIds,
+  dbListDestinations,
+  dbListRotators,
+  dbReplaceDestinationParams,
+  dbResolveRedirect,
+  dbRotatorAnalytics,
+  dbUpdateRotator,
+  dbUpsertDestination,
+} from './supabase-rotator-repository';
 
 type ServiceResult<T> =
   | { ok: true; value: T }
@@ -41,8 +54,13 @@ export async function listRotators(options?: {
   status?: string;
   q?: string;
 }): Promise<ServiceResult<RotatorRecord[]>> {
-  const store = getRotatorMemoryStore();
-  let rows = store.listRotators();
+  let rows: RotatorRecord[] | null = null;
+  if (hasServiceRoleConfigured()) {
+    rows = await dbListRotators();
+  }
+  if (!rows) {
+    rows = getRotatorMemoryStore().listRotators();
+  }
   if (options?.status) {
     rows = rows.filter((r) => r.status === options.status);
   }
@@ -60,10 +78,27 @@ export async function listRotators(options?: {
 
 export async function getRotator(
   id: string,
-): Promise<ServiceResult<RotatorRecord & { destinations: RotatorDestinationRecord[]; campaign_ids: string[] }>> {
+): Promise<
+  ServiceResult<
+    RotatorRecord & {
+      destinations: RotatorDestinationRecord[];
+      campaign_ids: string[];
+    }
+  >
+> {
   if (!UUID_RE.test(id)) {
     return { ok: false, error: 'Rotator not found.', status: 404 };
   }
+
+  if (hasServiceRoleConfigured()) {
+    const rotator = await dbGetRotator(id);
+    if (rotator) {
+      const destinations = (await dbListDestinations(id)) ?? [];
+      const campaign_ids = await dbListCampaignIds(id);
+      return { ok: true, value: { ...rotator, destinations, campaign_ids } };
+    }
+  }
+
   const store = getRotatorMemoryStore();
   const rotator = store.getRotator(id);
   if (!rotator) {
@@ -83,6 +118,20 @@ export async function createRotator(
   if (!result.ok) {
     return { ok: false, error: result.error, status: 400 };
   }
+
+  if (hasServiceRoleConfigured()) {
+    const campaignIds = (store.campaigns.get(result.value.id) ?? []).map(
+      (c) => c.campaign_id,
+    );
+    const persisted = await dbInsertRotator(result.value, campaignIds);
+    if (!persisted.ok) {
+      store.rotators.delete(result.value.id);
+      store.campaigns.delete(result.value.id);
+      const status = persisted.error.includes('already exists') ? 409 : 500;
+      return { ok: false, error: persisted.error, status };
+    }
+  }
+
   await writeAudit(actorId, 'rotator.create', result.value.id, {
     slug: result.value.slug,
     status: result.value.status,
@@ -96,11 +145,38 @@ export async function updateRotator(
   actorId: string,
 ): Promise<ServiceResult<RotatorRecord>> {
   const store = getRotatorMemoryStore();
+  // Prefer live row when memory is cold after process restart.
+  if (hasServiceRoleConfigured() && !store.getRotator(id)) {
+    const live = await dbGetRotator(id);
+    if (live) {
+      store.rotators.set(id, live);
+      const campaignIds = await dbListCampaignIds(id);
+      store.campaigns.set(
+        id,
+        campaignIds.map((campaign_id) => ({
+          rotator_id: id,
+          campaign_id,
+          created_at: live.created_at,
+        })),
+      );
+    }
+  }
+
   const result = store.updateRotator(id, input);
   if (!result.ok) {
     const status = result.error === 'Rotator not found.' ? 404 : 400;
     return { ok: false, error: result.error, status };
   }
+
+  if (hasServiceRoleConfigured()) {
+    const campaignIds = (store.campaigns.get(id) ?? []).map((c) => c.campaign_id);
+    const persisted = await dbUpdateRotator(result.value, campaignIds);
+    if (!persisted.ok) {
+      const status = persisted.error.includes('already exists') ? 409 : 500;
+      return { ok: false, error: persisted.error, status };
+    }
+  }
+
   await writeAudit(actorId, 'rotator.update', id, {
     slug: result.value.slug,
     status: result.value.status,
@@ -117,12 +193,20 @@ export async function setRotatorStatus(
     return { ok: false, error: 'status is invalid.', status: 400 };
   }
   const store = getRotatorMemoryStore();
-  const result = store.setStatus(
-    id,
-    status as RotatorRecord['status'],
-  );
+  if (hasServiceRoleConfigured() && !store.getRotator(id)) {
+    const live = await dbGetRotator(id);
+    if (live) store.rotators.set(id, live);
+  }
+  const result = store.setStatus(id, status as RotatorRecord['status']);
   if (!result.ok) {
     return { ok: false, error: result.error, status: 404 };
+  }
+  if (hasServiceRoleConfigured()) {
+    const campaignIds = (store.campaigns.get(id) ?? []).map((c) => c.campaign_id);
+    const persisted = await dbUpdateRotator(result.value, campaignIds);
+    if (!persisted.ok) {
+      return { ok: false, error: persisted.error, status: 500 };
+    }
   }
   await writeAudit(actorId, 'rotator.status', id, { status });
   return { ok: true, value: result.value };
@@ -134,6 +218,24 @@ export async function upsertDestination(
   destinationId?: string,
 ): Promise<ServiceResult<RotatorDestinationRecord>> {
   const store = getRotatorMemoryStore();
+  if (hasServiceRoleConfigured()) {
+    const parsedPreview = validateRotatorDestinationWrite(
+      destinationId
+        ? { ...(input as object), rotator_id: (input as { rotator_id?: string }).rotator_id }
+        : input,
+    );
+    if (parsedPreview.ok && !store.rotators.has(parsedPreview.value.rotator_id)) {
+      const live = await dbGetRotator(parsedPreview.value.rotator_id);
+      if (live) {
+        store.rotators.set(live.id, live);
+        const existingDest = (await dbListDestinations(live.id)) ?? [];
+        for (const dest of existingDest) {
+          store.destinations.set(dest.id, dest);
+        }
+      }
+    }
+  }
+
   const result = destinationId
     ? store.updateDestination(destinationId, input)
     : store.addDestination(input);
@@ -144,6 +246,14 @@ export async function upsertDestination(
         : 400;
     return { ok: false, error: result.error, status };
   }
+
+  if (hasServiceRoleConfigured()) {
+    const persisted = await dbUpsertDestination(result.value);
+    if (!persisted.ok) {
+      return { ok: false, error: persisted.error, status: 500 };
+    }
+  }
+
   await writeAudit(
     actorId,
     destinationId ? 'rotator.destination.update' : 'rotator.destination.create',
@@ -185,10 +295,29 @@ export async function setDestinationParams(
   }
 
   const store = getRotatorMemoryStore();
+  if (hasServiceRoleConfigured() && !store.destinations.has(destinationId)) {
+    // Warm destination from DB so memory setDestinationParams succeeds.
+    const rotators = (await dbListRotators()) ?? [];
+    for (const rotator of rotators) {
+      const destinations = (await dbListDestinations(rotator.id)) ?? [];
+      for (const dest of destinations) {
+        store.destinations.set(dest.id, dest);
+      }
+    }
+  }
+
   const result = store.setDestinationParams(destinationId, normalized);
   if (!result.ok) {
     return { ok: false, error: result.error, status: 404 };
   }
+
+  if (hasServiceRoleConfigured()) {
+    const persisted = await dbReplaceDestinationParams(destinationId, result.value);
+    if (!persisted.ok) {
+      return { ok: false, error: persisted.error, status: 500 };
+    }
+  }
+
   await writeAudit(actorId, 'rotator.destination.params', destinationId, {
     count: normalized.length,
   });
@@ -202,6 +331,18 @@ export async function getRotatorAnalytics(
   if (!UUID_RE.test(id)) {
     return { ok: false, error: 'Rotator not found.', status: 404 };
   }
+
+  if (hasServiceRoleConfigured()) {
+    const rotator = await dbGetRotator(id);
+    if (rotator) {
+      const date =
+        businessDate ||
+        businessDateForTimezone(new Date().toISOString(), rotator.timezone);
+      const summary = await dbRotatorAnalytics(id, date);
+      if (summary) return { ok: true, value: summary };
+    }
+  }
+
   const store = getRotatorMemoryStore();
   const rotator = store.getRotator(id);
   if (!rotator) {
@@ -225,8 +366,7 @@ export async function resolvePublicRedirect(input: {
   | { ok: true; redirect_url: string; click_id: string; status: 302 }
   | { ok: false; error: string; status: number }
 > {
-  const store = getRotatorMemoryStore();
-  const result = store.resolveRedirect({
+  const redirectInput = {
     slug: input.slug,
     affiliate_id: input.searchParams.get('affiliate_id'),
     campaign_id: input.searchParams.get('campaign_id'),
@@ -236,7 +376,11 @@ export async function resolvePublicRedirect(input: {
     subid3: input.searchParams.get('subid3') ?? input.searchParams.get('sub4'),
     source: input.searchParams.get('source'),
     user_agent: input.userAgent,
-  });
+  };
+
+  const result = hasServiceRoleConfigured()
+    ? await dbResolveRedirect(redirectInput)
+    : getRotatorMemoryStore().resolveRedirect(redirectInput);
 
   if (!result.ok) {
     const status = result.error === 'rotator_inactive' ? 409 : 503;
@@ -246,7 +390,6 @@ export async function resolvePublicRedirect(input: {
     return { ok: false, error: 'Redirect unavailable.', status: 503 };
   }
 
-  // Open-redirect guard: only https destinations leave the platform.
   try {
     const url = new URL(result.redirect_url);
     if (url.protocol !== 'https:') {
