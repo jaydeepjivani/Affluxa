@@ -1,23 +1,18 @@
 import { buildTrackingLink } from '@affluxa/shared';
 import { createClient } from '@/lib/supabase/server';
 import { getTrackingLinkStore } from '@/lib/leads/lead-runtime-store';
+import { hasServiceRoleConfigured } from '@/lib/supabase/env';
+import {
+  dbInsertTrackingLink,
+  dbListTrackingLinks,
+  type TrackingLinkRecord,
+} from './supabase-tracking-repository';
+
+export type { TrackingLinkRecord };
 
 type ServiceResult<T> =
   | { ok: true; value: T }
   | { ok: false; error: string; status?: number };
-
-export type TrackingLinkRecord = {
-  id: string;
-  affiliate_id: string;
-  campaign_id: string;
-  landing_page_id: string | null;
-  base_url: string;
-  generated_url: string;
-  click_id: string;
-  params: Record<string, string>;
-  created_by: string | null;
-  created_at: string;
-};
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -46,19 +41,26 @@ export async function listTrackingLinks(options?: {
   affiliate_id?: string;
   campaign_id?: string;
 }): Promise<ServiceResult<TrackingLinkRecord[]>> {
+  if (options?.affiliate_id && !UUID_RE.test(options.affiliate_id)) {
+    return { ok: false, error: 'affiliate_id must be a valid UUID.', status: 400 };
+  }
+  if (options?.campaign_id && !UUID_RE.test(options.campaign_id)) {
+    return { ok: false, error: 'campaign_id must be a valid UUID.', status: 400 };
+  }
+  if (hasServiceRoleConfigured()) {
+    const fromDb = await dbListTrackingLinks({
+      affiliate_id: options?.affiliate_id,
+      campaign_id: options?.campaign_id,
+    });
+    if (fromDb) return { ok: true, value: fromDb };
+  }
   let rows = [...getTrackingLinkStore()].sort(
     (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at),
   );
   if (options?.affiliate_id) {
-    if (!UUID_RE.test(options.affiliate_id)) {
-      return { ok: false, error: 'affiliate_id must be a valid UUID.', status: 400 };
-    }
     rows = rows.filter((row) => row.affiliate_id === options.affiliate_id);
   }
   if (options?.campaign_id) {
-    if (!UUID_RE.test(options.campaign_id)) {
-      return { ok: false, error: 'campaign_id must be a valid UUID.', status: 400 };
-    }
     rows = rows.filter((row) => row.campaign_id === options.campaign_id);
   }
   return { ok: true, value: rows };
@@ -101,7 +103,6 @@ export async function generateTrackingLink(
     return { ok: false, error: built.error, status: 400 };
   }
 
-  const store = getTrackingLinkStore();
   const record: TrackingLinkRecord = {
     id: crypto.randomUUID(),
     affiliate_id,
@@ -115,7 +116,16 @@ export async function generateTrackingLink(
     created_by: actorId,
     created_at: new Date().toISOString(),
   };
-  store.unshift(record);
+
+  if (hasServiceRoleConfigured()) {
+    const persisted = await dbInsertTrackingLink(record);
+    if (!persisted.ok) {
+      return { ok: false, error: persisted.error, status: 500 };
+    }
+  } else {
+    getTrackingLinkStore().unshift(record);
+  }
+
   await writeAudit(actorId, 'tracking_link.generate', record.id, {
     affiliate_id,
     campaign_id,

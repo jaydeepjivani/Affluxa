@@ -12,12 +12,21 @@ import {
   getPostbackConfigStore,
   getPostbackLogs,
 } from '@/lib/leads/lead-runtime-store';
+import { hasServiceRoleConfigured } from '@/lib/supabase/env';
+import {
+  dbFindPostbackLogByIdempotency,
+  dbGetPostbackConfig,
+  dbHasSuccessfulPostback,
+  dbInsertPostbackLog,
+  dbListPostbackConfigs,
+  dbListPostbackLogs,
+  dbUpsertPostbackConfig,
+  type StoredPostback,
+} from './supabase-postback-repository';
 
 type ServiceResult<T> =
   | { ok: true; value: T }
   | { ok: false; error: string; status?: number };
-
-type StoredPostback = PostbackConfig & { secret_value?: string | null };
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -50,21 +59,43 @@ function toPublic(config: StoredPostback): PostbackConfig {
   };
 }
 
+async function resolveConfig(id: string): Promise<StoredPostback | null> {
+  const memory = getPostbackConfigStore().get(id);
+  if (memory) return memory;
+  if (hasServiceRoleConfigured()) {
+    const live = await dbGetPostbackConfig(id);
+    if (live) {
+      getPostbackConfigStore().set(live.id, live);
+      return live;
+    }
+  }
+  return null;
+}
+
 export async function listPostbackConfigs(options?: {
   affiliate_id?: string;
 }): Promise<ServiceResult<PostbackConfig[]>> {
+  if (options?.affiliate_id && !UUID_RE.test(options.affiliate_id)) {
+    return { ok: false, error: 'affiliate_id must be a valid UUID.', status: 400 };
+  }
+  if (hasServiceRoleConfigured()) {
+    const fromDb = await dbListPostbackConfigs({
+      affiliate_id: options?.affiliate_id,
+    });
+    if (fromDb) {
+      return {
+        ok: true,
+        value: fromDb.map(toPublic).sort((a, b) => a.name.localeCompare(b.name)),
+      };
+    }
+  }
   let rows = [...getPostbackConfigStore().values()];
   if (options?.affiliate_id) {
-    if (!UUID_RE.test(options.affiliate_id)) {
-      return { ok: false, error: 'affiliate_id must be a valid UUID.', status: 400 };
-    }
     rows = rows.filter((row) => row.affiliate_id === options.affiliate_id);
   }
   return {
     ok: true,
-    value: rows
-      .map(toPublic)
-      .sort((a, b) => a.name.localeCompare(b.name)),
+    value: rows.map(toPublic).sort((a, b) => a.name.localeCompare(b.name)),
   };
 }
 
@@ -91,6 +122,13 @@ export async function createPostbackConfig(
     created_at: now,
     updated_at: now,
   };
+
+  if (hasServiceRoleConfigured()) {
+    const persisted = await dbUpsertPostbackConfig(record);
+    if (!persisted.ok) {
+      return { ok: false, error: persisted.error, status: 500 };
+    }
+  }
   getPostbackConfigStore().set(record.id, record);
   await writeAudit(actorId, 'postback.create', record.id, {
     affiliate_id: record.affiliate_id,
@@ -108,8 +146,7 @@ export async function updatePostbackConfig(
   if (!UUID_RE.test(id)) {
     return { ok: false, error: 'Postback not found.', status: 404 };
   }
-  const store = getPostbackConfigStore();
-  const current = store.get(id);
+  const current = await resolveConfig(id);
   if (!current) {
     return { ok: false, error: 'Postback not found.', status: 404 };
   }
@@ -139,7 +176,14 @@ export async function updatePostbackConfig(
     created_at: current.created_at,
     updated_at: new Date().toISOString(),
   };
-  store.set(id, updated);
+
+  if (hasServiceRoleConfigured()) {
+    const persisted = await dbUpsertPostbackConfig(updated);
+    if (!persisted.ok) {
+      return { ok: false, error: persisted.error, status: 500 };
+    }
+  }
+  getPostbackConfigStore().set(id, updated);
   await writeAudit(actorId, 'postback.update', id, {
     status: updated.status,
     has_secret: updated.has_secret,
@@ -152,13 +196,21 @@ export async function listPostbackLogs(options?: {
   q?: string;
   outcome?: string;
 }): Promise<ServiceResult<PostbackLog[]>> {
+  if (options?.affiliate_id && !UUID_RE.test(options.affiliate_id)) {
+    return { ok: false, error: 'affiliate_id must be a valid UUID.', status: 400 };
+  }
+  if (hasServiceRoleConfigured()) {
+    const fromDb = await dbListPostbackLogs({
+      affiliate_id: options?.affiliate_id,
+      outcome: options?.outcome,
+      q: options?.q,
+    });
+    if (fromDb) return { ok: true, value: fromDb };
+  }
   let rows = [...getPostbackLogs()].sort(
     (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at),
   );
   if (options?.affiliate_id) {
-    if (!UUID_RE.test(options.affiliate_id)) {
-      return { ok: false, error: 'affiliate_id must be a valid UUID.', status: 400 };
-    }
     rows = rows.filter((row) => row.affiliate_id === options.affiliate_id);
   }
   if (options?.outcome) {
@@ -191,19 +243,22 @@ export async function dispatchPostback(input: {
   attempt?: number;
   fetchImpl?: typeof fetch;
 }): Promise<ServiceResult<PostbackLog>> {
-  const config = getPostbackConfigStore().get(input.postback_config_id);
+  const config = await resolveConfig(input.postback_config_id);
   if (!config) {
     return { ok: false, error: 'Postback config not found.', status: 404 };
   }
 
   const attempt = input.attempt ?? 1;
-  const logs = getPostbackLogs();
-  const alreadySucceeded = logs.some(
+  const memoryLogs = getPostbackLogs();
+  let alreadySucceeded = memoryLogs.some(
     (log) =>
       log.postback_config_id === config.id &&
       log.event_id === input.event_id &&
       log.outcome === 'success',
   );
+  if (!alreadySucceeded && hasServiceRoleConfigured()) {
+    alreadySucceeded = await dbHasSuccessfulPostback(config.id, input.event_id);
+  }
 
   const plan = planPostbackDispatch({
     config,
@@ -214,10 +269,28 @@ export async function dispatchPostback(input: {
     already_succeeded: alreadySucceeded,
   });
 
-  if (logs.some((log) => log.idempotency_key === plan.idempotency_key)) {
-    const existing = logs.find((log) => log.idempotency_key === plan.idempotency_key)!;
+  if (hasServiceRoleConfigured()) {
+    const existing = await dbFindPostbackLogByIdempotency(plan.idempotency_key);
+    if (existing) return { ok: true, value: existing };
+  } else if (memoryLogs.some((log) => log.idempotency_key === plan.idempotency_key)) {
+    const existing = memoryLogs.find(
+      (log) => log.idempotency_key === plan.idempotency_key,
+    )!;
     return { ok: true, value: existing };
   }
+
+  const pushLog = async (log: PostbackLog): Promise<ServiceResult<PostbackLog>> => {
+    if (hasServiceRoleConfigured()) {
+      const persisted = await dbInsertPostbackLog(log);
+      if (!persisted.ok) {
+        return { ok: false, error: persisted.error, status: 500 };
+      }
+      const raced = await dbFindPostbackLogByIdempotency(log.idempotency_key);
+      return { ok: true, value: raced ?? log };
+    }
+    memoryLogs.unshift(log);
+    return { ok: true, value: log };
+  };
 
   if (!plan.should_fire) {
     const skipped: PostbackLog = {
@@ -238,8 +311,7 @@ export async function dispatchPostback(input: {
       error_message: plan.reason ?? null,
       created_at: new Date().toISOString(),
     };
-    logs.unshift(skipped);
-    return { ok: true, value: skipped };
+    return pushLog(skipped);
   }
 
   const started = Date.now();
@@ -277,8 +349,7 @@ export async function dispatchPostback(input: {
       error_message: success ? null : `HTTP ${response.status}`,
       created_at: new Date().toISOString(),
     };
-    logs.unshift(log);
-    return { ok: true, value: log };
+    return pushLog(log);
   } catch (error) {
     const log: PostbackLog = {
       id: crypto.randomUUID(),
@@ -298,8 +369,7 @@ export async function dispatchPostback(input: {
       error_message: error instanceof Error ? error.message : 'dispatch failed',
       created_at: new Date().toISOString(),
     };
-    logs.unshift(log);
-    return { ok: true, value: log };
+    return pushLog(log);
   }
 }
 
