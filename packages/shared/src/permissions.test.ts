@@ -39,6 +39,13 @@ describe('permission model', () => {
     expect(roleHasPermission('affiliate', 'invoices.manage')).toBe(false);
   });
 
+  it('grants reports read/export to admins only', () => {
+    expect(roleHasPermission('admin', 'reports.read')).toBe(true);
+    expect(roleHasPermission('admin', 'reports.export')).toBe(true);
+    expect(roleHasPermission('affiliate', 'reports.read')).toBe(false);
+    expect(roleHasPermission('affiliate', 'reports.export')).toBe(false);
+  });
+
   it('grants affiliate portal self-service permissions without lead access', () => {
     expect(roleHasPermission('affiliate', 'affiliate.links.read')).toBe(true);
     expect(roleHasPermission('affiliate', 'affiliate.postbacks.manage_self')).toBe(

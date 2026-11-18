@@ -8,11 +8,17 @@ import {
   PageHeader,
 } from '@affluxa/ui';
 import { requirePermission } from '@/lib/auth/authorize';
-import { listAuditLogs } from '@/lib/audit/audit-service';
+import {
+  getAuditGovernanceNotes,
+  listAuditLogs,
+} from '@/lib/audit/audit-service';
 
 type SearchParams = Promise<{
   q?: string;
   resource_type?: string;
+  action?: string;
+  actor_id?: string;
+  correlation_id?: string;
   page?: string;
 }>;
 
@@ -32,9 +38,13 @@ export default async function AuditLogsPage({
   }
 
   const params = await searchParams;
+  const governance = getAuditGovernanceNotes();
   const result = await listAuditLogs({
     q: params.q,
     resource_type: params.resource_type,
+    action: params.action,
+    actor_id: params.actor_id,
+    correlation_id: params.correlation_id,
     page: params.page,
   });
 
@@ -42,7 +52,7 @@ export default async function AuditLogsPage({
     <AdminShell>
       <PageHeader
         title="Audit logs"
-        description="Sensitive affiliate/campaign/landing-page and assignment changes."
+        description={`Search admin actions with redacted metadata. Retention ${governance.retention_days} days. ${governance.tamper_resistance}`}
       />
 
       <form
@@ -59,6 +69,30 @@ export default async function AuditLogsPage({
           <input
             name="q"
             defaultValue={params.q ?? ''}
+            style={{ display: 'block', marginTop: '0.25rem' }}
+          />
+        </label>
+        <label>
+          Action
+          <input
+            name="action"
+            defaultValue={params.action ?? ''}
+            style={{ display: 'block', marginTop: '0.25rem' }}
+          />
+        </label>
+        <label>
+          Actor ID
+          <input
+            name="actor_id"
+            defaultValue={params.actor_id ?? ''}
+            style={{ display: 'block', marginTop: '0.25rem' }}
+          />
+        </label>
+        <label>
+          Correlation ID
+          <input
+            name="correlation_id"
+            defaultValue={params.correlation_id ?? ''}
             style={{ display: 'block', marginTop: '0.25rem' }}
           />
         </label>
@@ -80,6 +114,11 @@ export default async function AuditLogsPage({
             <option value="campaign_parameter_mapping">
               campaign_parameter_mapping
             </option>
+            <option value="lead">lead</option>
+            <option value="rotator">rotator</option>
+            <option value="invoice">invoice</option>
+            <option value="whatsapp_settings">whatsapp_settings</option>
+            <option value="system_settings">system_settings</option>
           </select>
         </label>
         <div style={{ alignSelf: 'end' }}>
@@ -90,12 +129,23 @@ export default async function AuditLogsPage({
       {!result.ok ? (
         <ErrorState title="Unable to load audit logs" detail={result.error} />
       ) : result.value.items.length === 0 ? (
-        <EmptyState title="No audit events" detail="Sensitive edits will appear here." />
+        <EmptyState
+          title="No audit events"
+          detail="Sensitive edits will appear here with redacted metadata."
+        />
       ) : (
         <>
           <DataTable
             caption={`Audit events (page ${result.value.page}/${result.value.totalPages})`}
-            headers={['When', 'Action', 'Resource', 'Actor', 'Metadata']}
+            headers={[
+              'When',
+              'Action',
+              'Resource',
+              'Actor',
+              'Correlation',
+              'Before → After',
+              'Metadata',
+            ]}
           >
             {result.value.items.map((row) => (
               <tr key={row.id}>
@@ -112,6 +162,16 @@ export default async function AuditLogsPage({
                 <td style={{ padding: '0.5rem', fontFamily: 'monospace' }}>
                   {row.actor_id ? `${row.actor_id.slice(0, 8)}…` : '—'}
                 </td>
+                <td style={{ padding: '0.5rem', fontFamily: 'monospace' }}>
+                  {row.correlation_id ?? '—'}
+                </td>
+                <td style={{ padding: '0.5rem', maxWidth: '14rem' }}>
+                  <code style={{ fontSize: '0.75rem' }}>
+                    {(row.before_summary ?? '—') +
+                      ' → ' +
+                      (row.after_summary ?? '—')}
+                  </code>
+                </td>
                 <td style={{ padding: '0.5rem', maxWidth: '16rem' }}>
                   <code style={{ fontSize: '0.8rem' }}>
                     {JSON.stringify(row.metadata)}
@@ -126,14 +186,14 @@ export default async function AuditLogsPage({
           >
             {result.value.page > 1 ? (
               <a
-                href={`?page=${result.value.page - 1}&q=${encodeURIComponent(params.q ?? '')}&resource_type=${encodeURIComponent(params.resource_type ?? '')}`}
+                href={`?page=${result.value.page - 1}&q=${encodeURIComponent(params.q ?? '')}&resource_type=${encodeURIComponent(params.resource_type ?? '')}&action=${encodeURIComponent(params.action ?? '')}&actor_id=${encodeURIComponent(params.actor_id ?? '')}&correlation_id=${encodeURIComponent(params.correlation_id ?? '')}`}
               >
                 Previous
               </a>
             ) : null}
             {result.value.page < result.value.totalPages ? (
               <a
-                href={`?page=${result.value.page + 1}&q=${encodeURIComponent(params.q ?? '')}&resource_type=${encodeURIComponent(params.resource_type ?? '')}`}
+                href={`?page=${result.value.page + 1}&q=${encodeURIComponent(params.q ?? '')}&resource_type=${encodeURIComponent(params.resource_type ?? '')}&action=${encodeURIComponent(params.action ?? '')}&actor_id=${encodeURIComponent(params.actor_id ?? '')}&correlation_id=${encodeURIComponent(params.correlation_id ?? '')}`}
               >
                 Next
               </a>

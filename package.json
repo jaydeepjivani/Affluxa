@@ -11,6 +11,7 @@
     "test:m07": "node --test tests/migrations/m07-invoice-payment.test.js tests/security/m07-finance-isolation.test.js && pnpm --filter @affluxa/shared test && pnpm --filter affiliate test && pnpm --filter admin test",
     "test:m09": "node --test tests/migrations/m09-integration-schema.test.js tests/security/m09-integration-secrets.test.js tests/baseline/m09-docs-consistency.test.js && pnpm --filter @affluxa/shared test && pnpm --filter admin test",
     "test:m06": "node --test tests/migrations/m06-whatsapp-schema.test.js tests/security/m06-whatsapp-secrets.test.js tests/baseline/m06-docs-consistency.test.js && pnpm --filter @affluxa/shared test && pnpm --filter admin test",
+    "test:m08": "node --test tests/migrations/m08-analytics-reporting.test.js tests/security/m08-reporting-privacy.test.js tests/baseline/m08-docs-consistency.test.js && pnpm --filter @affluxa/shared test && pnpm --filter admin test",
     "test:baseline": "node --test tests/baseline/*.test.js",
     "test:migrations": "node --test tests/migrations/*.test.js",
     "test:rls": "node --test tests/rls/*.test.js",

@@ -50,21 +50,21 @@ Use statuses: Not Started, In Progress, Implemented, In Review, Changes Required
 | M06.6 — GREEN-API send and delivery callbacks | M06 | Ready to Merge | M06.5 | https://github.com/jaydeepjivani/Affluxa/pull/26 | accepted≠delivered; webhook dedupe (ADR-033) |
 | M06.7 — Admin notification logs and reporting | M06 | Ready to Merge | M06.5/M06.6 | https://github.com/jaydeepjivani/Affluxa/pull/26 | Redacted searchable logs |
 | M06.8 — WhatsApp security and closeout | M06 | Ready to Merge | M06.1–M06.7 | https://github.com/jaydeepjivani/Affluxa/pull/26 | Review+closeout complete; live DB blocker open |
-| M07.1 — Financial data model and period rules | M07 | Merged | M01/M02; M03/M09 payout ledger | https://github.com/jaydeepjivani/Affluxa/pull/27 | Merged 2026-11-17; unique refs + period TZ/rounding |
-| M07.2 — Monthly invoice generation | M07 | Merged | M07.1 | https://github.com/jaydeepjivani/Affluxa/pull/27 | Merged 2026-11-17; ledger hydrate + duplicate/zero skip |
-| M07.3 — Affiliate invoice upload | M07 | Merged | M07.1; M05.6 | https://github.com/jaydeepjivani/Affluxa/pull/27 | Merged 2026-11-17; owner-only; status-gated path trigger |
-| M07.4 — Admin review and approval | M07 | Merged | M07.2/M07.3 | https://github.com/jaydeepjivani/Affluxa/pull/27 | Merged 2026-11-17; reconcile gate + audited transitions |
-| M07.5 — Payment status and history | M07 | Merged | M07.4 | https://github.com/jaydeepjivani/Affluxa/pull/27 | Merged 2026-11-17; payment FSM + history |
-| M07.6 — Affiliate finance UI | M07 | Merged | M07.3/M07.5; M05 | https://github.com/jaydeepjivani/Affluxa/pull/27 | Merged 2026-11-17; list/detail/upload isolation |
-| M07.7 — Reconciliation, security and closeout | M07 | Merged | M07.1–M07.6 | https://github.com/jaydeepjivani/Affluxa/pull/27 | Merged 2026-11-17; live DB blocker remains open |
-| M08.1 — Metric definitions and data reconciliation | M08 | Not Started | See module specification | — | — |
-| M08.2 — Admin dashboard | M08 | Not Started | See module specification | — | — |
-| M08.3 — Affiliate aggregate reporting | M08 | Not Started | See module specification | — | — |
-| M08.4 — Rotator and tracking reports | M08 | Not Started | See module specification | — | — |
-| M08.5 — WhatsApp and finance reports | M08 | Not Started | See module specification | — | — |
-| M08.6 — Exports and scheduled reports | M08 | Not Started | See module specification | — | — |
-| M08.7 — Audit log explorer | M08 | Not Started | See module specification | — | — |
-| M08.8 — Performance, reconciliation and closeout | M08 | Not Started | See module specification | — | — |
+| M07.1 — Financial data model and period rules | M07 | Ready to Merge | M01/M02; M03/M09 payout ledger | https://github.com/jaydeepjivani/Affluxa/pull/27 | Unique refs + period TZ/rounding (ADR-034/035) |
+| M07.2 — Monthly invoice generation | M07 | Ready to Merge | M07.1 | https://github.com/jaydeepjivani/Affluxa/pull/27 | Ledger hydrate + duplicate/zero skip |
+| M07.3 — Affiliate invoice upload | M07 | Ready to Merge | M07.1; M05.6 | https://github.com/jaydeepjivani/Affluxa/pull/27 | Owner-only; status-gated path trigger |
+| M07.4 — Admin review and approval | M07 | Ready to Merge | M07.2/M07.3 | https://github.com/jaydeepjivani/Affluxa/pull/27 | Reconcile gate + audited transitions |
+| M07.5 — Payment status and history | M07 | Ready to Merge | M07.4 | https://github.com/jaydeepjivani/Affluxa/pull/27 | Payment FSM + history; own-status only |
+| M07.6 — Affiliate finance UI | M07 | Ready to Merge | M07.3/M07.5; M05 | https://github.com/jaydeepjivani/Affluxa/pull/27 | List/detail/upload; no cross-affiliate |
+| M07.7 — Reconciliation, security and closeout | M07 | Ready to Merge | M07.1–M07.6 | https://github.com/jaydeepjivani/Affluxa/pull/27 | Review+closeout; live DB blocker open |
+| M08.1 — Metric definitions and data reconciliation | M08 | Ready to Merge | M02–M07 contracts; M09 sync | https://github.com/jaydeepjivani/Affluxa/pull/29 | Catalog + ADR-038 |
+| M08.2 — Admin dashboard | M08 | Ready to Merge | M08.1 | https://github.com/jaydeepjivani/Affluxa/pull/29 | Totals reconcile; `/dashboard` |
+| M08.3 — Affiliate aggregate reporting | M08 | Ready to Merge | M08.1; M05.2 | https://github.com/jaydeepjivani/Affluxa/pull/29 | Aggregate-only isolation tests |
+| M08.4 — Rotator and tracking reports | M08 | Ready to Merge | M08.1; M03/M04 | https://github.com/jaydeepjivani/Affluxa/pull/29 | Cap/click reconcile; platform rollup |
+| M08.5 — WhatsApp and finance reports | M08 | Ready to Merge | M08.1; M06/M07 | https://github.com/jaydeepjivani/Affluxa/pull/29 | Queue/ledger summaries reconcile |
+| M08.6 — Exports and scheduled reports | M08 | Ready to Merge | M08.2–M08.5 | https://github.com/jaydeepjivani/Affluxa/pull/29 | CSV only; scheduled off (ADR-040) |
+| M08.7 — Audit log explorer | M08 | Ready to Merge | M02.6 audit base | https://github.com/jaydeepjivani/Affluxa/pull/29 | Redaction + retention (ADR-041) |
+| M08.8 — Performance, reconciliation and closeout | M08 | Ready to Merge | M08.1–M08.7 | https://github.com/jaydeepjivani/Affluxa/pull/29 | Review+closeout; live p95 blocker open |
 | M09.1 — Integration registry and credential lifecycle | M09 | Ready to Merge | M01 foundation | https://github.com/jaydeepjivani/Affluxa/pull/19 | One-time secrets; registry UI/API; closeout M09.1 |
 | M09.2 — Authentication and request protection | M09 | Ready to Merge | M09.1 | https://github.com/jaydeepjivani/Affluxa/pull/19 | HMAC/timestamp/replay/rate/size/IP tests pass |
 | M09.3 — Canonical payload and API endpoints | M09 | Ready to Merge | M09.2 | https://github.com/jaydeepjivani/Affluxa/pull/19 | OpenAPI + `/api/v1/integration/*` |

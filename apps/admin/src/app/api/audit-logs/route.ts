@@ -9,6 +9,11 @@ export async function GET(request: Request) {
     const result = await listAuditLogs({
       q: url.searchParams.get('q') ?? undefined,
       resource_type: url.searchParams.get('resource_type') ?? undefined,
+      action: url.searchParams.get('action') ?? undefined,
+      actor_id: url.searchParams.get('actor_id') ?? undefined,
+      correlation_id: url.searchParams.get('correlation_id') ?? undefined,
+      from: url.searchParams.get('from') ?? undefined,
+      to: url.searchParams.get('to') ?? undefined,
       page: url.searchParams.get('page') ?? undefined,
       pageSize: url.searchParams.get('pageSize') ?? undefined,
     });
