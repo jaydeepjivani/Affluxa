@@ -15,6 +15,7 @@ export const ADMIN_NAV = [
   { href: '/payments', label: 'Payments' },
   { href: '/reports', label: 'Reports' },
   { href: '/integrations', label: 'Integrations' },
+  { href: '/platform-links', label: 'Platform Links' },
   { href: '/system', label: 'System Configuration' },
   { href: '/audit-logs', label: 'Audit Logs' },
 ] as const;
