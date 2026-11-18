@@ -12,14 +12,16 @@
 - GREEN-API staging credentials; `getStateInstance` returns `authorized`
 - GREEN-API `webhookUrl` + `webhookUrlToken` configured for `https://leads.adafftech.com/api/webhooks/green-api`
 
-## Live repository wiring (ADR-045)
+## Live repository wiring (ADR-045 / ADR-047)
 - M09 ingest: `getIngestStore()` → `SupabaseIntegrationStore` (service-role) with ADR-019 memory fallback
 - M09 admin registry/keys/mappings: service-role write-through when configured
 - M03 lead list/detail: service-role DB-first reads of `leads` (+ history/filter logs)
+- M06 WhatsApp: settings/templates/rules/prefs + `claim_notification_queue_batch` worker path + webhook history (ADR-047)
 
 ```bash
-# Opt-in live ingest smoke (writes a tagged integration + lead row)
+# Opt-in live smokes
 AFFLUXA_LIVE_STORE_TESTS=1 node scripts/live/smoke-m09-m03-ingest.mjs
+AFFLUXA_LIVE_STORE_TESTS=1 node scripts/live/smoke-m06-whatsapp.mjs
 ```
 
 ## What remains memory-first (ADR)

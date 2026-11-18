@@ -16,8 +16,25 @@ import {
   type WhatsAppSettingsPublic,
 } from '@affluxa/shared';
 import { createClient } from '@/lib/supabase/server';
+import { hasServiceRoleConfigured } from '@/lib/supabase/env';
 import { encryptSecret, decryptSecret } from '@/lib/integration/secret-crypto';
 import { getWhatsAppRuntimeStore } from './runtime-store';
+import {
+  dbAppendNotificationLog,
+  dbApplyProviderCallback,
+  dbClaimQueueBatch,
+  dbGetAffiliatePreference,
+  dbGetWhatsAppSettings,
+  dbListQueue,
+  dbListRules,
+  dbListTemplates,
+  dbSearchNotificationLogs,
+  dbUpdateQueueItem,
+  dbUpsertAffiliatePreference,
+  dbUpsertRule,
+  dbUpsertTemplate,
+  dbUpsertWhatsAppSettings,
+} from './supabase-whatsapp-repository';
 
 type ServiceResult<T> =
   | { ok: true; value: T }
@@ -46,6 +63,14 @@ async function writeAudit(
 export async function getWhatsAppSettings(): Promise<
   ServiceResult<WhatsAppSettingsPublic>
 > {
+  if (hasServiceRoleConfigured()) {
+    const live = await dbGetWhatsAppSettings();
+    if (live) {
+      const store = getWhatsAppRuntimeStore();
+      store.settings = live;
+      return { ok: true, value: toWhatsAppSettingsPublic(live) };
+    }
+  }
   const store = getWhatsAppRuntimeStore();
   const row = store.ensureSettings();
   return { ok: true, value: toWhatsAppSettingsPublic(row) };
@@ -84,6 +109,13 @@ export async function updateWhatsAppSettings(
     is_enabled: parsed.value.is_enabled,
     updated_at: now,
   };
+
+  if (hasServiceRoleConfigured()) {
+    const persisted = await dbUpsertWhatsAppSettings(store.settings);
+    if (!persisted.ok) {
+      return { ok: false, error: persisted.error, status: 500 };
+    }
+  }
 
   await writeAudit(actorId, 'whatsapp.settings.update', store.settings.id, {
     instance_id: parsed.value.instance_id,
@@ -131,6 +163,9 @@ export async function testWhatsAppConnection(
     last_error_redacted: result.ok ? null : result.error,
     updated_at: now,
   };
+  if (hasServiceRoleConfigured()) {
+    await dbUpsertWhatsAppSettings(store.settings);
+  }
   await writeAudit(actorId, 'whatsapp.connection_test', settings.id, {
     ok: result.ok,
   });
@@ -147,6 +182,14 @@ export async function testWhatsAppConnection(
 export async function listTemplates(): Promise<
   ServiceResult<NotificationTemplate[]>
 > {
+  if (hasServiceRoleConfigured()) {
+    const rows = await dbListTemplates();
+    if (rows.length) {
+      const store = getWhatsAppRuntimeStore();
+      for (const row of rows) store.templates.set(row.id, row);
+      return { ok: true, value: rows };
+    }
+  }
   const store = getWhatsAppRuntimeStore();
   return { ok: true, value: [...store.templates.values()] };
 }
@@ -187,6 +230,12 @@ export async function upsertTemplate(
       change_note: parsed.value.change_note ?? null,
       created_at: now,
     });
+    if (hasServiceRoleConfigured()) {
+      const persisted = await dbUpsertTemplate(updated);
+      if (!persisted.ok) {
+        return { ok: false, error: persisted.error, status: 500 };
+      }
+    }
     await writeAudit(actorId, 'whatsapp.template.update', templateId, {
       version,
     });
@@ -221,11 +270,25 @@ export async function upsertTemplate(
     change_note: parsed.value.change_note ?? 'initial',
     created_at: now,
   });
+  if (hasServiceRoleConfigured()) {
+    const persisted = await dbUpsertTemplate(created);
+    if (!persisted.ok) {
+      return { ok: false, error: persisted.error, status: 500 };
+    }
+  }
   await writeAudit(actorId, 'whatsapp.template.create', created.id, {});
   return { ok: true, value: created };
 }
 
 export async function listRules(): Promise<ServiceResult<NotificationRule[]>> {
+  if (hasServiceRoleConfigured()) {
+    const rows = await dbListRules();
+    if (rows.length) {
+      const store = getWhatsAppRuntimeStore();
+      for (const row of rows) store.rules.set(row.id, row);
+      return { ok: true, value: rows };
+    }
+  }
   const store = getWhatsAppRuntimeStore();
   return { ok: true, value: [...store.rules.values()] };
 }
@@ -238,6 +301,10 @@ export async function upsertRule(
   const parsed = validateNotificationRuleWrite(input);
   if (!parsed.ok) return { ok: false, error: parsed.error, status: 400 };
   const store = getWhatsAppRuntimeStore();
+  if (hasServiceRoleConfigured() && !store.templates.has(parsed.value.template_id)) {
+    const templates = await dbListTemplates();
+    for (const row of templates) store.templates.set(row.id, row);
+  }
   if (!store.templates.has(parsed.value.template_id)) {
     return { ok: false, error: 'template_id not found.', status: 400 };
   }
@@ -252,6 +319,12 @@ export async function upsertRule(
       updated_at: now,
     };
     store.rules.set(ruleId, updated);
+    if (hasServiceRoleConfigured()) {
+      const persisted = await dbUpsertRule(updated);
+      if (!persisted.ok) {
+        return { ok: false, error: persisted.error, status: 500 };
+      }
+    }
     await writeAudit(actorId, 'whatsapp.rule.update', ruleId, {});
     return { ok: true, value: updated };
   }
@@ -263,6 +336,12 @@ export async function upsertRule(
     updated_at: now,
   };
   store.rules.set(created.id, created);
+  if (hasServiceRoleConfigured()) {
+    const persisted = await dbUpsertRule(created);
+    if (!persisted.ok) {
+      return { ok: false, error: persisted.error, status: 500 };
+    }
+  }
   await writeAudit(actorId, 'whatsapp.rule.create', created.id, {});
   return { ok: true, value: created };
 }
@@ -281,7 +360,11 @@ export async function adminSetAffiliateNotification(
 ): Promise<ServiceResult<AffiliateNotificationSettings>> {
   const store = getWhatsAppRuntimeStore();
   const now = store.nowIso();
-  const current = store.preferences.get(affiliateId) ?? {
+  let current = store.preferences.get(affiliateId);
+  if (!current && hasServiceRoleConfigured()) {
+    current = (await dbGetAffiliatePreference(affiliateId)) ?? undefined;
+  }
+  current ??= {
     affiliate_id: affiliateId,
     whatsapp_enabled: false,
     whatsapp_number: null,
@@ -323,6 +406,12 @@ export async function adminSetAffiliateNotification(
     updated_at: now,
   };
   store.preferences.set(affiliateId, next);
+  if (hasServiceRoleConfigured()) {
+    const persisted = await dbUpsertAffiliatePreference(next);
+    if (!persisted.ok) {
+      return { ok: false, error: persisted.error, status: 500 };
+    }
+  }
   await writeAudit(actorId, 'whatsapp.affiliate_preference.update', affiliateId, {
     admin_suspended: next.admin_suspended,
     verification_status: next.verification_status,
@@ -343,8 +432,17 @@ export async function runWhatsAppWorker(
   }>
 > {
   const store = getWhatsAppRuntimeStore();
+  const live = hasServiceRoleConfigured();
+  if (live) {
+    const settingsLive = await dbGetWhatsAppSettings();
+    if (settingsLive) store.settings = settingsLive;
+    for (const row of await dbListTemplates()) store.templates.set(row.id, row);
+    for (const row of await dbListRules()) store.rules.set(row.id, row);
+  }
   const settings = store.ensureSettings();
-  const claimed = store.claimBatch(limit);
+  const claimed = live
+    ? await dbClaimQueueBatch(limit)
+    : store.claimBatch(limit);
   let accepted = 0;
   let skipped = 0;
   let failed = 0;
@@ -373,9 +471,13 @@ export async function runWhatsAppWorker(
   }
 
   for (const item of claimed) {
-    const prefs = item.affiliate_id
+    let prefs = item.affiliate_id
       ? store.preferences.get(item.affiliate_id) ?? null
       : null;
+    if (!prefs && item.affiliate_id && live) {
+      prefs = await dbGetAffiliatePreference(item.affiliate_id);
+      if (prefs) store.preferences.set(item.affiliate_id, prefs);
+    }
     const result = await processNotificationQueueItem({
       item,
       settings: prefs,
@@ -385,39 +487,48 @@ export async function runWhatsAppWorker(
       client,
     });
 
-    if (result.action === 'accepted') {
-      accepted += 1;
-      store.updateQueueItem(item.id, {
-        status: 'sent',
-        delivery_status: 'accepted',
-        provider_message_id: result.provider_message_id,
-        phone_redacted: result.phone_redacted,
-        rendered_body_redacted: result.rendered_body_redacted,
-        template_id: result.log.template_id,
-        rule_id:
-          [...store.rules.values()].find(
-            (r) => r.template_id === result.log.template_id,
-          )?.id ?? null,
-        last_error_redacted: null,
-      });
-    } else if (result.action === 'skipped') {
-      skipped += 1;
-      store.updateQueueItem(item.id, {
-        status: 'sent',
-        delivery_status: 'skipped',
-        last_error_redacted: result.reason,
-      });
+    const patch =
+      result.action === 'accepted'
+        ? {
+            status: 'sent' as const,
+            delivery_status: 'accepted' as const,
+            provider_message_id: result.provider_message_id,
+            phone_redacted: result.phone_redacted,
+            rendered_body_redacted: result.rendered_body_redacted,
+            template_id: result.log.template_id,
+            rule_id:
+              [...store.rules.values()].find(
+                (r) => r.template_id === result.log.template_id,
+              )?.id ?? null,
+            last_error_redacted: null,
+          }
+        : result.action === 'skipped'
+          ? {
+              status: 'sent' as const,
+              delivery_status: 'skipped' as const,
+              last_error_redacted: result.reason,
+            }
+          : {
+              status:
+                result.delivery_status === 'dead_letter'
+                  ? ('dead_letter' as const)
+                  : ('failed' as const),
+              delivery_status: result.delivery_status,
+              next_attempt_at: result.next_attempt_at ?? item.next_attempt_at,
+              last_error_redacted: result.error,
+            };
+
+    if (result.action === 'accepted') accepted += 1;
+    else if (result.action === 'skipped') skipped += 1;
+    else failed += 1;
+
+    if (live) {
+      await dbUpdateQueueItem(item.id, patch);
+      await dbAppendNotificationLog(result.log);
     } else {
-      failed += 1;
-      store.updateQueueItem(item.id, {
-        status:
-          result.delivery_status === 'dead_letter' ? 'dead_letter' : 'failed',
-        delivery_status: result.delivery_status,
-        next_attempt_at: result.next_attempt_at ?? item.next_attempt_at,
-        last_error_redacted: result.error,
-      });
+      store.updateQueueItem(item.id, patch);
+      store.appendLog(result.log);
     }
-    store.appendLog(result.log);
   }
 
   await writeAudit(actorId, 'whatsapp.worker.run', 'batch', {
@@ -448,11 +559,19 @@ export async function listNotificationLogs(filters: {
   to?: string;
   limit?: number;
 }) {
+  if (hasServiceRoleConfigured()) {
+    const rows = await dbSearchNotificationLogs(filters);
+    return { ok: true as const, value: rows };
+  }
   const store = getWhatsAppRuntimeStore();
   return { ok: true as const, value: store.searchLogs(filters) };
 }
 
 export async function listQueue(limit = 50) {
+  if (hasServiceRoleConfigured()) {
+    const rows = await dbListQueue(limit);
+    return { ok: true as const, value: rows };
+  }
   const store = getWhatsAppRuntimeStore();
   const rows = [...store.queue.values()]
     .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
@@ -465,6 +584,10 @@ export async function handleGreenApiWebhook(
   body: unknown,
 ): Promise<ServiceResult<{ action: string }>> {
   const store = getWhatsAppRuntimeStore();
+  if (hasServiceRoleConfigured()) {
+    const liveSettings = await dbGetWhatsAppSettings();
+    if (liveSettings) store.settings = liveSettings;
+  }
   const settings = store.ensureSettings();
   const provided = extractWebhookSecret(headers);
   if (
@@ -482,7 +605,7 @@ export async function handleGreenApiWebhook(
     return { ok: false, error: 'provider_message_id and status required', status: 400 };
   }
 
-  const result = store.applyProviderCallback({
+  const callbackInput = {
     provider_message_id,
     status_raw,
     provider_event_id: data.id
@@ -494,7 +617,17 @@ export async function handleGreenApiWebhook(
     occurred_at: data.timestamp
       ? new Date(Number(data.timestamp) * 1000).toISOString()
       : undefined,
-  });
+  };
+
+  if (hasServiceRoleConfigured()) {
+    const result = await dbApplyProviderCallback(callbackInput);
+    if (!result.ok) {
+      return { ok: false, error: result.error, status: 404 };
+    }
+    return { ok: true, value: { action: result.action } };
+  }
+
+  const result = store.applyProviderCallback(callbackInput);
 
   if (!result.ok) {
     return { ok: false, error: result.error, status: 404 };
