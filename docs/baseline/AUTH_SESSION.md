@@ -7,11 +7,12 @@
 - Server actions: sign-in, sign-out, password reset request, password update
 - `requireAdminSession()` enforces authenticated **admin/super_admin** active profiles
 
-## Affiliate (Expo portal foundation)
+## Affiliate (Expo portal — M05)
 - Session gate in `apps/affiliate/src/lib/session.ts` allows only active `affiliate` roles with `affiliate_id`
 - Admins are rejected from the affiliate surface
 - Public routes: `/login`, `/reset-password`
-- Expo UI shell is completed in M01.7/M05; auth client + gate ship here
+- Authenticated routing via `resolveAffiliateRoute` + `AffiliateShell` (Dashboard, Postbacks, Links, Notifications, Invoices, Profile)
+- BFF auth: `requireAffiliateSession()` / `requireAffiliatePermission()` on `/api/affiliate/*`
 
 ## Failure handling
 - Missing Supabase env redirects admin users to login with a controlled error

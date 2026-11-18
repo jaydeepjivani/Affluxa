@@ -17,12 +17,38 @@
 | ADR-013 | Greenfield monorepo uses pnpm workspaces with `apps/admin` (Next.js), `apps/affiliate` (Expo), `packages/*`, and `supabase/migrations`. | Approved (M01.1 baseline) |
 | ADR-014 | Integration API and rotator redirect initially ship as trusted server routes colocated with the backend/admin deployment; may split later for scale. | Approved (provisional M01.1) |
 | ADR-015 | Affiliate v1 ships as Expo native app; Expo web is out of scope unless separately approved. | Approved (provisional M01.1) |
+| ADR-016 | CI4 integration API authenticates with per-integration HMAC-SHA256 (`timestamp.requestId.rawBody`), not bearer tokens in production. | Approved (M09) |
+| ADR-017 | Canonical lead projection (`leads` + history) is introduced in M09 for sync; M03 consumes/extends it for admin UX. Affiliates never SELECT lead tables. | Approved (M09) |
+| ADR-018 | Integration secrets are shown once at issuance, stored encrypted (`AFFLUXA_CREDENTIAL_ENCRYPTION_KEY`) + hashed; revoked keys fail immediately. | Approved (M09) |
+| ADR-019 | Local/CI without live Supabase may use an in-process integration store for admin+ingest; production persists via migrations/service role. | Approved (M09; environmental) |
+| ADR-020 | Admin lead list/detail reads the M09 `leads` projection; M03 extends with filter logs, tracking-link generations and postback config/logs. | Approved (M03) |
+| ADR-021 | Tracking-link `affiliate_id`/`campaign_id` are locked server-side; client extras cannot retarget attribution. | Approved (M03.5) |
+| ADR-022 | Postback URL templates are https-only with SSRF/private-host rejection; secrets never returned after write; dispatch retries are idempotent. | Approved (M03.6/M03.7) |
+| ADR-023 | Until M05, affiliate postback/link self-service is deferred; admin manages postbacks/tracking links via `leads.manage`. | Approved (M03; provisional) |
+| ADR-024 | Rotator destination selection uses Smooth Weighted Round Robin with persisted per-destination `current_weight`. | Approved (M04.4) |
+| ADR-025 | Rotator destination macros are an allow-list; unknown macros fail closed; rendered values are URL-encoded. | Approved (M04.2) |
+| ADR-026 | Local/CI rotator runtime may use in-memory `RotatorMemoryStore` when live Supabase is unavailable; production uses migrations + service role for redirects/caps (extends ADR-019). | Approved (M04; environmental) |
+| ADR-027 | Public rotator redirects are served at `/r/{slug}` without admin session cookies; destination URLs must remain https-only. | Approved (M04.3/M04.8) |
+| ADR-028 | Affiliates may manage their own postback configs and read own redacted delivery logs via `/api/affiliate/postbacks*`; cross-affiliate access remains forbidden. Supersedes ADR-023 deferral. | Approved (M05.4) |
+| ADR-029 | Affiliate portal BFF lives under admin deployment `/api/affiliate/*` with `requireAffiliateSession`; Expo client never receives service-role keys or lead-detail payloads. | Approved (M05) |
+| ADR-030 | Affiliate dashboard metrics are aggregate-only (SECURITY DEFINER RPC + shared aggregators); affiliates never SELECT `leads` or receive `fields`/customer PII. | Approved (M05.2) |
+| ADR-031 | WhatsApp template macros are an allow-list without customer PII macros by default; unknown macros fail closed. | Approved (M06.3) |
+| ADR-032 | Local/CI WhatsApp runtime may use in-memory `WhatsAppMemoryStore` when live Supabase is unavailable; production uses M06 migrations + service role (extends ADR-019). | Approved (M06; environmental) |
+| ADR-033 | GREEN-API webhooks authenticate with a shared secret (`X-Green-Api-Secret` or `Authorization: Bearer`); delivery statuses are `accepted` (API accept) ≠ `sent`/`delivered`/`read`/`failed`, with callback dedupe on `(provider_message_id, provider_event_id)`. | Approved (M06.6) |
+| ADR-034 | Settlement currency precision is 2 decimal places (matching `lead_payout_history`); amounts round half-up to 2 dp at generation/approval while invoice columns remain `numeric(18,4)`. | Approved (M07.1) |
+| ADR-035 | Generated settlement statement (`affiliate_invoices`) and affiliate-uploaded tax invoice (`affiliate_invoice_documents`) are separate artifacts. Monthly periods use calendar months in configured IANA timezone; unique references `INV-YYYYMM-####`; duplicate period generation is skipped unless force-regenerate on draft/awaiting_upload. | Approved (M07.1/M07.2) |
+| ADR-036 | Admin finance APIs require `invoices.manage`; affiliates remain owner-scoped via `affiliate.invoices.*` and RLS. Payment transitions append `invoice_payment_history`. | Approved (M07.4/M07.5) |
+| ADR-037 | Local/CI finance runtime may use in-memory `FinanceMemoryStore` when live Supabase is unavailable; production uses M07 migrations + service-role ledger aggregation (extends ADR-019). | Approved (M07; environmental) |
+| ADR-038 | Reporting metrics use a single catalog (`REPORTING_METRIC_CATALOG`) with timezone-aware period bounds and sell rate = sold/accepted (null-safe). | Approved (M08.1) |
+| ADR-039 | Admin reports require `reports.read` / `reports.export`; affiliates may only read/export own aggregates — never lead rows, finance admin reports, or audit logs. | Approved (M08.2/M08.3/M08.6) |
+| ADR-040 | CSV exports only in v1; scheduled reports are **not** approved (`SCHEDULED_REPORTS_APPROVED=false`) until product owner enables them. | Approved (M08.6) |
+| ADR-041 | Audit explorer redacts sensitive metadata; retention target 365 days; append-only for authenticated roles (service-role retention jobs only). | Approved (M08.7) |
+| ADR-042 | Local/CI analytics may aggregate in-memory lead/rotator/WhatsApp/finance stores when live Supabase is unavailable (extends ADR-019/026/032/037). | Approved (M08; environmental) |
 
 ## Decisions requiring technical confirmation during implementation
-- Final canonical status vocabulary and mapping from CI4.
-- Final currency precision and payout ledger semantics.
 - Exact hosting/runtime for the integration API and redirect engine (provider confirmation; ADR-014 is provisional).
-- GREEN-API webhook authentication and supported delivery status semantics.
-- Data retention, PII minimization and legal requirements.
-- Whether affiliate postback configuration is editable by affiliate or admin-only per campaign.
+- Data retention beyond audit 365-day target, PII minimization and legal requirements.
 - Supabase project credentials / staging access for live migration and Auth E2E verification.
+- Production worker hosting (cron vs dedicated worker process) for `claim_notification_queue_batch` (ADR-014 provisional).
+- Live private invoice storage bucket provisioning and signed-URL TTL policy (path contract shipped in M07).
+- Whether to approve scheduled report delivery (email/storage) after M08 CSV exports.

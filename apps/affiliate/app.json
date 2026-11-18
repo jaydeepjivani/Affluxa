@@ -1,0 +1,18 @@
+{
+  "expo": {
+    "name": "AFFLUXA Affiliate",
+    "slug": "affluxa-affiliate",
+    "scheme": "affluxa",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "platforms": ["ios", "android"],
+    "plugins": [],
+    "extra": {
+      "affluxa": {
+        "expoWeb": "out_of_scope",
+        "apiBaseEnv": "EXPO_PUBLIC_API_BASE_URL"
+      }
+    }
+  }
+}

@@ -20,7 +20,7 @@ These require product/ops confirmation; they do **not** block M01.1 documentatio
 | Status vocabulary | Final CI4 → AFFLUXA status map | M09 / M03 |
 | Currency / ledger | Precision and payout ledger semantics | M07 / M08 |
 | Hosting | Exact runtime for integration API + redirect engine | M01.3+ ops, M04, M09 |
-| GREEN-API | Webhook auth and delivery status semantics | M06 |
+| GREEN-API | Webhook auth and delivery status semantics | M06 — resolved by ADR-033; retention/legal still open |
 | Retention / PII | Legal retention and deletion policy | All modules |
 | Postbacks | Affiliate-editable vs admin-only per campaign | M03 / M05 |
 | Supabase access | Provide project URL + service role (secret store) for staging | M01.2+ live verification |
