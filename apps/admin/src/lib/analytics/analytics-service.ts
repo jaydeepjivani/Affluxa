@@ -38,6 +38,7 @@ import { getFinanceRuntimeStore } from '@/lib/finance/runtime-store';
 import { getWhatsAppRuntimeStore } from '@/lib/whatsapp/runtime-store';
 import { getAffiliatePortalStore } from '@/lib/affiliate-portal/portal-runtime-store';
 import { getRuntimeIntegrationStore } from '@/lib/integration/runtime-store';
+import { hasServiceRoleConfigured } from '@/lib/supabase/env';
 import { createServiceClient } from '@/lib/supabase/service';
 
 type ServiceResult<T> =
@@ -53,6 +54,7 @@ function resolvePeriod(raw: string | null | undefined): AffiliateMetricPeriod {
  * Falls back to integration/runtime memory leads (ADR-042).
  */
 export async function hydrateLeadsForAnalytics(): Promise<'db' | 'memory'> {
+  if (!hasServiceRoleConfigured()) return 'memory';
   try {
     const supabase = createServiceClient();
     const { data, error } = await supabase
