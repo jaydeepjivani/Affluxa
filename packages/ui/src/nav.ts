@@ -39,7 +39,10 @@ export const ADMIN_NAV_GROUPS: readonly NavGroup[] = [
   { label: 'Traffic', items: pick('/leads', '/rotators', '/tracking-links', '/postbacks') },
   { label: 'Messaging', items: pick('/whatsapp', '/notification-logs') },
   { label: 'Finance', items: pick('/invoices', '/payments') },
-  { label: 'Platform', items: pick('/integrations', '/system', '/audit-logs') },
+  {
+    label: 'Platform',
+    items: pick('/integrations', '/platform-links', '/system', '/audit-logs'),
+  },
 ];
 
 /** True when `href` is the current page or one of its children (e.g. /campaigns/123). */
