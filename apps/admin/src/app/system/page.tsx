@@ -1,5 +1,4 @@
 import { redirect } from 'next/navigation';
-import { AdminShell } from '@affluxa/ui';
 import {
   DEFAULT_SYSTEM_SETTINGS,
   roleHasPermission,
@@ -7,16 +6,14 @@ import {
   type BrandingThemeColors,
   type SystemSettings,
 } from '@affluxa/shared';
-import { signOut } from '@/app/auth/actions';
 import { requirePermission } from '@/lib/auth/authorize';
 import { listAuditLogs } from '@/lib/audit/audit-service';
 import { getBrandingTheme } from '@/lib/system/branding-admin';
 import { getSystemSettings } from '@/lib/system/settings-service';
 import type { SystemAssetView, SystemHistoryEntry } from '@/lib/system/system-config-view';
 import { createClient } from '@/lib/supabase/server';
-import { ClearTheme, ClearThemeToggle } from '@/components/clear-theme';
+import { ClearAdminShell } from '@/components/clear-admin-shell';
 import { SystemConfigEditor } from '@/components/system-config-editor';
-import styles from './system.module.css';
 
 const SAVED_MESSAGE: Record<string, { text: string; kind: 'settings' | 'branding' }> = {
   settings: { text: 'System settings saved.', kind: 'settings' },
@@ -151,29 +148,13 @@ export function SystemConfigurationScreen({
     }
   };
   return (
-    <ClearTheme className={styles.shell}>
-      <AdminShell
-        brand={settings.system_name || 'Affluxa'}
-        activeHref="/system"
-        user={{ name: userName, detail: role }}
-        topbar={
-          <span className={styles.topbarCrumb}>
-            Platform<span aria-hidden="true">/</span>
-            <b>System configuration</b>
-          </span>
-        }
-        topbarActions={
-          <>
-            <ClearThemeToggle />
-            <form action={signOut}>
-              <button type="submit" className={styles.signOut}>
-                Sign out
-              </button>
-            </form>
-          </>
-        }
-      >
-        <SystemConfigEditor
+    <ClearAdminShell
+      brand={settings.system_name}
+      activeHref="/system"
+      user={{ name: userName, detail: role }}
+      crumbs={[{ label: 'Platform' }, { label: 'System configuration' }]}
+    >
+      <SystemConfigEditor
           settings={settings}
           branding={branding}
           assets={assets}
@@ -186,7 +167,6 @@ export function SystemConfigurationScreen({
           saved={saved}
           savedKey={savedKey}
         />
-      </AdminShell>
-    </ClearTheme>
+    </ClearAdminShell>
   );
 }

@@ -1,85 +1,158 @@
-import { Button, TextField } from '@affluxa/ui';
-import type { AffiliateAdminRecord } from '@affluxa/shared';
+'use client';
 
+import Link from 'next/link';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useFormStatus } from 'react-dom';
+import type { AffiliateAdminRecord } from '@affluxa/shared';
+import styles from '@/app/affiliates/affiliates.module.css';
+
+type Values = {
+  name: string;
+  legal_name: string;
+  company_email: string;
+  company_address: string;
+  primary_contact_name: string;
+  external_affiliate_id: string;
+  status: string;
+  internal_notes: string;
+};
+
+function initialValues(affiliate?: AffiliateAdminRecord): Values {
+  return {
+    name: affiliate?.name ?? '',
+    legal_name: affiliate?.legal_name ?? '',
+    company_email: affiliate?.company_email ?? '',
+    company_address: affiliate?.company_address ?? '',
+    primary_contact_name: affiliate?.primary_contact_name ?? '',
+    external_affiliate_id: affiliate?.external_affiliate_id ?? '',
+    status: affiliate?.status ?? 'active',
+    internal_notes: affiliate?.internal_notes ?? '',
+  };
+}
+
+function SubmitButton({ label }: { label: string }) {
+  const { pending } = useFormStatus();
+  return (
+    <button type="submit" className={styles.btnPrimary} disabled={pending} aria-busy={pending || undefined}>
+      {pending ? 'Saving…' : label}
+    </button>
+  );
+}
+
+/**
+ * Company details form for create and edit. Field names match
+ * createAffiliateAction / updateAffiliateAction exactly.
+ */
 export function AffiliateForm({
   action,
   affiliate,
   submitLabel,
+  cancelHref,
+  footerNote,
 }: {
   action: (formData: FormData) => Promise<void>;
   affiliate?: AffiliateAdminRecord;
   submitLabel: string;
+  /** New-affiliate form: a Cancel link instead of Discard. */
+  cancelHref?: string;
+  footerNote?: ReactNode;
 }) {
+  const [saved] = useState(() => initialValues(affiliate));
+  const [values, setValues] = useState(saved);
+  const [submitting, setSubmitting] = useState(false);
+  const dirty = (Object.keys(saved) as Array<keyof Values>).some((key) => saved[key] !== values[key]);
+  const editing = Boolean(affiliate);
+
+  // Warn before leaving with unsaved edits (not while the form is submitting).
+  useEffect(() => {
+    if (!editing || !dirty || submitting) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [editing, dirty, submitting]);
+
+  const bind = (key: keyof Values) => ({
+    name: key,
+    id: `aff-${key}`,
+    value: values[key],
+    onChange: (event: { target: { value: string } }) =>
+      setValues((current) => ({ ...current, [key]: event.target.value })),
+  });
+
   return (
-    <form
-      action={action}
-      style={{ display: 'grid', gap: '0.85rem', maxWidth: '36rem' }}
-    >
+    <form action={action} className={styles.card} onSubmit={() => setSubmitting(true)}>
+      <div className={styles.cardHead}>
+        <h2 className={styles.cardTitle}>Company details</h2>
+        {editing && dirty ? <span className={styles.dirty}>Unsaved changes</span> : <span className={styles.cardNote}>* required</span>}
+      </div>
       {affiliate ? <input type="hidden" name="id" value={affiliate.id} /> : null}
-      <TextField
-        label="Company name"
-        name="name"
-        required
-        defaultValue={affiliate?.name ?? ''}
-      />
-      <TextField
-        label="Legal name"
-        name="legal_name"
-        defaultValue={affiliate?.legal_name ?? ''}
-      />
-      <TextField
-        label="Company email"
-        name="company_email"
-        type="email"
-        defaultValue={affiliate?.company_email ?? ''}
-      />
-      <TextField
-        label="Company address"
-        name="company_address"
-        defaultValue={affiliate?.company_address ?? ''}
-      />
-      <TextField
-        label="Primary contact"
-        name="primary_contact_name"
-        defaultValue={affiliate?.primary_contact_name ?? ''}
-      />
-      <TextField
-        label="External affiliate ID"
-        name="external_affiliate_id"
-        defaultValue={affiliate?.external_affiliate_id ?? ''}
-      />
-      <label style={{ display: 'grid', gap: '0.35rem' }}>
-        <span>Status</span>
-        <select
-          name="status"
-          defaultValue={affiliate?.status ?? 'active'}
-          style={{
-            font: 'inherit',
-            border: '1px solid var(--affluxa-color-border)',
-            borderRadius: 'var(--affluxa-radius)',
-            padding: '0.65rem 0.75rem',
-          }}
-        >
-          <option value="active">Active</option>
-          <option value="suspended">Suspended</option>
-          <option value="inactive">Inactive</option>
-        </select>
-      </label>
-      <label style={{ display: 'grid', gap: '0.35rem' }}>
-        <span>Internal notes (admin only)</span>
-        <textarea
-          name="internal_notes"
-          rows={4}
-          defaultValue={affiliate?.internal_notes ?? ''}
-          style={{
-            font: 'inherit',
-            border: '1px solid var(--affluxa-color-border)',
-            borderRadius: 'var(--affluxa-radius)',
-            padding: '0.65rem 0.75rem',
-          }}
-        />
-      </label>
-      <Button type="submit">{submitLabel}</Button>
+      <div className={styles.grid2}>
+        <label className={styles.field} htmlFor="aff-name">
+          Company name *
+          <input {...bind('name')} className={styles.input} required placeholder={editing ? undefined : 'Trading name'} />
+        </label>
+        <label className={styles.field} htmlFor="aff-legal_name">
+          Legal name
+          <input {...bind('legal_name')} className={styles.input} placeholder={editing ? undefined : 'Registered company name'} />
+        </label>
+        <label className={styles.field} htmlFor="aff-company_email">
+          Company email
+          <input {...bind('company_email')} type="email" className={styles.input} placeholder={editing ? undefined : 'ops@company.com'} />
+        </label>
+        <label className={styles.field} htmlFor="aff-primary_contact_name">
+          Primary contact
+          <input {...bind('primary_contact_name')} className={styles.input} />
+        </label>
+        <label className={`${styles.field} ${styles.span2}`} htmlFor="aff-company_address">
+          Company address
+          <input {...bind('company_address')} className={styles.input} />
+        </label>
+        <label className={styles.field} htmlFor="aff-external_affiliate_id">
+          External affiliate ID
+          <input
+            {...bind('external_affiliate_id')}
+            className={`${styles.input} ${styles.inputMono}`}
+            placeholder={editing ? undefined : 'e.g. NW-1042'}
+            aria-describedby="aff-external-hint"
+          />
+          <span id="aff-external-hint" className={styles.fieldHint}>
+            Must be unique · used for CI4 mapping
+          </span>
+        </label>
+        <label className={styles.field} htmlFor="aff-status">
+          Status
+          <select {...bind('status')} className={styles.input}>
+            <option value="active">Active</option>
+            <option value="suspended">Suspended</option>
+            <option value="inactive">Inactive</option>
+          </select>
+        </label>
+        <label className={`${styles.field} ${styles.span2}`} htmlFor="aff-internal_notes">
+          <span className={styles.fieldLabel}>
+            Internal notes (admin only)
+            <span className={styles.adminTag} aria-hidden="true">
+              ADMIN ONLY
+            </span>
+            <span className={styles.fieldHint}>never visible to affiliates</span>
+          </span>
+          <textarea {...bind('internal_notes')} rows={4} className={`${styles.input} ${styles.textarea}`} />
+        </label>
+      </div>
+      <div className={styles.formFoot}>
+        <SubmitButton label={submitLabel} />
+        {cancelHref ? (
+          <Link href={cancelHref} className={styles.btn}>
+            Cancel
+          </Link>
+        ) : (
+          <button type="button" className={styles.btn} onClick={() => setValues(saved)} disabled={!dirty}>
+            Discard
+          </button>
+        )}
+        {footerNote ? <span className={`${styles.note} ${styles.pushRight}`}>{footerNote}</span> : null}
+      </div>
     </form>
   );
 }

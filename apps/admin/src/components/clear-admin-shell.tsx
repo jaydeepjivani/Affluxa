@@ -1,0 +1,67 @@
+import { Fragment, type ReactNode } from 'react';
+import { AdminShell } from '@affluxa/ui';
+import { signOut } from '@/app/auth/actions';
+import styles from '@/app/clear-shell.module.css';
+import { ClearTheme, ClearThemeToggle } from './clear-theme';
+
+export type Crumb = { label: string; href?: string };
+
+/**
+ * AdminShell in the "Clear+" style: scoped tokens, light/dark toggle,
+ * breadcrumb topbar and sign out. Navigation, grouping and responsiveness
+ * still come from the shared AdminShell.
+ */
+export function ClearAdminShell({
+  activeHref,
+  user,
+  brand,
+  crumbs,
+  children,
+}: {
+  activeHref: string;
+  user: { name: string; detail?: string };
+  brand?: string;
+  crumbs: Crumb[];
+  children: ReactNode;
+}) {
+  return (
+    <ClearTheme className={styles.shell}>
+      <AdminShell
+        brand={brand || 'Affluxa'}
+        activeHref={activeHref}
+        user={user}
+        topbar={
+          <nav aria-label="Breadcrumb" className={styles.topbarCrumb}>
+            {crumbs.map((crumb, index) => {
+              const last = index === crumbs.length - 1;
+              return (
+                <Fragment key={`${crumb.label}-${index}`}>
+                  {index > 0 ? <span aria-hidden="true">/</span> : null}
+                  {last ? (
+                    <b aria-current="page">{crumb.label}</b>
+                  ) : crumb.href ? (
+                    <a href={crumb.href}>{crumb.label}</a>
+                  ) : (
+                    crumb.label
+                  )}
+                </Fragment>
+              );
+            })}
+          </nav>
+        }
+        topbarActions={
+          <>
+            <ClearThemeToggle />
+            <form action={signOut}>
+              <button type="submit" className={styles.signOut}>
+                Sign out
+              </button>
+            </form>
+          </>
+        }
+      >
+        {children}
+      </AdminShell>
+    </ClearTheme>
+  );
+}
