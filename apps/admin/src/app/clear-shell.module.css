@@ -1,0 +1,171 @@
+/*
+ * "Clear+" restyle of the shared AdminShell. Scoped under .shell, so only pages
+ * rendered through ClearAdminShell (components/clear-admin-shell.tsx) change.
+ */
+.shell :global(.afx-admin) {
+  grid-template-columns: 256px minmax(0, 1fr);
+  background: var(--p-bg);
+}
+
+.shell :global(.afx-sidebar) {
+  background: var(--p-bg);
+  color: var(--p-ink);
+  border-right: 1px solid var(--p-line);
+  padding: 24px 14px 18px;
+  gap: 18px;
+}
+
+.shell :global(.afx-brand) {
+  color: var(--p-ink);
+}
+
+.shell :global(.afx-brand-name) {
+  font-family: var(--font-sans-stack);
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.shell :global(.afx-sidebar .afx-mark-sun) {
+  fill: var(--p-acc);
+}
+
+.shell :global(.afx-sidebar .afx-mark-ground) {
+  fill: var(--p-soft);
+}
+
+.shell :global(.afx-sidebar .afx-mark-line) {
+  fill: var(--p-ink);
+}
+
+.shell :global(.afx-sidenav) {
+  gap: 12px;
+}
+
+.shell :global(.afx-sidenav-heading) {
+  padding: 0 10px 4px;
+  margin: 0;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--p-mute);
+}
+
+.shell :global(.afx-sidenav ul) {
+  gap: 1px;
+}
+
+.shell :global(.afx-sidenav-link) {
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: var(--p-ink);
+  font-weight: 500;
+}
+
+.shell :global(.afx-sidenav-link:hover) {
+  background: var(--p-card);
+}
+
+.shell :global(.afx-sidenav-link.is-active) {
+  background: var(--p-soft);
+  color: var(--p-acc);
+  font-weight: 700;
+  box-shadow: none;
+}
+
+.shell :global(.afx-sidebar-foot) {
+  background: transparent;
+  border-top: 1px solid var(--p-line);
+  border-radius: 0;
+  padding: 12px 10px 0;
+}
+
+.shell :global(.afx-sidebar-foot small) {
+  color: var(--p-mute);
+}
+
+.shell :global(.afx-avatar) {
+  width: 34px;
+  height: 34px;
+  background: var(--p-soft);
+  color: var(--p-acc);
+  font-size: 12px;
+}
+
+.shell :global(.afx-topbar) {
+  min-height: 64px;
+  padding: 12px 44px;
+  background: var(--p-bg);
+  border-bottom-color: var(--p-line);
+}
+
+.shell :global(.afx-topbar-title) {
+  font-weight: 500;
+  color: var(--p-mute);
+  font-size: 13px;
+}
+
+.shell :global(.afx-content) {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 24px 44px 44px;
+  max-width: none;
+}
+
+.topbarCrumb b {
+  color: var(--p-ink);
+}
+
+.topbarCrumb span {
+  opacity: 0.5;
+  margin: 0 4px;
+}
+
+.signOut {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--p-line);
+  background: var(--p-card);
+  color: var(--p-ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.signOut:hover {
+  border-color: var(--p-line-strong);
+}
+
+@media (max-width: 960px) {
+  .shell :global(.afx-admin) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .shell :global(.afx-sidebar) {
+    border-right: 0;
+    border-bottom: 1px solid var(--p-line);
+    padding: 16px;
+  }
+
+  .shell :global(.afx-topbar) {
+    padding: 10px 16px;
+  }
+
+  .shell :global(.afx-content) {
+    padding: 18px 16px 40px;
+    gap: 14px;
+  }
+}
+
+.shell .topbarCrumb a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.shell .topbarCrumb a:hover {
+  color: var(--p-ink);
+}

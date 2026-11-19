@@ -1,19 +1,37 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { AdminShell, ErrorState, PageHeader } from '@affluxa/ui';
 import { requirePermission } from '@/lib/auth/authorize';
+import { loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { AffiliateForm } from '@/components/affiliate-form';
+import { ClearAdminShell } from '@/components/clear-admin-shell';
+import styles from '../affiliates.module.css';
 import { createAffiliateAction } from '../actions';
 
 type SearchParams = Promise<{ error?: string }>;
+
+const NEXT_STEPS = [
+  {
+    title: 'Invite portal users',
+    detail: 'From the affiliate page. Users get the affiliate role and see only their own aggregates.',
+  },
+  {
+    title: 'Assign campaigns',
+    detail: 'Partners → Assignments links the affiliate to campaigns and payouts.',
+  },
+  {
+    title: 'Set up postbacks',
+    detail: 'Traffic → Postbacks so the affiliate receives sold-lead events.',
+  },
+];
 
 export default async function NewAffiliatePage({
   searchParams,
 }: {
   searchParams: SearchParams;
 }) {
+  let profile;
   try {
-    await requirePermission('affiliates.manage');
+    profile = await requirePermission('affiliates.manage');
   } catch (error) {
     const message = error instanceof Error ? error.message : 'UNAUTHENTICATED';
     if (message === 'UNAUTHENTICATED' || message === 'PROFILE_REQUIRED') {
@@ -22,19 +40,69 @@ export default async function NewAffiliatePage({
     redirect('/login?error=forbidden');
   }
 
-  const params = await searchParams;
+  const [params, locale] = await Promise.all([searchParams, loadAdminLocale()]);
 
   return (
-    <AdminShell>
-      <PageHeader
-        title="New affiliate"
-        description="Create an affiliate company record. Invite portal users after creation."
-        actions={<Link href="/affiliates">Back to list</Link>}
-      />
-      {params.error ? (
-        <ErrorState title="Could not create affiliate" detail={params.error} />
-      ) : null}
-      <AffiliateForm action={createAffiliateAction} submitLabel="Create affiliate" />
-    </AdminShell>
+    <NewAffiliateScreen
+      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role }}
+      brand={locale.brand}
+      error={params.error}
+    />
+  );
+}
+
+export function NewAffiliateScreen({
+  user,
+  brand,
+  error,
+}: {
+  user: { name: string; detail?: string };
+  brand: string;
+  error?: string;
+}) {
+  return (
+    <ClearAdminShell
+      brand={brand}
+      activeHref="/affiliates"
+      user={user}
+      crumbs={[{ label: 'Partners' }, { label: 'Affiliates', href: '/affiliates' }, { label: 'New affiliate' }]}
+    >
+      <div className={styles.page}>
+        <Link href="/affiliates" className={styles.back}>
+          ← Back to list
+        </Link>
+        <header className={styles.headerText}>
+          <h1 className={styles.title}>New affiliate</h1>
+          <p className={styles.lede}>Create an affiliate company record. Invite portal users after creation.</p>
+        </header>
+        {error ? (
+          <div className={`${styles.banner} ${styles.bannerBad}`} role="alert">
+            <b>Could not create affiliate</b>
+            <span>{error}</span>
+          </div>
+        ) : null}
+        <div className={styles.split}>
+          <AffiliateForm action={createAffiliateAction} submitLabel="Create affiliate" cancelHref="/affiliates" />
+          <section className={styles.card} aria-labelledby="aff-next-title">
+            <h2 className={styles.cardTitle} id="aff-next-title">
+              After you create it
+            </h2>
+            <ol className={styles.steps}>
+              {NEXT_STEPS.map((step, index) => (
+                <li key={step.title} className={styles.step}>
+                  <span className={styles.stepNum} aria-hidden="true">
+                    {index + 1}
+                  </span>
+                  <span className={styles.stepText}>
+                    <b>{step.title}</b>
+                    <span>{step.detail}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </section>
+        </div>
+      </div>
+    </ClearAdminShell>
   );
 }
