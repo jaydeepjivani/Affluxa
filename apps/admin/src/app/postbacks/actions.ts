@@ -33,7 +33,7 @@ export async function createPostbackAction(formData: FormData) {
   );
 
   if (!result.ok) {
-    redirect(`/postbacks?error=${encodeURIComponent(result.error)}`);
+    redirect(`/postbacks/new?error=${encodeURIComponent(result.error)}`);
   }
   redirect('/postbacks?saved=1');
 }
@@ -63,7 +63,9 @@ export async function dispatchPostbackAction(formData: FormData) {
   });
 
   if (!result.ok) {
-    redirect(`/postbacks?error=${encodeURIComponent(result.error)}`);
+    redirect(`/postbacks/dispatch?error=${encodeURIComponent(result.error)}`);
   }
-  redirect(`/postbacks?dispatched=1&outcome=${encodeURIComponent(result.value.outcome)}`);
+  redirect(
+    `/postbacks/dispatch?dispatched=1&outcome=${encodeURIComponent(result.value.outcome)}`,
+  );
 }

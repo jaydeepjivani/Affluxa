@@ -26,7 +26,7 @@ export async function createTrackingLinkAction(formData: FormData) {
 
   const result = await generateTrackingLink(payload, profile.id);
   if (!result.ok) {
-    redirect(`/tracking-links?error=${encodeURIComponent(result.error)}`);
+    redirect(`/tracking-links/new?error=${encodeURIComponent(result.error)}`);
   }
   redirect(
     `/tracking-links?saved=1&click_id=${encodeURIComponent(result.value.click_id)}`,
