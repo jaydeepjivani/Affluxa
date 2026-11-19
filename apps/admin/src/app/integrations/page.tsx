@@ -63,6 +63,8 @@ export default async function IntegrationsPage({
         description="CI4 lead ingestion credentials and mappings."
         actions={
           <>
+            <Link href="/integrations/webhook">CI4 webhook API</Link>
+            {' · '}
             <Link href="/integrations/request-logs">Recent request logs</Link>
             {' · '}
             <Link href="/integrations/new">

@@ -126,9 +126,16 @@ export default async function IntegrationDetailPage({ params, searchParams }: Pa
         title={integration.value.name}
         description={`Slug ${integration.value.slug} · ${integration.value.status}`}
         actions={
-          <Link href="/integrations">
-            <Button type="button">Back</Button>
-          </Link>
+          <>
+            <Link href="/integrations/webhook">
+              <Button type="button" variant="secondary">
+                CI4 webhook API
+              </Button>
+            </Link>{' '}
+            <Link href="/integrations">
+              <Button type="button">Back</Button>
+            </Link>
+          </>
         }
       />
 

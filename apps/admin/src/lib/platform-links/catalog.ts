@@ -94,6 +94,7 @@ export const NEW_PLATFORM_PATHS = [
   '/postbacks/logs',
   '/tracking-links/new',
   '/integrations/request-logs',
+  '/integrations/webhook',
 ] as const;
 
 export type PlatformLinkSection = PlatformModule & {
@@ -321,6 +322,7 @@ function nameForPath(path: string): string {
   if (path === '/postbacks/logs') return 'Dispatch logs';
   if (path === '/tracking-links/new') return 'Create tracking link';
   if (path === '/integrations/request-logs') return 'Recent request logs';
+  if (path === '/integrations/webhook') return 'CI4 webhook API';
   if (path === '/postbacks') return 'Configured postbacks';
   const parts = path.split('/').filter(Boolean);
   const start = parts[0] === 'api' ? 1 : 0;
