@@ -1,0 +1,112 @@
+/*
+ * "Clear+" (design option 4a) theme scope for the redesigned auth and system pages.
+ * Tokens are scoped to `.theme` so no other page is affected. The Sunset token
+ * names read by @affluxa/ui components are remapped inside the scope, so shared
+ * primitives (AdminShell, Button, Badge…) pick up the Clear+ palette here only.
+ */
+.theme {
+  --p-bg: #f6f5f2;
+  --p-card: #ffffff;
+  --p-ink: #18181b;
+  --p-mute: #67676f;
+  --p-line: rgba(0, 0, 0, 0.08);
+  --p-line-strong: rgba(0, 0, 0, 0.16);
+  --p-acc: oklch(0.52 0.2 275);
+  --p-acc-hover: oklch(0.47 0.2 275);
+  --p-soft: oklch(0.94 0.035 275);
+  --p-ok: oklch(0.55 0.13 155);
+  --p-warn: oklch(0.55 0.13 65);
+  --p-bad: oklch(0.55 0.19 25);
+  --p-badsoft: oklch(0.93 0.04 25);
+  --p-on-acc: #ffffff;
+  --p-shadow: 0 30px 70px rgba(0, 0, 0, 0.18);
+
+  /* Sunset names used by @affluxa/ui, remapped to Clear+ inside this scope. */
+  --paper: var(--p-bg);
+  --surface: var(--p-card);
+  --surface-sunk: var(--p-bg);
+  --ink: var(--p-ink);
+  --ink-muted: var(--p-mute);
+  --ink-subtle: var(--p-mute);
+  --line: var(--p-line);
+  --line-strong: var(--p-line-strong);
+  --coral: var(--p-acc);
+  --coral-hover: var(--p-acc-hover);
+  --coral-strong: var(--p-acc);
+  --coral-soft: var(--p-soft);
+  --coral-wash: color-mix(in oklch, var(--p-acc) 5%, transparent);
+  --on-coral: var(--p-on-acc);
+  --danger: var(--p-bad);
+  --danger-soft: var(--p-badsoft);
+  --success: var(--p-ok);
+  --success-soft: color-mix(in oklch, var(--p-ok) 14%, var(--p-card));
+  --amber-soft: color-mix(in oklch, var(--p-warn) 16%, var(--p-card));
+  --amber-ink: var(--p-warn);
+  --focus: color-mix(in oklch, var(--p-acc) 30%, transparent);
+  --shadow-sm: none;
+  --shadow-glow: none;
+  --font-display-stack: var(--font-sans-stack);
+
+  color-scheme: light;
+  min-height: 100vh;
+  background: var(--p-bg);
+  color: var(--p-ink);
+  font-family: var(--font-sans-stack);
+  font-size: 14px;
+  line-height: 1.45;
+  transition: background-color 0.3s, color 0.3s;
+}
+
+.theme[data-theme='dark'] {
+  --p-bg: #101013;
+  --p-card: #18181c;
+  --p-ink: #f1f0ee;
+  --p-mute: #9c9ca4;
+  --p-line: rgba(255, 255, 255, 0.08);
+  --p-line-strong: rgba(255, 255, 255, 0.16);
+  --p-acc: oklch(0.7 0.15 275);
+  --p-acc-hover: oklch(0.76 0.13 275);
+  --p-soft: oklch(0.3 0.07 275);
+  --p-ok: oklch(0.75 0.13 155);
+  --p-warn: oklch(0.8 0.13 75);
+  --p-bad: oklch(0.72 0.16 25);
+  --p-badsoft: oklch(0.3 0.06 25);
+  --p-on-acc: #101013;
+  --p-shadow: 0 30px 70px rgba(0, 0, 0, 0.55);
+  color-scheme: dark;
+}
+
+.theme a {
+  color: var(--p-acc);
+}
+
+.theme :focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--p-line);
+  background: transparent;
+  color: var(--p-ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.toggle:hover {
+  background: var(--p-card);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme {
+    transition: none;
+  }
+}
