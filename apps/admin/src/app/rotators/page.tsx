@@ -7,11 +7,19 @@ import {
   EmptyState,
   ErrorState,
   PageHeader,
+  PaginationBar,
+  TableToolbar,
 } from '@affluxa/ui';
 import { requirePermission } from '@/lib/auth/authorize';
 import { listRotators } from '@/lib/rotators/rotator-service';
+import { paginateRows, tableHrefFactory } from '@/lib/table-query';
 
-type SearchParams = Promise<{ q?: string; status?: string }>;
+type SearchParams = Promise<{
+  q?: string;
+  status?: string;
+  page?: string;
+  pageSize?: string;
+}>;
 
 export default async function RotatorsPage({
   searchParams,
@@ -33,6 +41,14 @@ export default async function RotatorsPage({
     q: params.q,
     status: params.status,
   });
+  const page = result.ok
+    ? paginateRows(result.value, { page: params.page, pageSize: params.pageSize })
+    : null;
+  const query = {
+    q: params.q,
+    status: params.status,
+    pageSize: params.pageSize,
+  };
 
   return (
     <AdminShell>
@@ -46,68 +62,62 @@ export default async function RotatorsPage({
         }
       />
 
-      <form
-        method="get"
-        style={{
-          display: 'flex',
-          gap: '0.75rem',
-          flexWrap: 'wrap',
-          marginBottom: '1rem',
-        }}
-      >
-        <label>
-          Search
-          <input
-            name="q"
-            defaultValue={params.q ?? ''}
-            style={{ display: 'block', marginTop: '0.25rem', minWidth: '16rem' }}
-          />
-        </label>
-        <label>
-          Status
-          <select
-            name="status"
-            defaultValue={params.status ?? ''}
-            style={{ display: 'block', marginTop: '0.25rem' }}
-          >
-            <option value="">All</option>
-            <option value="draft">Draft</option>
-            <option value="active">Active</option>
-            <option value="paused">Paused</option>
-            <option value="archived">Archived</option>
-          </select>
-        </label>
-        <div style={{ alignSelf: 'end' }}>
-          <Button type="submit">Filter</Button>
-        </div>
-      </form>
+      <TableToolbar
+        searchDefault={params.q ?? ''}
+        searchPlaceholder="Name or slug"
+        pageSize={page?.pageSize ?? 25}
+        filters={[
+          {
+            name: 'status',
+            label: 'Status',
+            type: 'select',
+            defaultValue: params.status ?? '',
+            options: [
+              { value: '', label: 'All' },
+              { value: 'draft', label: 'Draft' },
+              { value: 'active', label: 'Active' },
+              { value: 'paused', label: 'Paused' },
+              { value: 'archived', label: 'Archived' },
+            ],
+          },
+        ]}
+      />
 
       {!result.ok ? (
         <ErrorState title="Unable to load rotators" detail={result.error} />
-      ) : result.value.length === 0 ? (
+      ) : !page || page.items.length === 0 ? (
         <EmptyState
           title="No rotators yet"
           detail="Create a rotator, add weighted destinations, then share /r/{slug} links."
         />
       ) : (
-        <DataTable
-          caption="Link rotators"
-          headers={['Name', 'Slug', 'Status', 'Timezone', '']}
-        >
-          {result.value.map((rotator) => (
-            <tr key={rotator.id}>
-              <td style={{ padding: '0.5rem' }}>{rotator.name}</td>
-              <td style={{ padding: '0.5rem' }}>
-                <code>/r/{rotator.slug}</code>
-              </td>
-              <td style={{ padding: '0.5rem' }}>{rotator.status}</td>
-              <td style={{ padding: '0.5rem' }}>{rotator.timezone}</td>
-              <td style={{ padding: '0.5rem' }}>
-                <Link href={`/rotators/${rotator.id}`}>Open</Link>
-              </td>
-            </tr>
-          ))}
-        </DataTable>
+        <>
+          <DataTable
+            caption="Link rotators"
+            headers={['Name', 'Slug', 'Status', 'Timezone', '']}
+          >
+            {page.items.map((rotator) => (
+              <tr key={rotator.id}>
+                <td style={{ padding: '0.5rem' }}>{rotator.name}</td>
+                <td style={{ padding: '0.5rem' }}>
+                  <code>/r/{rotator.slug}</code>
+                </td>
+                <td style={{ padding: '0.5rem' }}>{rotator.status}</td>
+                <td style={{ padding: '0.5rem' }}>{rotator.timezone}</td>
+                <td style={{ padding: '0.5rem' }}>
+                  <Link href={`/rotators/${rotator.id}`}>Open</Link>
+                </td>
+              </tr>
+            ))}
+          </DataTable>
+          <PaginationBar
+            page={page.page}
+            totalPages={page.totalPages}
+            total={page.total}
+            pageSize={page.pageSize}
+            hrefForPage={tableHrefFactory('/rotators', query)}
+          />
+        </>
       )}
     </AdminShell>
   );

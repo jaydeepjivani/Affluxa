@@ -2,7 +2,6 @@ import { redirect } from 'next/navigation';
 import {
   AdminShell,
   Button,
-  DataTable,
   EmptyState,
   PageHeader,
 } from '@affluxa/ui';
@@ -15,6 +14,7 @@ import {
   listTemplates,
 } from '@/lib/whatsapp/whatsapp-service';
 import { getWhatsAppRuntimeStore } from '@/lib/whatsapp/runtime-store';
+import { ClientDataTable } from '@/components/client-data-table';
 import {
   createRuleAction,
   createTemplateAction,
@@ -192,19 +192,15 @@ export default async function WhatsAppPage() {
             detail="Create an active sold-lead template before enabling rules."
           />
         ) : (
-          <DataTable
+          <ClientDataTable
             caption="Notification templates"
             headers={['Name', 'Event', 'Version', 'Status']}
-          >
-            {templates.value.map((tpl) => (
-              <tr key={tpl.id}>
-                <td style={{ padding: '0.5rem' }}>{tpl.name}</td>
-                <td style={{ padding: '0.5rem' }}>{tpl.event_type}</td>
-                <td style={{ padding: '0.5rem' }}>{tpl.version}</td>
-                <td style={{ padding: '0.5rem' }}>{tpl.status}</td>
-              </tr>
-            ))}
-          </DataTable>
+            rows={templates.value.map((tpl) => ({
+              id: tpl.id,
+              searchText: `${tpl.name} ${tpl.event_type} ${tpl.status}`,
+              cells: [tpl.name, tpl.event_type, tpl.version, tpl.status],
+            }))}
+          />
         )}
       </section>
 
@@ -257,19 +253,20 @@ export default async function WhatsAppPage() {
         {!rules.ok || rules.value.length === 0 ? (
           <EmptyState title="No rules" detail="Add a sold-lead rule to start enqueue sends." />
         ) : (
-          <DataTable
+          <ClientDataTable
             caption="Notification rules"
             headers={['Name', 'Event', 'Enabled', 'Template']}
-          >
-            {rules.value.map((rule) => (
-              <tr key={rule.id}>
-                <td style={{ padding: '0.5rem' }}>{rule.name}</td>
-                <td style={{ padding: '0.5rem' }}>{rule.event_type}</td>
-                <td style={{ padding: '0.5rem' }}>{rule.enabled ? 'yes' : 'no'}</td>
-                <td style={{ padding: '0.5rem' }}>{rule.template_id}</td>
-              </tr>
-            ))}
-          </DataTable>
+            rows={rules.value.map((rule) => ({
+              id: rule.id,
+              searchText: `${rule.name} ${rule.event_type} ${rule.template_id}`,
+              cells: [
+                rule.name,
+                rule.event_type,
+                rule.enabled ? 'yes' : 'no',
+                rule.template_id,
+              ],
+            }))}
+          />
         )}
       </section>
 
@@ -320,28 +317,23 @@ export default async function WhatsAppPage() {
             detail="Affiliate self-service prefs come from M05; admin overrides are stored here."
           />
         ) : (
-          <DataTable
+          <ClientDataTable
             caption="Affiliate WhatsApp preferences"
             headers={['Affiliate', 'Enabled', 'Verified', 'Suspended', 'Number']}
-          >
-            {prefs.map((row) => (
-              <tr key={row.affiliate_id}>
-                <td style={{ padding: '0.5rem' }}>{row.affiliate_id}</td>
-                <td style={{ padding: '0.5rem' }}>
-                  {row.whatsapp_enabled ? 'yes' : 'no'}
-                </td>
-                <td style={{ padding: '0.5rem' }}>{row.verification_status}</td>
-                <td style={{ padding: '0.5rem' }}>
-                  {row.admin_suspended ? 'yes' : 'no'}
-                </td>
-                <td style={{ padding: '0.5rem' }}>
-                  {row.whatsapp_number
-                    ? `***${row.whatsapp_number.slice(-4)}`
-                    : '—'}
-                </td>
-              </tr>
-            ))}
-          </DataTable>
+            rows={prefs.map((row) => ({
+              id: row.affiliate_id,
+              searchText: `${row.affiliate_id} ${row.verification_status}`,
+              cells: [
+                row.affiliate_id,
+                row.whatsapp_enabled ? 'yes' : 'no',
+                row.verification_status,
+                row.admin_suspended ? 'yes' : 'no',
+                row.whatsapp_number
+                  ? `***${row.whatsapp_number.slice(-4)}`
+                  : '—',
+              ],
+            }))}
+          />
         )}
       </section>
 
@@ -354,7 +346,7 @@ export default async function WhatsAppPage() {
         {queue.value.length === 0 ? (
           <EmptyState title="Queue empty" detail="Sold lead events appear here once." />
         ) : (
-          <DataTable
+          <ClientDataTable
             caption="Notification queue"
             headers={[
               'External lead',
@@ -364,20 +356,19 @@ export default async function WhatsAppPage() {
               'Attempts',
               'Provider msg',
             ]}
-          >
-            {queue.value.map((item) => (
-              <tr key={item.id}>
-                <td style={{ padding: '0.5rem' }}>{item.external_lead_id}</td>
-                <td style={{ padding: '0.5rem' }}>{item.affiliate_id ?? '—'}</td>
-                <td style={{ padding: '0.5rem' }}>{item.status}</td>
-                <td style={{ padding: '0.5rem' }}>{item.delivery_status}</td>
-                <td style={{ padding: '0.5rem' }}>{item.attempts}</td>
-                <td style={{ padding: '0.5rem' }}>
-                  {item.provider_message_id ?? '—'}
-                </td>
-              </tr>
-            ))}
-          </DataTable>
+            rows={queue.value.map((item) => ({
+              id: item.id,
+              searchText: `${item.external_lead_id} ${item.affiliate_id ?? ''} ${item.status} ${item.delivery_status}`,
+              cells: [
+                item.external_lead_id,
+                item.affiliate_id ?? '—',
+                item.status,
+                item.delivery_status,
+                item.attempts,
+                item.provider_message_id ?? '—',
+              ],
+            }))}
+          />
         )}
       </section>
     </AdminShell>

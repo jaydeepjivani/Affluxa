@@ -7,16 +7,21 @@ import {
   EmptyState,
   ErrorState,
   PageHeader,
+  PaginationBar,
+  TableToolbar,
 } from '@affluxa/ui';
 import { isAssignableLandingPage } from '@affluxa/shared';
 import { requirePermission } from '@/lib/auth/authorize';
 import { listLandingPages } from '@/lib/landing-pages/landing-page-service';
+import { paginateRows, tableHrefFactory } from '@/lib/table-query';
 
 type SearchParams = Promise<{
   q?: string;
   status?: string;
   campaign_id?: string;
   assignable_only?: string;
+  page?: string;
+  pageSize?: string;
 }>;
 
 export default async function LandingPagesPage({
@@ -41,6 +46,16 @@ export default async function LandingPagesPage({
     campaign_id: params.campaign_id,
     assignable_only: params.assignable_only === '1',
   });
+  const page = result.ok
+    ? paginateRows(result.value, { page: params.page, pageSize: params.pageSize })
+    : null;
+  const query = {
+    q: params.q,
+    status: params.status,
+    campaign_id: params.campaign_id,
+    assignable_only: params.assignable_only,
+    pageSize: params.pageSize,
+  };
 
   return (
     <AdminShell>
@@ -54,80 +69,91 @@ export default async function LandingPagesPage({
         }
       />
 
-      <form
-        method="get"
-        style={{
-          display: 'flex',
-          gap: '0.75rem',
-          flexWrap: 'wrap',
-          marginBottom: '1rem',
-        }}
+      <TableToolbar
+        searchDefault={params.q ?? ''}
+        searchPlaceholder="Label, URL, external ID"
+        pageSize={page?.pageSize ?? 25}
+        filters={[
+          {
+            name: 'status',
+            label: 'Status',
+            type: 'select',
+            defaultValue: params.status ?? '',
+            options: [
+              { value: '', label: 'All' },
+              { value: 'draft', label: 'Draft' },
+              { value: 'approved', label: 'Approved' },
+              { value: 'disabled', label: 'Disabled' },
+              { value: 'unhealthy', label: 'Unhealthy' },
+            ],
+          },
+          {
+            name: 'campaign_id',
+            label: 'Campaign ID',
+            defaultValue: params.campaign_id ?? '',
+            placeholder: 'UUID',
+          },
+        ]}
       >
-        <label>
-          Search
-          <input
-            name="q"
-            defaultValue={params.q ?? ''}
-            style={{ display: 'block', marginTop: '0.25rem', minWidth: '16rem' }}
-          />
+        <label className="afx-table-toolbar-field" style={{ alignSelf: 'end' }}>
+          <span className="afx-table-toolbar-label">&nbsp;</span>
+          <span>
+            <input
+              type="checkbox"
+              name="assignable_only"
+              value="1"
+              defaultChecked={params.assignable_only === '1'}
+            />{' '}
+            Assignable only
+          </span>
         </label>
-        <label>
-          Status
-          <select
-            name="status"
-            defaultValue={params.status ?? ''}
-            style={{ display: 'block', marginTop: '0.25rem' }}
-          >
-            <option value="">All</option>
-            <option value="draft">Draft</option>
-            <option value="approved">Approved</option>
-            <option value="disabled">Disabled</option>
-            <option value="unhealthy">Unhealthy</option>
-          </select>
-        </label>
-        <label style={{ alignSelf: 'end' }}>
-          <input
-            type="checkbox"
-            name="assignable_only"
-            value="1"
-            defaultChecked={params.assignable_only === '1'}
-          />{' '}
-          Assignable only
-        </label>
-        <div style={{ alignSelf: 'end' }}>
-          <Button type="submit">Filter</Button>
-        </div>
-      </form>
+      </TableToolbar>
 
       {!result.ok ? (
         <ErrorState title="Unable to load landing pages" detail={result.error} />
-      ) : result.value.length === 0 ? (
+      ) : !page || page.items.length === 0 ? (
         <EmptyState
           title="No landing pages yet"
           detail="Create an approved https destination before rotator assignment."
         />
       ) : (
-        <DataTable
-          caption="Landing pages"
-          headers={['Label', 'Status', 'Health', 'Assignable', 'Destination', '']}
-        >
-          {result.value.map((page) => (
-            <tr key={page.id}>
-              <td style={{ padding: '0.5rem' }}>{page.label}</td>
-              <td style={{ padding: '0.5rem' }}>{page.status}</td>
-              <td style={{ padding: '0.5rem' }}>{page.health_status}</td>
-              <td style={{ padding: '0.5rem' }}>
-                {isAssignableLandingPage(page) ? 'Yes' : 'No'}
-              </td>
-              <td style={{ padding: '0.5rem', maxWidth: '18rem', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {page.destination_url}
-              </td>
-              <td style={{ padding: '0.5rem' }}>
-                <Link href={`/landing-pages/${page.id}`}>Open</Link>
-              </td>
-            </tr>
-          ))}
-        </DataTable>
+        <>
+          <DataTable
+            caption="Landing pages"
+            headers={['Label', 'Status', 'Health', 'Assignable', 'Destination', '']}
+          >
+            {page.items.map((landingPage) => (
+              <tr key={landingPage.id}>
+                <td style={{ padding: '0.5rem' }}>{landingPage.label}</td>
+                <td style={{ padding: '0.5rem' }}>{landingPage.status}</td>
+                <td style={{ padding: '0.5rem' }}>{landingPage.health_status}</td>
+                <td style={{ padding: '0.5rem' }}>
+                  {isAssignableLandingPage(landingPage) ? 'Yes' : 'No'}
+                </td>
+                <td
+                  style={{
+                    padding: '0.5rem',
+                    maxWidth: '18rem',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {landingPage.destination_url}
+                </td>
+                <td style={{ padding: '0.5rem' }}>
+                  <Link href={`/landing-pages/${landingPage.id}`}>Open</Link>
+                </td>
+              </tr>
+            ))}
+          </DataTable>
+          <PaginationBar
+            page={page.page}
+            totalPages={page.totalPages}
+            total={page.total}
+            pageSize={page.pageSize}
+            hrefForPage={tableHrefFactory('/landing-pages', query)}
+          />
+        </>
       )}
     </AdminShell>
   );

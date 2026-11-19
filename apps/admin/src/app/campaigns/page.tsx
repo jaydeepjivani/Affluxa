@@ -7,11 +7,19 @@ import {
   EmptyState,
   ErrorState,
   PageHeader,
+  PaginationBar,
+  TableToolbar,
 } from '@affluxa/ui';
 import { requirePermission } from '@/lib/auth/authorize';
 import { listCampaigns } from '@/lib/campaigns/campaign-service';
+import { tableHrefFactory } from '@/lib/table-query';
 
-type SearchParams = Promise<{ q?: string; status?: string; page?: string }>;
+type SearchParams = Promise<{
+  q?: string;
+  status?: string;
+  page?: string;
+  pageSize?: string;
+}>;
 
 export default async function CampaignsPage({
   searchParams,
@@ -33,7 +41,13 @@ export default async function CampaignsPage({
     q: params.q,
     status: params.status,
     page: params.page,
+    pageSize: params.pageSize,
   });
+  const query = {
+    q: params.q,
+    status: params.status,
+    pageSize: params.pageSize,
+  };
 
   return (
     <AdminShell>
@@ -47,42 +61,26 @@ export default async function CampaignsPage({
         }
       />
 
-      <form
-        method="get"
-        style={{
-          display: 'flex',
-          gap: '0.75rem',
-          flexWrap: 'wrap',
-          marginBottom: '1rem',
-        }}
-      >
-        <label>
-          Search
-          <input
-            name="q"
-            defaultValue={params.q ?? ''}
-            placeholder="Name, vertical, external ID"
-            style={{ display: 'block', marginTop: '0.25rem', minWidth: '16rem' }}
-          />
-        </label>
-        <label>
-          Status
-          <select
-            name="status"
-            defaultValue={params.status ?? ''}
-            style={{ display: 'block', marginTop: '0.25rem' }}
-          >
-            <option value="">All</option>
-            <option value="draft">Draft</option>
-            <option value="active">Active</option>
-            <option value="paused">Paused</option>
-            <option value="archived">Archived</option>
-          </select>
-        </label>
-        <div style={{ alignSelf: 'end' }}>
-          <Button type="submit">Filter</Button>
-        </div>
-      </form>
+      <TableToolbar
+        searchDefault={params.q ?? ''}
+        searchPlaceholder="Name, vertical, external ID"
+        pageSize={result.ok ? result.value.pageSize : 25}
+        filters={[
+          {
+            name: 'status',
+            label: 'Status',
+            type: 'select',
+            defaultValue: params.status ?? '',
+            options: [
+              { value: '', label: 'All' },
+              { value: 'draft', label: 'Draft' },
+              { value: 'active', label: 'Active' },
+              { value: 'paused', label: 'Paused' },
+              { value: 'archived', label: 'Archived' },
+            ],
+          },
+        ]}
+      />
 
       {!result.ok ? (
         <ErrorState title="Unable to load campaigns" detail={result.error} />
@@ -94,7 +92,7 @@ export default async function CampaignsPage({
       ) : (
         <>
           <DataTable
-            caption={`Campaigns (page ${result.value.page}/${result.value.totalPages})`}
+            caption="Campaigns"
             headers={['Name', 'Vertical', 'Status', 'Payout', 'Regions', '']}
           >
             {result.value.items.map((campaign) => (
@@ -118,18 +116,13 @@ export default async function CampaignsPage({
               </tr>
             ))}
           </DataTable>
-          <nav aria-label="Pagination" style={{ display: 'flex', gap: '0.75rem', marginTop: '1rem' }}>
-            {result.value.page > 1 ? (
-              <a href={`?page=${result.value.page - 1}&q=${encodeURIComponent(params.q ?? '')}&status=${encodeURIComponent(params.status ?? '')}`}>
-                Previous
-              </a>
-            ) : null}
-            {result.value.page < result.value.totalPages ? (
-              <a href={`?page=${result.value.page + 1}&q=${encodeURIComponent(params.q ?? '')}&status=${encodeURIComponent(params.status ?? '')}`}>
-                Next
-              </a>
-            ) : null}
-          </nav>
+          <PaginationBar
+            page={result.value.page}
+            totalPages={result.value.totalPages}
+            total={result.value.total}
+            pageSize={result.value.pageSize}
+            hrefForPage={tableHrefFactory('/campaigns', query)}
+          />
         </>
       )}
     </AdminShell>

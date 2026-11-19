@@ -7,11 +7,19 @@ import {
   EmptyState,
   ErrorState,
   PageHeader,
+  PaginationBar,
+  TableToolbar,
 } from '@affluxa/ui';
 import { requirePermission } from '@/lib/auth/authorize';
 import { listAffiliates } from '@/lib/affiliates/affiliate-service';
+import { paginateRows, tableHrefFactory } from '@/lib/table-query';
 
-type SearchParams = Promise<{ q?: string; status?: string }>;
+type SearchParams = Promise<{
+  q?: string;
+  status?: string;
+  page?: string;
+  pageSize?: string;
+}>;
 
 export default async function AffiliatesPage({
   searchParams,
@@ -33,6 +41,14 @@ export default async function AffiliatesPage({
     q: params.q,
     status: params.status,
   });
+  const page = result.ok
+    ? paginateRows(result.value, { page: params.page, pageSize: params.pageSize })
+    : null;
+  const query = {
+    q: params.q,
+    status: params.status,
+    pageSize: params.pageSize,
+  };
 
   return (
     <AdminShell>
@@ -46,73 +62,66 @@ export default async function AffiliatesPage({
         }
       />
 
-      <form
-        method="get"
-        style={{
-          display: 'flex',
-          gap: '0.75rem',
-          flexWrap: 'wrap',
-          marginBottom: '1rem',
-        }}
-      >
-        <label>
-          Search
-          <input
-            name="q"
-            defaultValue={params.q ?? ''}
-            placeholder="Name, email, external ID"
-            style={{ display: 'block', marginTop: '0.25rem', minWidth: '16rem' }}
-          />
-        </label>
-        <label>
-          Status
-          <select
-            name="status"
-            defaultValue={params.status ?? ''}
-            style={{ display: 'block', marginTop: '0.25rem' }}
-          >
-            <option value="">All</option>
-            <option value="active">Active</option>
-            <option value="suspended">Suspended</option>
-            <option value="inactive">Inactive</option>
-          </select>
-        </label>
-        <div style={{ alignSelf: 'end' }}>
-          <Button type="submit">Filter</Button>
-        </div>
-      </form>
+      <TableToolbar
+        searchDefault={params.q ?? ''}
+        searchPlaceholder="Name, email, external ID"
+        pageSize={page?.pageSize ?? 25}
+        filters={[
+          {
+            name: 'status',
+            label: 'Status',
+            type: 'select',
+            defaultValue: params.status ?? '',
+            options: [
+              { value: '', label: 'All' },
+              { value: 'active', label: 'Active' },
+              { value: 'suspended', label: 'Suspended' },
+              { value: 'inactive', label: 'Inactive' },
+            ],
+          },
+        ]}
+      />
 
       {!result.ok ? (
         <ErrorState title="Unable to load affiliates" detail={result.error} />
-      ) : result.value.length === 0 ? (
+      ) : !page || page.items.length === 0 ? (
         <EmptyState
           title="No affiliates yet"
           detail="Create an affiliate company to invite portal users."
         />
       ) : (
-        <DataTable
-          caption="Affiliate companies"
-          headers={['Name', 'Email', 'Status', 'External ID', 'Users', '']}
-        >
-          {result.value.map((affiliate) => (
-            <tr key={affiliate.id}>
-              <td style={{ padding: '0.5rem' }}>{affiliate.name}</td>
-              <td style={{ padding: '0.5rem' }}>
-                {affiliate.company_email ?? '—'}
-              </td>
-              <td style={{ padding: '0.5rem' }}>{affiliate.status}</td>
-              <td style={{ padding: '0.5rem' }}>
-                {affiliate.external_affiliate_id ?? '—'}
-              </td>
-              <td style={{ padding: '0.5rem' }}>
-                {affiliate.users?.length ?? 0}
-              </td>
-              <td style={{ padding: '0.5rem' }}>
-                <Link href={`/affiliates/${affiliate.id}`}>Open</Link>
-              </td>
-            </tr>
-          ))}
-        </DataTable>
+        <>
+          <DataTable
+            caption="Affiliate companies"
+            headers={['Name', 'Email', 'Status', 'External ID', 'Users', '']}
+          >
+            {page.items.map((affiliate) => (
+              <tr key={affiliate.id}>
+                <td style={{ padding: '0.5rem' }}>{affiliate.name}</td>
+                <td style={{ padding: '0.5rem' }}>
+                  {affiliate.company_email ?? '—'}
+                </td>
+                <td style={{ padding: '0.5rem' }}>{affiliate.status}</td>
+                <td style={{ padding: '0.5rem' }}>
+                  {affiliate.external_affiliate_id ?? '—'}
+                </td>
+                <td style={{ padding: '0.5rem' }}>
+                  {affiliate.users?.length ?? 0}
+                </td>
+                <td style={{ padding: '0.5rem' }}>
+                  <Link href={`/affiliates/${affiliate.id}`}>Open</Link>
+                </td>
+              </tr>
+            ))}
+          </DataTable>
+          <PaginationBar
+            page={page.page}
+            totalPages={page.totalPages}
+            total={page.total}
+            pageSize={page.pageSize}
+            hrefForPage={tableHrefFactory('/affiliates', query)}
+          />
+        </>
       )}
     </AdminShell>
   );
