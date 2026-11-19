@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { roleHasPermission, type AppRole } from '@affluxa/shared';
 import { requirePermission } from '@/lib/auth/authorize';
 import { getAffiliate } from '@/lib/affiliates/affiliate-service';
 import { listAssignments } from '@/lib/affiliate-campaigns/assignment-service';
@@ -31,6 +32,14 @@ type PageProps = {
     reset?: string;
   }>;
 };
+
+function can(role: string, permission: Parameters<typeof roleHasPermission>[1]): boolean {
+  try {
+    return roleHasPermission(role as AppRole, permission);
+  } catch {
+    return false;
+  }
+}
 
 export type AssignmentView = { id: string; campaign: string; payout: string; active: boolean };
 
@@ -81,7 +90,11 @@ export default async function AffiliateDetailPage({
   const query = await searchParams;
   const [result, locale] = await Promise.all([getAffiliate(id), loadAdminLocale()]);
   const [assignments, activity] = result.ok
-    ? await Promise.all([loadAssignments(result.value.id), loadAffiliateActivity(result.value.id, locale.timezone)])
+    ? await Promise.all([
+        // Only read other areas' data when the role may see it there too.
+        can(profile.role, 'campaigns.manage') ? loadAssignments(result.value.id) : Promise.resolve(null),
+        can(profile.role, 'audit.read') ? loadAffiliateActivity(result.value.id, locale.timezone) : Promise.resolve([]),
+      ])
     : [null, []];
 
   return (
@@ -187,6 +200,7 @@ export function AffiliateDetailScreen({
         <div className={styles.split}>
           <div className={styles.col}>
             <AffiliateForm
+              key={`${affiliate.updated_at}-${affiliate.status}`}
               action={updateAffiliateAction}
               affiliate={affiliate}
               submitLabel="Save changes"
@@ -222,6 +236,7 @@ export function AffiliateDetailScreen({
                 Quick status
               </h2>
               <AffiliateStatusActions
+                key={affiliate.status}
                 action={setAffiliateStatusAction}
                 affiliateId={affiliate.id}
                 affiliateName={affiliate.name}

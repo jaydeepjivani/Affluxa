@@ -29,18 +29,16 @@ function usersSummary(row: AffiliateAdminRecord) {
 /** Affiliate companies table (cards on phones) with a quick-view drawer. */
 export function AffiliatesTable({ rows }: { rows: AffiliateRow[] }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const selected = rows.find((row) => row.id === selectedId) ?? null;
 
+  // Native modal dialog: traps focus, closes on Escape, restores focus to the opener.
   useEffect(() => {
-    if (!selectedId) return;
-    closeRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setSelectedId(null);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    const dialog = dialogRef.current;
+    if (selectedId && dialog && !dialog.open) dialog.showModal();
   }, [selectedId]);
+
+  const close = () => dialogRef.current?.close();
 
   return (
     <>
@@ -84,7 +82,11 @@ export function AffiliatesTable({ rows }: { rows: AffiliateRow[] }) {
                 <tr
                   key={row.id}
                   className={row.id === selectedId ? styles.rowActive : undefined}
-                  onClick={() => setSelectedId(row.id)}
+                  onClick={() => {
+                    // Selecting text (e.g. copying an email) shouldn't open the drawer.
+                    if (window.getSelection()?.toString()) return;
+                    setSelectedId(row.id);
+                  }}
                 >
                   <td className={styles.nameCell}>
                     <button
@@ -151,17 +153,25 @@ export function AffiliatesTable({ rows }: { rows: AffiliateRow[] }) {
         })}
       </ul>
 
-      {selected ? (
-        <>
-          <div className={styles.scrim} onClick={() => setSelectedId(null)} aria-hidden="true" />
-          <aside className={styles.drawer} role="dialog" aria-modal="true" aria-labelledby="aff-drawer-title">
+      <dialog
+        ref={dialogRef}
+        className={styles.drawer}
+        aria-labelledby="aff-drawer-title"
+        onClose={() => setSelectedId(null)}
+        onClick={(event) => {
+          // A click on the backdrop targets the dialog element itself.
+          if (event.target === event.currentTarget) close();
+        }}
+      >
+        {selected ? (
+          <div className={styles.drawerInner}>
             <div className={styles.drawerHead}>
               <div className={styles.drawerTitle}>
                 <span className={styles.eyebrow}>Affiliate</span>
                 <h2 id="aff-drawer-title">{selected.name}</h2>
                 <span className={styles.muted}>{selected.legal_name || 'No legal name'}</span>
               </div>
-              <button ref={closeRef} type="button" className={`${styles.btn} ${styles.btnSm}`} onClick={() => setSelectedId(null)}>
+              <button type="button" className={`${styles.btn} ${styles.btnSm}`} onClick={close} autoFocus>
                 Close
               </button>
             </div>
@@ -209,9 +219,9 @@ export function AffiliatesTable({ rows }: { rows: AffiliateRow[] }) {
                 Open affiliate
               </Link>
             </div>
-          </aside>
-        </>
-      ) : null}
+          </div>
+        ) : null}
+      </dialog>
     </>
   );
 }

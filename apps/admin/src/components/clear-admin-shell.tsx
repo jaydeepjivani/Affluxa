@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Fragment, type ReactNode } from 'react';
 import { AdminShell } from '@affluxa/ui';
 import { signOut } from '@/app/auth/actions';
@@ -40,7 +41,7 @@ export function ClearAdminShell({
                   {last ? (
                     <b aria-current="page">{crumb.label}</b>
                   ) : crumb.href ? (
-                    <a href={crumb.href}>{crumb.label}</a>
+                    <Link href={crumb.href}>{crumb.label}</Link>
                   ) : (
                     crumb.label
                   )}

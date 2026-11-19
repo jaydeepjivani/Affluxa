@@ -136,7 +136,9 @@ export function AffiliatesListScreen({
               ))}
             </nav>
             <form method="get" role="search" className={styles.search}>
-              {params.status ? <input type="hidden" name="status" value={params.status} /> : null}
+              {params.status && ['active', 'suspended', 'inactive'].includes(params.status) ? (
+                <input type="hidden" name="status" value={params.status} />
+              ) : null}
               <label className={styles.searchBox}>
                 <span>Search</span>
                 <input type="search" name="q" defaultValue={params.q ?? ''} placeholder="Name, email, external ID" />

@@ -687,29 +687,39 @@ a.mCard {
 }
 
 /* Drawer */
-.scrim {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  background: rgba(0, 0, 0, 0.25);
-}
-
 .drawer {
   position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 41;
+  inset: 0 0 0 auto;
+  margin: 0;
+  height: 100%;
+  max-height: none;
   width: min(440px, 100%);
+  max-width: 100%;
+  border: 0;
   background: var(--p-card);
   color: var(--p-ink);
   border-left: 1px solid var(--p-line);
   box-shadow: -20px 0 50px rgba(0, 0, 0, 0.15);
+  padding: 0;
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+
+.drawerInner {
+  box-sizing: border-box;
+  min-height: 100%;
   padding: 28px;
   display: flex;
   flex-direction: column;
   gap: 18px;
-  overflow-y: auto;
+}
+
+.drawer:not([open]) {
+  display: none;
+}
+
+.drawer::backdrop {
+  background: rgba(0, 0, 0, 0.25);
 }
 
 .drawerHead {
@@ -1018,10 +1028,15 @@ a.mCard {
   margin-top: 18px;
 }
 
-.btnDanger {
+.btn.btnDanger,
+.btn.btnDanger:hover:not(:disabled) {
   border: 0;
   background: var(--p-bad);
   color: #fff;
+}
+
+.btn.btnDanger:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--p-bad) 88%, black);
 }
 
 /* ---------- Responsive ---------- */
@@ -1088,7 +1103,7 @@ a.mCard {
     font-size: 16px;
   }
 
-  .drawer {
+  .drawerInner {
     padding: 20px 16px;
   }
 

@@ -30,6 +30,20 @@ function initialValues(affiliate?: AffiliateAdminRecord): Values {
   };
 }
 
+/** Warns before leaving with unsaved edits, except while the form is submitting. */
+function LeaveGuard({ enabled }: { enabled: boolean }) {
+  const { pending } = useFormStatus();
+  useEffect(() => {
+    if (!enabled || pending) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [enabled, pending]);
+  return null;
+}
+
 function SubmitButton({ label }: { label: string }) {
   const { pending } = useFormStatus();
   return (
@@ -59,19 +73,8 @@ export function AffiliateForm({
 }) {
   const [saved] = useState(() => initialValues(affiliate));
   const [values, setValues] = useState(saved);
-  const [submitting, setSubmitting] = useState(false);
   const dirty = (Object.keys(saved) as Array<keyof Values>).some((key) => saved[key] !== values[key]);
   const editing = Boolean(affiliate);
-
-  // Warn before leaving with unsaved edits (not while the form is submitting).
-  useEffect(() => {
-    if (!editing || !dirty || submitting) return;
-    const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-    };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [editing, dirty, submitting]);
 
   const bind = (key: keyof Values) => ({
     name: key,
@@ -82,7 +85,8 @@ export function AffiliateForm({
   });
 
   return (
-    <form action={action} className={styles.card} onSubmit={() => setSubmitting(true)}>
+    <form action={action} className={styles.card}>
+      <LeaveGuard enabled={editing && dirty} />
       <div className={styles.cardHead}>
         <h2 className={styles.cardTitle}>Company details</h2>
         {editing && dirty ? <span className={styles.dirty}>Unsaved changes</span> : <span className={styles.cardNote}>* required</span>}

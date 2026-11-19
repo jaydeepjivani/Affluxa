@@ -1,6 +1,7 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useFormStatus } from 'react-dom';
 import styles from '@/app/affiliates/affiliates.module.css';
 
 const STATUSES = [
@@ -23,6 +24,29 @@ const CONFIRM: Record<Exclude<Status, 'active'>, { title: string; text: string; 
     button: 'Deactivate',
   },
 };
+
+/** Confirm button that disables while submitting and closes the dialog once the action is done. */
+function ConfirmSubmit({
+  dialogRef,
+  status,
+  label,
+}: {
+  dialogRef: RefObject<HTMLDialogElement | null>;
+  status: string;
+  label: string;
+}) {
+  const { pending } = useFormStatus();
+  const wasPending = useRef(false);
+  useEffect(() => {
+    if (wasPending.current && !pending) dialogRef.current?.close();
+    wasPending.current = pending;
+  }, [pending, dialogRef]);
+  return (
+    <button type="submit" name="status" value={status} className={`${styles.btn} ${styles.btnDanger}`} disabled={pending}>
+      {pending ? 'Working…' : label}
+    </button>
+  );
+}
 
 /**
  * Quick status buttons. Posts `id` + `status` to setAffiliateStatusAction like
@@ -93,16 +117,7 @@ export function AffiliateStatusActions({
           <button type="button" className={styles.btn} onClick={() => dialogRef.current?.close()}>
             Cancel
           </button>
-          {pending ? (
-            <button
-              type="submit"
-              name="status"
-              value={pending}
-              className={`${styles.btn} ${styles.btnDanger}`}
-            >
-              {confirm?.button}
-            </button>
-          ) : null}
+          {pending && confirm ? <ConfirmSubmit dialogRef={dialogRef} status={pending} label={confirm.button} /> : null}
         </div>
       </dialog>
     </form>
