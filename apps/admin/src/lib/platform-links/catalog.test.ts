@@ -158,4 +158,58 @@ describe('platform link catalog', () => {
   it('keeps the catalog behind admin sign-in', () => {
     expect(isPublicPath('/platform-links')).toBe(false);
   });
+
+  it('marks newly split screens with isNew and friendly names', () => {
+    const expected = [
+      '/campaign-parameters/new',
+      '/postbacks/new',
+      '/postbacks/dispatch',
+      '/postbacks/logs',
+      '/tracking-links/new',
+      '/integrations/request-logs',
+    ];
+    for (const path of expected) {
+      const link = links.find(
+        (item) => item.path === path && item.surface === 'Admin' && item.kind === 'UI',
+      );
+      expect(link?.isNew, path).toBe(true);
+      expect(link?.navigable, path).toBe(true);
+    }
+    expect(
+      links.find((item) => item.path === '/campaign-parameters/new')?.name,
+    ).toBe('Add new profile');
+    expect(links.find((item) => item.path === '/postbacks/new')?.name).toBe(
+      'Add new postback',
+    );
+    expect(links.find((item) => item.path === '/postbacks/dispatch')?.name).toBe(
+      'Manual dispatch (admin test)',
+    );
+    expect(links.find((item) => item.path === '/postbacks/logs')?.name).toBe(
+      'Dispatch logs',
+    );
+    expect(links.find((item) => item.path === '/tracking-links/new')?.name).toBe(
+      'Create tracking link',
+    );
+    expect(
+      links.find((item) => item.path === '/integrations/request-logs')?.name,
+    ).toBe('Recent request logs');
+  });
+
+  it('renders New badges for newly split screens', () => {
+    const sample = links.filter((link) => link.isNew);
+    const html = renderToStaticMarkup(
+      createElement(PlatformLinksView, {
+        links: sample,
+        flag: '',
+        query: '',
+        moduleId: '',
+        uiCount: countByKind(links).ui,
+        apiCount: countByKind(links).api,
+      }),
+    );
+    expect(html).toContain('data-badge="new"');
+    expect(html).toContain('>New<');
+    expect(html).toContain('href="/postbacks/new"');
+    expect(html).toContain('href="/integrations/request-logs"');
+  });
 });

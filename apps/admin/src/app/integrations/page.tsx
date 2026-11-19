@@ -6,11 +6,25 @@ import {
   DataTable,
   EmptyState,
   PageHeader,
+  PaginationBar,
+  TableToolbar,
 } from '@affluxa/ui';
 import { requirePermission } from '@/lib/auth/authorize';
-import { listIntegrations, listRequestLogs } from '@/lib/integration/admin-service';
+import { listIntegrations } from '@/lib/integration/admin-service';
+import { matchesQuery, paginateRows, tableHrefFactory } from '@/lib/table-query';
 
-export default async function IntegrationsPage() {
+type SearchParams = Promise<{
+  q?: string;
+  status?: string;
+  page?: string;
+  pageSize?: string;
+}>;
+
+export default async function IntegrationsPage({
+  searchParams,
+}: {
+  searchParams: SearchParams;
+}) {
   try {
     await requirePermission('integrations.manage');
   } catch (error) {
@@ -21,71 +35,99 @@ export default async function IntegrationsPage() {
     redirect('/login?error=forbidden');
   }
 
+  const params = await searchParams;
   const integrations = await listIntegrations();
-  const logs = await listRequestLogs({ limit: 20 });
   const rows = integrations.ok ? integrations.value : [];
-  const logRows = logs.ok ? logs.value : [];
+  const filtered = rows.filter((row) => {
+    if (params.status && row.status !== params.status) return false;
+    return matchesQuery(row as unknown as Record<string, unknown>, params.q, [
+      'name',
+      'slug',
+      'status',
+    ]);
+  });
+  const page = paginateRows(filtered, {
+    page: params.page,
+    pageSize: params.pageSize,
+  });
+  const query = {
+    q: params.q,
+    status: params.status,
+    pageSize: params.pageSize,
+  };
 
   return (
     <AdminShell>
       <PageHeader
         title="Integrations"
-        description="CI4 lead ingestion credentials, mappings and request logs."
+        description="CI4 lead ingestion credentials and mappings."
         actions={
-          <Link href="/integrations/new">
-            <Button type="button">New integration</Button>
-          </Link>
+          <>
+            <Link href="/integrations/request-logs">Recent request logs</Link>
+            {' · '}
+            <Link href="/integrations/new">
+              <Button type="button">New integration</Button>
+            </Link>
+          </>
         }
       />
 
-      {rows.length === 0 ? (
+      <TableToolbar
+        searchDefault={params.q ?? ''}
+        searchPlaceholder="Name or slug"
+        pageSize={page.pageSize}
+        filters={[
+          {
+            name: 'status',
+            label: 'Status',
+            type: 'select',
+            defaultValue: params.status ?? '',
+            options: [
+              { value: '', label: 'All' },
+              { value: 'active', label: 'active' },
+              { value: 'disabled', label: 'disabled' },
+            ],
+          },
+        ]}
+      />
+
+      {page.items.length === 0 ? (
         <EmptyState
           title="No integrations yet"
           detail="Create a CI4 integration, issue an HMAC key once, then configure field mappings."
+          action={
+            <Link href="/integrations/new">
+              <Button type="button">New integration</Button>
+            </Link>
+          }
         />
       ) : (
-        <DataTable
-          caption="Integrations"
-          headers={['Name', 'Slug', 'Status', 'Rate / min', '']}
-        >
-          {rows.map((row) => (
-            <tr key={row.id}>
-              <td style={{ padding: '0.5rem' }}>{row.name}</td>
-              <td style={{ padding: '0.5rem' }}>{row.slug}</td>
-              <td style={{ padding: '0.5rem' }}>{row.status}</td>
-              <td style={{ padding: '0.5rem' }}>{row.rate_limit_per_minute}</td>
-              <td style={{ padding: '0.5rem' }}>
-                <Link href={`/integrations/${row.id}`}>Manage</Link>
-              </td>
-            </tr>
-          ))}
-        </DataTable>
-      )}
-
-      <div style={{ marginTop: '2rem' }}>
-        <h2 style={{ fontFamily: 'var(--affluxa-font-display)' }}>Recent request logs</h2>
-        <p style={{ opacity: 0.8 }}>
-          Secrets and unnecessary PII are redacted. Searchable by request ID and path.
-        </p>
-        {logRows.length === 0 ? (
-          <EmptyState title="No requests logged" detail="Inbound CI4 calls appear here." />
-        ) : (
+        <>
           <DataTable
-            caption="Recent integration requests"
-            headers={['Received', 'Request ID', 'Path', 'Status', 'Outcome']}
+            caption="Integrations"
+            headers={['Name', 'Slug', 'Status', 'Rate / min', '']}
           >
-            {logRows.map((log) => (
-              <tr key={log.id}>
-                <td style={{ padding: '0.5rem' }}>{log.received_at}</td>
-                <td style={{ padding: '0.5rem' }}>{log.request_id}</td>
-                <td style={{ padding: '0.5rem' }}>{log.path}</td>
-                <td style={{ padding: '0.5rem' }}>{log.status_code}</td>
-                <td style={{ padding: '0.5rem' }}>{log.outcome}</td>
+            {page.items.map((row) => (
+              <tr key={row.id}>
+                <td>{row.name}</td>
+                <td>{row.slug}</td>
+                <td>{row.status}</td>
+                <td>{row.rate_limit_per_minute}</td>
+                <td>
+                  <Link href={`/integrations/${row.id}`}>Manage</Link>
+                </td>
               </tr>
             ))}
           </DataTable>
-        )}
-      </div>
+          <PaginationBar
+            page={page.page}
+            totalPages={page.totalPages}
+            total={page.total}
+            pageSize={page.pageSize}
+            hrefForPage={tableHrefFactory('/integrations', query)}
+          />
+        </>
+      )}
     </AdminShell>
   );
 }

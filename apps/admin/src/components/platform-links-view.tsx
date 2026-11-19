@@ -1,4 +1,4 @@
-import { DataTable, EmptyState } from '@affluxa/ui';
+import { Badge, DataTable, EmptyState } from '@affluxa/ui';
 import {
   groupPlatformLinks,
   PLATFORM_MODULES,
@@ -156,7 +156,17 @@ export function PlatformLinksView({
                         {link.methods.length > 0 ? link.methods.join(', ') : '—'}
                       </td>
                       <td style={{ padding: '0.5rem' }}>{link.surface}</td>
-                      <td style={{ padding: '0.5rem' }}>{link.name}</td>
+                      <td style={{ padding: '0.5rem' }}>
+                        {link.name}
+                        {link.isNew ? (
+                          <>
+                            {' '}
+                            <Badge tone="coral" data-badge="new">
+                              New
+                            </Badge>
+                          </>
+                        ) : null}
+                      </td>
                     </tr>
                   ))}
                 </DataTable>

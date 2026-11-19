@@ -186,4 +186,43 @@ a { color: var(--coral-strong); }
   .afx-aff-top, .afx-aff-content { padding-left: var(--space-4); padding-right: var(--space-4); }
 }
 
-@media (prefers-reduced-motion: reduce) { .afx-spinner, .afx-skel { animation: none; } .afx-btn { transition: none; } }
+/* Table toolbar + pagination */
+.afx-table-toolbar { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: end; margin-bottom: var(--space-4); }
+.afx-table-toolbar-field { display: grid; gap: 6px; min-width: min(100%, 12rem); }
+.afx-table-toolbar-field--narrow { min-width: 6.5rem; }
+.afx-table-toolbar-label { font-size: 13px; line-height: 18px; font-weight: 700; color: var(--ink); }
+.afx-table-toolbar-actions { align-self: end; }
+.afx-table-toolbar .afx-input { min-height: 40px; }
+.afx-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-4); }
+.afx-pagination-meta { font-size: 13px; color: var(--ink-muted); }
+.afx-pagination-links { display: flex; gap: var(--space-2); }
+.afx-pagination-link { display: inline-flex; align-items: center; min-height: 32px; padding: 6px 14px; border-radius: var(--radius-pill); font-size: 13px; font-weight: 700; text-decoration: none; color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); box-shadow: var(--shadow-sm); }
+.afx-pagination-link:hover { background: var(--surface-sunk); }
+.afx-pagination-link.is-disabled { opacity: .45; pointer-events: none; }
+
+/* DateTime picker */
+.afx-datetime { position: relative; }
+.afx-datetime-trigger { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); width: 100%; min-height: 44px; font: inherit; font-size: 15px; color: var(--ink); background: var(--surface-sunk); border: 1.5px solid transparent; border-radius: var(--radius-md); padding: 11px 14px; cursor: pointer; text-align: left; transition: border-color .15s, background-color .15s, box-shadow .15s; }
+.afx-datetime-trigger:hover { border-color: var(--line-strong); }
+.afx-datetime-trigger:focus { outline: none; background: var(--surface); border-color: var(--coral); box-shadow: 0 0 0 4px var(--focus); }
+.afx-datetime-trigger.is-empty .afx-datetime-value { color: var(--ink-subtle); }
+.afx-datetime-icon { color: var(--coral-strong); display: grid; place-items: center; }
+.afx-datetime-panel { position: absolute; z-index: 40; top: calc(100% + 8px); left: 0; width: min(20.5rem, calc(100vw - 2rem)); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); padding: var(--space-4); animation: afx-datetime-in .16s ease-out; }
+@keyframes afx-datetime-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.afx-datetime-month { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-3); }
+.afx-datetime-month strong { font-family: var(--font-display-stack); font-size: 16px; font-weight: 600; }
+.afx-datetime-nav { width: 32px; height: 32px; border: 0; border-radius: var(--radius-sm); background: var(--surface-sunk); color: var(--ink); font-size: 18px; cursor: pointer; }
+.afx-datetime-nav:hover { background: var(--coral-soft); color: var(--coral-strong); }
+.afx-datetime-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin-bottom: 4px; }
+.afx-datetime-weekdays span { text-align: center; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-muted); padding: 4px 0; }
+.afx-datetime-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.afx-datetime-day { min-height: 36px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.afx-datetime-day:hover:not(.is-empty) { background: var(--coral-soft); color: var(--coral-strong); }
+.afx-datetime-day.is-empty { visibility: hidden; pointer-events: none; }
+.afx-datetime-day.is-selected { background: var(--plum); color: var(--on-plum); box-shadow: var(--shadow-sm); }
+.afx-datetime-time { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--line); }
+.afx-datetime-time label { display: grid; gap: 4px; font-size: 12px; font-weight: 700; color: var(--ink-muted); }
+.afx-datetime-actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-4); }
+.afx-field.has-error .afx-datetime-trigger { border-color: var(--danger); background: var(--danger-soft); }
+
+@media (prefers-reduced-motion: reduce) { .afx-spinner, .afx-skel { animation: none; } .afx-btn { transition: none; } .afx-datetime-panel { animation: none; } }

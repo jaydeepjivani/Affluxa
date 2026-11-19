@@ -2,15 +2,17 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import {
   AdminShell,
-  Button,
   DataTable,
   EmptyState,
   ErrorState,
   PageHeader,
+  PaginationBar,
+  TableToolbar,
 } from '@affluxa/ui';
 import { LEAD_STATUSES, trackingSummary } from '@affluxa/shared';
 import { requirePermission } from '@/lib/auth/authorize';
 import { listLeads } from '@/lib/leads/lead-service';
+import { tableHrefFactory } from '@/lib/table-query';
 
 type SearchParams = Promise<{
   q?: string;
@@ -20,6 +22,7 @@ type SearchParams = Promise<{
   click_id?: string;
   external_lead_id?: string;
   page?: string;
+  pageSize?: string;
 }>;
 
 export default async function LeadsPage({
@@ -46,7 +49,17 @@ export default async function LeadsPage({
     click_id: params.click_id,
     external_lead_id: params.external_lead_id,
     page: params.page,
+    pageSize: params.pageSize,
   });
+  const query = {
+    q: params.q,
+    status: params.status,
+    region: params.region,
+    country: params.country,
+    click_id: params.click_id,
+    external_lead_id: params.external_lead_id,
+    pageSize: params.pageSize,
+  };
 
   return (
     <AdminShell>
@@ -55,60 +68,38 @@ export default async function LeadsPage({
         description="Admin-only synchronized lead projections from CI4. Affiliates never see row-level lead data."
       />
 
-      <form
-        method="get"
-        style={{
-          display: 'flex',
-          gap: '0.75rem',
-          flexWrap: 'wrap',
-          marginBottom: '1rem',
-        }}
-      >
-        <label>
-          Search
-          <input
-            name="q"
-            defaultValue={params.q ?? ''}
-            placeholder="External ID, click, region"
-            style={{ display: 'block', marginTop: '0.25rem', minWidth: '16rem' }}
-          />
-        </label>
-        <label>
-          Status
-          <select
-            name="status"
-            defaultValue={params.status ?? ''}
-            style={{ display: 'block', marginTop: '0.25rem' }}
-          >
-            <option value="">All</option>
-            {LEAD_STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {status}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Country
-          <input
-            name="country"
-            defaultValue={params.country ?? ''}
-            placeholder="US"
-            style={{ display: 'block', marginTop: '0.25rem', width: '4rem' }}
-          />
-        </label>
-        <label>
-          Click ID
-          <input
-            name="click_id"
-            defaultValue={params.click_id ?? ''}
-            style={{ display: 'block', marginTop: '0.25rem', minWidth: '10rem' }}
-          />
-        </label>
-        <div style={{ alignSelf: 'end' }}>
-          <Button type="submit">Filter</Button>
-        </div>
-      </form>
+      <TableToolbar
+        searchDefault={params.q ?? ''}
+        searchPlaceholder="External ID, click, region"
+        pageSize={result.ok ? result.value.pageSize : 25}
+        filters={[
+          {
+            name: 'status',
+            label: 'Status',
+            type: 'select',
+            defaultValue: params.status ?? '',
+            options: [
+              { value: '', label: 'All' },
+              ...LEAD_STATUSES.map((status) => ({
+                value: status,
+                label: status,
+              })),
+            ],
+          },
+          {
+            name: 'country',
+            label: 'Country',
+            defaultValue: params.country ?? '',
+            placeholder: 'US',
+            width: '4rem',
+          },
+          {
+            name: 'click_id',
+            label: 'Click ID',
+            defaultValue: params.click_id ?? '',
+          },
+        ]}
+      />
 
       {!result.ok ? (
         <ErrorState title="Unable to load leads" detail={result.error} />
@@ -119,10 +110,6 @@ export default async function LeadsPage({
         />
       ) : (
         <>
-          <p style={{ marginBottom: '0.75rem' }}>
-            Showing {result.value.items.length} of {result.value.total} (page{' '}
-            {result.value.page}/{result.value.totalPages})
-          </p>
           <DataTable
             caption="Synchronized leads"
             headers={[
@@ -159,6 +146,13 @@ export default async function LeadsPage({
               </tr>
             ))}
           </DataTable>
+          <PaginationBar
+            page={result.value.page}
+            totalPages={result.value.totalPages}
+            total={result.value.total}
+            pageSize={result.value.pageSize}
+            hrefForPage={tableHrefFactory('/leads', query)}
+          />
         </>
       )}
     </AdminShell>

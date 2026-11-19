@@ -13,6 +13,7 @@ import {
   getWhatsAppAnalyticsReport,
   listMetricCatalog,
 } from '@/lib/analytics/analytics-service';
+import { ClientDataTable } from '@/components/client-data-table';
 
 export default async function ReportsPage() {
   try {
@@ -51,23 +52,20 @@ export default async function ReportsPage() {
         </a>
       </p>
 
-      <DataTable
+      <ClientDataTable
         caption={`Metric catalog (${catalog.value.metrics.length} definitions)`}
         headers={['ID', 'Name', 'Source', 'Affiliate visible']}
-      >
-        {catalog.value.metrics.slice(0, 12).map((metric) => (
-          <tr key={metric.id}>
-            <td style={{ padding: '0.5rem', fontFamily: 'monospace' }}>
-              {metric.id}
-            </td>
-            <td style={{ padding: '0.5rem' }}>{metric.name}</td>
-            <td style={{ padding: '0.5rem' }}>{metric.source}</td>
-            <td style={{ padding: '0.5rem' }}>
-              {metric.affiliate_visible ? 'yes' : 'no'}
-            </td>
-          </tr>
-        ))}
-      </DataTable>
+        rows={catalog.value.metrics.map((metric) => ({
+          id: metric.id,
+          searchText: `${metric.id} ${metric.name} ${metric.source}`,
+          cells: [
+            metric.id,
+            metric.name,
+            metric.source,
+            metric.affiliate_visible ? 'yes' : 'no',
+          ],
+        }))}
+      />
 
       {!tracking.ok ? (
         <ErrorState title="Tracking report failed" detail={tracking.error} />

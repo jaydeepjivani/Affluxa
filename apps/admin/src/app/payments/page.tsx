@@ -6,13 +6,19 @@ import {
   DataTable,
   EmptyState,
   PageHeader,
+  PaginationBar,
+  TableToolbar,
 } from '@affluxa/ui';
 import { requirePermission } from '@/lib/auth/authorize';
 import { listPayments } from '@/lib/finance/finance-service';
+import { matchesQuery, paginateRows, tableHrefFactory } from '@/lib/table-query';
 import { updatePaymentAction } from '../invoices/actions';
 
 type SearchParams = Promise<{
+  q?: string;
   affiliate_id?: string;
+  page?: string;
+  pageSize?: string;
   error?: string;
   updated?: string;
 }>;
@@ -36,6 +42,27 @@ export default async function PaymentsPage({
   const result = await listPayments({
     affiliate_id: params.affiliate_id,
   });
+  const filtered = result.ok
+    ? result.value.filter((row) =>
+        matchesQuery(row as unknown as Record<string, unknown>, params.q, [
+          'invoice_reference',
+          'affiliate_id',
+          'invoice_status',
+          'payment_status',
+          'payment_date',
+          'latest_payment_note',
+          'currency',
+        ]),
+      )
+    : [];
+  const page = result.ok
+    ? paginateRows(filtered, { page: params.page, pageSize: params.pageSize })
+    : null;
+  const query = {
+    q: params.q,
+    affiliate_id: params.affiliate_id,
+    pageSize: params.pageSize,
+  };
 
   return (
     <AdminShell>
@@ -51,27 +78,18 @@ export default async function PaymentsPage({
       ) : null}
       {params.updated ? <p>Payment updated.</p> : null}
 
-      <form
-        method="get"
-        style={{
-          display: 'flex',
-          gap: '0.75rem',
-          flexWrap: 'wrap',
-          marginBottom: '1rem',
-        }}
-      >
-        <label>
-          Affiliate ID
-          <input
-            name="affiliate_id"
-            defaultValue={params.affiliate_id ?? ''}
-            style={{ display: 'block', marginTop: '0.25rem', minWidth: '16rem' }}
-          />
-        </label>
-        <div style={{ alignSelf: 'end' }}>
-          <Button type="submit">Filter</Button>
-        </div>
-      </form>
+      <TableToolbar
+        searchDefault={params.q ?? ''}
+        searchPlaceholder="Reference, affiliate, status"
+        pageSize={page?.pageSize ?? 25}
+        filters={[
+          {
+            name: 'affiliate_id',
+            label: 'Affiliate ID',
+            defaultValue: params.affiliate_id ?? '',
+          },
+        ]}
+      />
 
       <section style={{ marginBottom: '2rem' }}>
         <h2 style={{ fontFamily: 'var(--affluxa-font-display)' }}>
@@ -131,47 +149,56 @@ export default async function PaymentsPage({
 
       {!result.ok ? (
         <p role="alert">{result.error}</p>
-      ) : result.value.length === 0 ? (
+      ) : !page || page.items.length === 0 ? (
         <EmptyState
           title="No payments yet"
           detail="Approve an invoice to begin payment tracking."
         />
       ) : (
-        <DataTable
-          caption="Payment records"
-          headers={[
-            'Reference',
-            'Affiliate',
-            'Amount',
-            'Invoice status',
-            'Payment',
-            'Date',
-            'Note',
-            '',
-          ]}
-        >
-          {result.value.map((row) => (
-            <tr key={row.id}>
-              <td style={{ padding: '0.5rem' }}>
-                {row.invoice_reference ?? row.id.slice(0, 8)}
-              </td>
-              <td style={{ padding: '0.5rem' }}>{row.affiliate_id.slice(0, 8)}</td>
-              <td style={{ padding: '0.5rem' }}>
-                {row.currency}{' '}
-                {(row.approved_amount ?? row.amount).toFixed(2)}
-              </td>
-              <td style={{ padding: '0.5rem' }}>{row.invoice_status}</td>
-              <td style={{ padding: '0.5rem' }}>{row.payment_status ?? '—'}</td>
-              <td style={{ padding: '0.5rem' }}>{row.payment_date ?? '—'}</td>
-              <td style={{ padding: '0.5rem' }}>
-                {row.latest_payment_note ?? '—'}
-              </td>
-              <td style={{ padding: '0.5rem' }}>
-                <Link href={`/invoices/${row.id}`}>Open</Link>
-              </td>
-            </tr>
-          ))}
-        </DataTable>
+        <>
+          <DataTable
+            caption="Payment records"
+            headers={[
+              'Reference',
+              'Affiliate',
+              'Amount',
+              'Invoice status',
+              'Payment',
+              'Date',
+              'Note',
+              '',
+            ]}
+          >
+            {page.items.map((row) => (
+              <tr key={row.id}>
+                <td style={{ padding: '0.5rem' }}>
+                  {row.invoice_reference ?? row.id.slice(0, 8)}
+                </td>
+                <td style={{ padding: '0.5rem' }}>{row.affiliate_id.slice(0, 8)}</td>
+                <td style={{ padding: '0.5rem' }}>
+                  {row.currency}{' '}
+                  {(row.approved_amount ?? row.amount).toFixed(2)}
+                </td>
+                <td style={{ padding: '0.5rem' }}>{row.invoice_status}</td>
+                <td style={{ padding: '0.5rem' }}>{row.payment_status ?? '—'}</td>
+                <td style={{ padding: '0.5rem' }}>{row.payment_date ?? '—'}</td>
+                <td style={{ padding: '0.5rem' }}>
+                  {row.latest_payment_note ?? '—'}
+                </td>
+                <td style={{ padding: '0.5rem' }}>
+                  <Link href={`/invoices/${row.id}`}>Open</Link>
+                </td>
+              </tr>
+            ))}
+          </DataTable>
+          <PaginationBar
+            page={page.page}
+            totalPages={page.totalPages}
+            total={page.total}
+            pageSize={page.pageSize}
+            hrefForPage={tableHrefFactory('/payments', query)}
+          />
+        </>
       )}
     </AdminShell>
   );

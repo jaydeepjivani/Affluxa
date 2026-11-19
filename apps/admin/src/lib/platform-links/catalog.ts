@@ -82,7 +82,19 @@ export type PlatformLink = {
   /** Admin screens with no route parameters can be opened from the catalog. */
   navigable: boolean;
   moduleId: PlatformModuleId;
+  /** Recently added screens highlighted on the catalog with a New badge. */
+  isNew?: boolean;
 };
+
+/** Paths that should show a New badge on /platform-links. */
+export const NEW_PLATFORM_PATHS = [
+  '/campaign-parameters/new',
+  '/postbacks/new',
+  '/postbacks/dispatch',
+  '/postbacks/logs',
+  '/tracking-links/new',
+  '/integrations/request-logs',
+] as const;
 
 export type PlatformLinkSection = PlatformModule & {
   links: PlatformLink[];
@@ -112,10 +124,15 @@ export function resolveAdminAppDir(cwd = process.cwd()): string {
 }
 
 export function listPlatformLinks(appDir = resolveAdminAppDir()): PlatformLink[] {
+  const newPaths = new Set<string>(NEW_PLATFORM_PATHS);
   const links = [
     ...applyAdminNav(scanAdminApp(appDir)),
     ...affiliatePortalLinks(),
-  ].map((link) => ({ ...link, moduleId: moduleIdFor(link) }));
+  ].map((link) => ({
+    ...link,
+    moduleId: moduleIdFor(link),
+    isNew: newPaths.has(link.path),
+  }));
   links.sort(compareLinks);
   return links;
 }
@@ -298,6 +315,13 @@ function nameForPath(path: string): string {
   if (path === '/') return 'Home';
   if (path === '/auth/callback') return 'Auth callback';
   if (path === '/r/[slug]') return 'Rotator redirect';
+  if (path === '/campaign-parameters/new') return 'Add new profile';
+  if (path === '/postbacks/new') return 'Add new postback';
+  if (path === '/postbacks/dispatch') return 'Manual dispatch (admin test)';
+  if (path === '/postbacks/logs') return 'Dispatch logs';
+  if (path === '/tracking-links/new') return 'Create tracking link';
+  if (path === '/integrations/request-logs') return 'Recent request logs';
+  if (path === '/postbacks') return 'Configured postbacks';
   const parts = path.split('/').filter(Boolean);
   const start = parts[0] === 'api' ? 1 : 0;
   const body = parts.slice(start);

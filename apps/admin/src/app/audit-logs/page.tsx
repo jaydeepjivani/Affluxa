@@ -1,17 +1,19 @@
 import { redirect } from 'next/navigation';
 import {
   AdminShell,
-  Button,
   DataTable,
   EmptyState,
   ErrorState,
   PageHeader,
+  PaginationBar,
+  TableToolbar,
 } from '@affluxa/ui';
 import { requirePermission } from '@/lib/auth/authorize';
 import {
   getAuditGovernanceNotes,
   listAuditLogs,
 } from '@/lib/audit/audit-service';
+import { tableHrefFactory } from '@/lib/table-query';
 
 type SearchParams = Promise<{
   q?: string;
@@ -20,6 +22,7 @@ type SearchParams = Promise<{
   actor_id?: string;
   correlation_id?: string;
   page?: string;
+  pageSize?: string;
 }>;
 
 export default async function AuditLogsPage({
@@ -46,7 +49,16 @@ export default async function AuditLogsPage({
     actor_id: params.actor_id,
     correlation_id: params.correlation_id,
     page: params.page,
+    pageSize: params.pageSize,
   });
+  const query = {
+    q: params.q,
+    resource_type: params.resource_type,
+    action: params.action,
+    actor_id: params.actor_id,
+    correlation_id: params.correlation_id,
+    pageSize: params.pageSize,
+  };
 
   return (
     <AdminShell>
@@ -55,76 +67,54 @@ export default async function AuditLogsPage({
         description={`Search admin actions with redacted metadata. Retention ${governance.retention_days} days. ${governance.tamper_resistance}`}
       />
 
-      <form
-        method="get"
-        style={{
-          display: 'flex',
-          gap: '0.75rem',
-          flexWrap: 'wrap',
-          marginBottom: '1rem',
-        }}
-      >
-        <label>
-          Search
-          <input
-            name="q"
-            defaultValue={params.q ?? ''}
-            style={{ display: 'block', marginTop: '0.25rem' }}
-          />
-        </label>
-        <label>
-          Action
-          <input
-            name="action"
-            defaultValue={params.action ?? ''}
-            style={{ display: 'block', marginTop: '0.25rem' }}
-          />
-        </label>
-        <label>
-          Actor ID
-          <input
-            name="actor_id"
-            defaultValue={params.actor_id ?? ''}
-            style={{ display: 'block', marginTop: '0.25rem' }}
-          />
-        </label>
-        <label>
-          Correlation ID
-          <input
-            name="correlation_id"
-            defaultValue={params.correlation_id ?? ''}
-            style={{ display: 'block', marginTop: '0.25rem' }}
-          />
-        </label>
-        <label>
-          Resource type
-          <select
-            name="resource_type"
-            defaultValue={params.resource_type ?? ''}
-            style={{ display: 'block', marginTop: '0.25rem' }}
-          >
-            <option value="">All</option>
-            <option value="affiliate_company">affiliate_company</option>
-            <option value="campaign">campaign</option>
-            <option value="landing_page">landing_page</option>
-            <option value="affiliate_campaign">affiliate_campaign</option>
-            <option value="campaign_parameter_profile">
-              campaign_parameter_profile
-            </option>
-            <option value="campaign_parameter_mapping">
-              campaign_parameter_mapping
-            </option>
-            <option value="lead">lead</option>
-            <option value="rotator">rotator</option>
-            <option value="invoice">invoice</option>
-            <option value="whatsapp_settings">whatsapp_settings</option>
-            <option value="system_settings">system_settings</option>
-          </select>
-        </label>
-        <div style={{ alignSelf: 'end' }}>
-          <Button type="submit">Filter</Button>
-        </div>
-      </form>
+      <TableToolbar
+        searchDefault={params.q ?? ''}
+        searchPlaceholder="Search logs"
+        pageSize={result.ok ? result.value.pageSize : 25}
+        filters={[
+          {
+            name: 'action',
+            label: 'Action',
+            defaultValue: params.action ?? '',
+          },
+          {
+            name: 'actor_id',
+            label: 'Actor ID',
+            defaultValue: params.actor_id ?? '',
+          },
+          {
+            name: 'correlation_id',
+            label: 'Correlation ID',
+            defaultValue: params.correlation_id ?? '',
+          },
+          {
+            name: 'resource_type',
+            label: 'Resource type',
+            type: 'select',
+            defaultValue: params.resource_type ?? '',
+            options: [
+              { value: '', label: 'All' },
+              { value: 'affiliate_company', label: 'affiliate_company' },
+              { value: 'campaign', label: 'campaign' },
+              { value: 'landing_page', label: 'landing_page' },
+              { value: 'affiliate_campaign', label: 'affiliate_campaign' },
+              {
+                value: 'campaign_parameter_profile',
+                label: 'campaign_parameter_profile',
+              },
+              {
+                value: 'campaign_parameter_mapping',
+                label: 'campaign_parameter_mapping',
+              },
+              { value: 'lead', label: 'lead' },
+              { value: 'rotator', label: 'rotator' },
+              { value: 'invoice', label: 'invoice' },
+              { value: 'whatsapp_settings', label: 'whatsapp_settings' },
+              { value: 'system_settings', label: 'system_settings' },
+            ],
+          },
+        ]}
+      />
 
       {!result.ok ? (
         <ErrorState title="Unable to load audit logs" detail={result.error} />
@@ -136,7 +126,7 @@ export default async function AuditLogsPage({
       ) : (
         <>
           <DataTable
-            caption={`Audit events (page ${result.value.page}/${result.value.totalPages})`}
+            caption="Audit events"
             headers={[
               'When',
               'Action',
@@ -180,25 +170,13 @@ export default async function AuditLogsPage({
               </tr>
             ))}
           </DataTable>
-          <nav
-            aria-label="Pagination"
-            style={{ display: 'flex', gap: '0.75rem', marginTop: '1rem' }}
-          >
-            {result.value.page > 1 ? (
-              <a
-                href={`?page=${result.value.page - 1}&q=${encodeURIComponent(params.q ?? '')}&resource_type=${encodeURIComponent(params.resource_type ?? '')}&action=${encodeURIComponent(params.action ?? '')}&actor_id=${encodeURIComponent(params.actor_id ?? '')}&correlation_id=${encodeURIComponent(params.correlation_id ?? '')}`}
-              >
-                Previous
-              </a>
-            ) : null}
-            {result.value.page < result.value.totalPages ? (
-              <a
-                href={`?page=${result.value.page + 1}&q=${encodeURIComponent(params.q ?? '')}&resource_type=${encodeURIComponent(params.resource_type ?? '')}&action=${encodeURIComponent(params.action ?? '')}&actor_id=${encodeURIComponent(params.actor_id ?? '')}&correlation_id=${encodeURIComponent(params.correlation_id ?? '')}`}
-              >
-                Next
-              </a>
-            ) : null}
-          </nav>
+          <PaginationBar
+            page={result.value.page}
+            totalPages={result.value.totalPages}
+            total={result.value.total}
+            pageSize={result.value.pageSize}
+            hrefForPage={tableHrefFactory('/audit-logs', query)}
+          />
         </>
       )}
     </AdminShell>

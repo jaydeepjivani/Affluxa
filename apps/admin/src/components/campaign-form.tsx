@@ -1,11 +1,12 @@
-import { Button, TextField } from '@affluxa/ui';
+import { Button, DateTimePicker, TextField } from '@affluxa/ui';
 import type { CampaignRecord } from '@affluxa/shared';
 
 function toLocalInput(value: string | null): string {
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  return date.toISOString().slice(0, 16);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 export function CampaignForm({
@@ -115,16 +116,14 @@ export function CampaignForm({
         name="external_campaign_id"
         defaultValue={campaign?.external_campaign_id ?? ''}
       />
-      <TextField
+      <DateTimePicker
         label="Starts at"
         name="starts_at"
-        type="datetime-local"
         defaultValue={toLocalInput(campaign?.starts_at ?? null)}
       />
-      <TextField
+      <DateTimePicker
         label="Ends at"
         name="ends_at"
-        type="datetime-local"
         defaultValue={toLocalInput(campaign?.ends_at ?? null)}
       />
       <label style={{ display: 'grid', gap: '0.35rem' }}>

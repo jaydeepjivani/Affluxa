@@ -24,7 +24,9 @@ export async function createProfileAction(formData: FormData) {
     profile.id,
   );
   if (!result.ok) {
-    redirect(`/campaign-parameters?error=${encodeURIComponent(result.error)}`);
+    redirect(
+      `/campaign-parameters/new?error=${encodeURIComponent(result.error)}`,
+    );
   }
   redirect(`/campaign-parameters?profile_id=${result.value.id}&saved=1`);
 }
