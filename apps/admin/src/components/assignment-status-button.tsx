@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useId, useRef, type RefObject } from 'react';
 import { useFormStatus } from 'react-dom';
 import styles from '@/app/clear-ui.module.css';
 
@@ -47,6 +47,7 @@ export function AssignmentStatusButton({
   block?: boolean;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   const size = block ? '' : styles.btnSm;
   return (
     <form action={action} onClick={(event) => event.stopPropagation()} className={block ? styles.grow : undefined}>
@@ -61,8 +62,8 @@ export function AssignmentStatusButton({
           >
             Unassign
           </button>
-          <dialog ref={dialogRef} className={styles.dialog} aria-labelledby={`unassign-${assignmentId}`}>
-            <h2 id={`unassign-${assignmentId}`}>Unassign this affiliate from the campaign?</h2>
+          <dialog ref={dialogRef} className={styles.dialog} aria-labelledby={titleId}>
+            <h2 id={titleId}>Unassign this affiliate from the campaign?</h2>
             <p>
               <b>{pairLabel}</b> — the affiliate loses access to this campaign and its links. You can activate it again later.
             </p>

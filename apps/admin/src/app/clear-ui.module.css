@@ -1017,6 +1017,9 @@ a.mCard {
 /* Confirm dialog */
 .dialog {
   width: min(440px, calc(100vw - 32px));
+  text-align: left;
+  font-size: 14px;
+  white-space: normal;
   border-radius: 18px;
   background: var(--p-card);
   color: var(--p-ink);

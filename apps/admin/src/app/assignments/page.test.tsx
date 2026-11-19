@@ -68,7 +68,7 @@ describe('assignments list', () => {
 describe('new assignment', () => {
   function render(params: Record<string, string>, overrides: Partial<Parameters<typeof NewAssignmentScreen>[0]> = {}) {
     return renderToStaticMarkup(
-      createElement(NewAssignmentScreen, { user, brand: 'AFFLUXA', params, affiliates, campaigns: { ok: true, value: campaigns }, assignments: [row], ...overrides }),
+      createElement(NewAssignmentScreen, { user, brand: 'AFFLUXA', params, affiliates, campaigns: { ok: true, value: campaigns, total: campaigns.length }, assignments: [row], ...overrides }),
     );
   }
 

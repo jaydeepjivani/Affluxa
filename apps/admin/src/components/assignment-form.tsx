@@ -17,6 +17,11 @@ import {
 
 const MODELS = ['CPL', 'CPA', 'RevShare', 'fixed'] as const;
 
+export type ExistingAssignment = Pick<
+  AffiliateCampaignRecord,
+  'id' | 'affiliate_id' | 'campaign_id' | 'status' | 'payout_amount' | 'payout_currency' | 'payout_model' | 'permissions' | 'notes'
+>;
+
 type Values = {
   affiliate_id: string;
   campaign_id: string;
@@ -37,7 +42,7 @@ function SaveButton({ updating }: { updating: boolean }) {
   );
 }
 
-function valuesFrom(existing: AffiliateCampaignRecord | undefined, affiliateId: string, campaignId: string): Values {
+function valuesFrom(existing: ExistingAssignment | undefined, affiliateId: string, campaignId: string): Values {
   return {
     affiliate_id: affiliateId,
     campaign_id: campaignId,
@@ -67,7 +72,7 @@ export function AssignmentForm({
   affiliates: AffiliateRef[];
   campaigns: CampaignRef[];
   /** Existing assignments, to warn about (and describe) an already-assigned pair. */
-  assignments: AffiliateCampaignRecord[];
+  assignments: ExistingAssignment[];
   initialAffiliateId?: string;
   initialCampaignId?: string;
 }) {
@@ -84,6 +89,20 @@ export function AssignmentForm({
 
   const set = (key: keyof Values) => (event: { target: { value: string } }) =>
     setValues((current) => ({ ...current, [key]: key === 'payout_currency' ? event.target.value.toUpperCase() : event.target.value }));
+
+  /**
+   * Picking a pair loads that pair's saved values when it already exists (an upsert
+   * overwrites every field), and clears values carried over from another pair.
+   */
+  const setPair = (key: 'affiliate_id' | 'campaign_id') => (event: { target: { value: string } }) =>
+    setValues((current) => {
+      const next = { ...current, [key]: event.target.value };
+      const was = assignments.find((row) => row.affiliate_id === current.affiliate_id && row.campaign_id === current.campaign_id);
+      const now = assignments.find((row) => row.affiliate_id === next.affiliate_id && row.campaign_id === next.campaign_id);
+      if (now) return valuesFrom(now, next.affiliate_id, next.campaign_id);
+      if (was) return valuesFrom(undefined, next.affiliate_id, next.campaign_id);
+      return next;
+    });
 
   const affiliate = affiliates.find((a) => a.id === values.affiliate_id) ?? null;
   const campaign = campaigns.find((c) => c.id === values.campaign_id) ?? null;
@@ -104,7 +123,7 @@ export function AssignmentForm({
   if (existing) {
     warnings.push({
       title: 'Already assigned.',
-      text: `This pair has an ${existing.status} assignment — saving updates it instead of creating a new one.`,
+      text: `This pair has an ${existing.status} assignment — its saved values are loaded below, and saving updates it.`,
     });
   }
   if (affiliate && affiliate.status !== 'active') {
@@ -135,7 +154,7 @@ export function AssignmentForm({
           <div className={ui.grid2}>
             <label className={ui.field} htmlFor="asg-affiliate">
               Affiliate *
-              <select id="asg-affiliate" name="affiliate_id" required value={values.affiliate_id} onChange={set('affiliate_id')} className={ui.input}>
+              <select id="asg-affiliate" name="affiliate_id" required value={values.affiliate_id} onChange={setPair('affiliate_id')} className={ui.input}>
                 <option value="" disabled>
                   Select affiliate
                 </option>
@@ -148,7 +167,7 @@ export function AssignmentForm({
             </label>
             <label className={ui.field} htmlFor="asg-campaign">
               Campaign *
-              <select id="asg-campaign" name="campaign_id" required value={values.campaign_id} onChange={set('campaign_id')} className={ui.input}>
+              <select id="asg-campaign" name="campaign_id" required value={values.campaign_id} onChange={setPair('campaign_id')} className={ui.input}>
                 <option value="" disabled>
                   Select campaign
                 </option>

@@ -4,7 +4,7 @@ import { buildTableHref, PaginationBar } from '@affluxa/ui';
 import { roleHasPermission, type AppRole } from '@affluxa/shared';
 import { requirePermission } from '@/lib/auth/authorize';
 import { listAssignments } from '@/lib/affiliate-campaigns/assignment-service';
-import { loadAssignmentRefs } from '@/lib/affiliate-campaigns/assignment-refs';
+import { loadAssignmentRefs, loadMissingCampaignRefs } from '@/lib/affiliate-campaigns/assignment-refs';
 import { buildAssignmentRows, type AffiliateRef, type CampaignRef } from '@/lib/affiliate-campaigns/assignment-view';
 import { listAuditLogs } from '@/lib/audit/audit-service';
 import {
@@ -107,6 +107,10 @@ export default async function AssignmentsPage({
     can(profile.role, 'audit.read') ? loadHistory(locale.timezone) : Promise.resolve(null),
   ]);
 
+  const knownCampaigns = refs.campaigns.ok ? refs.campaigns.value : [];
+  const referenced = [...(result.ok ? result.value : []), ...(allStatuses?.ok ? allStatuses.value : [])].map((row) => row.campaign_id);
+  const campaigns = await loadMissingCampaignRefs(knownCampaigns, referenced);
+
   return (
     <AssignmentsListScreen
       user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role }}
@@ -116,7 +120,8 @@ export default async function AssignmentsPage({
       result={result}
       allStatuses={allStatuses}
       affiliates={refs.affiliates}
-      campaigns={refs.campaigns.ok ? refs.campaigns.value : []}
+      campaigns={campaigns}
+      campaignTotal={refs.campaigns.ok ? refs.campaigns.total : null}
       history={history}
     />
   );
@@ -131,6 +136,7 @@ export function AssignmentsListScreen({
   allStatuses,
   affiliates,
   campaigns,
+  campaignTotal = null,
   history,
 }: {
   user: { name: string; detail?: string };
@@ -141,6 +147,8 @@ export function AssignmentsListScreen({
   allStatuses: ListResult | null;
   affiliates: AffiliateRef[];
   campaigns: CampaignRef[];
+  /** Total number of campaigns (for the "of N campaigns" note); null if unknown. */
+  campaignTotal?: number | null;
   history: Record<string, AssignmentHistoryEntry[]> | null;
 }) {
   const formatDate = (iso: string) => formatAffiliateDate(iso, timezone);
@@ -168,7 +176,10 @@ export function AssignmentsListScreen({
   const counts: Record<string, number> | null = countSource.ok
     ? { '': base.length, active: active.length, inactive: base.length - active.length }
     : null;
-  const withOverride = buildAssignmentRows(base, affiliates, campaigns, formatDate).filter((row) => row.hasOverride).length;
+  // Active assignments whose effective payout really differs from the campaign default.
+  const withOverride = buildAssignmentRows(active, affiliates, campaigns, formatDate).filter(
+    (row) => row.hasOverride && row.effectiveLabel !== row.defaultLabel,
+  ).length;
   const kpis = [
     { label: 'Active assignments', value: active.length, note: 'visible to affiliates' },
     {
@@ -179,9 +190,9 @@ export function AssignmentsListScreen({
     {
       label: 'Campaigns in use',
       value: new Set(active.map((row) => row.campaign_id)).size,
-      note: campaigns.length ? `of ${campaigns.length} campaigns` : 'with an active assignment',
+      note: campaignTotal ? `of ${campaignTotal} campaigns` : 'with an active assignment',
     },
-    { label: 'Payout overrides', value: withOverride, note: 'differ from campaign default' },
+    { label: 'Payout overrides', value: withOverride, note: 'active, differ from campaign default' },
   ];
 
   const validStatus = params.status === 'active' || params.status === 'inactive' ? params.status : undefined;
@@ -201,7 +212,8 @@ export function AssignmentsListScreen({
     : params.saved
       ? { ok: true, title: 'Assignment saved.', text: 'The change was written to the audit log.' }
       : null;
-  const dismissHref = buildTableHref('/assignments', query);
+  const dismissHref = buildTableHref('/assignments', { ...query, page: params.page });
+  const pageSizes = page && !PAGE_SIZES.includes(page.pageSize) ? [...PAGE_SIZES, page.pageSize].sort((a, b) => a - b) : PAGE_SIZES;
 
   return (
     <ClearAdminShell brand={brand} activeHref="/assignments" user={user} crumbs={[{ label: 'Partners' }, { label: 'Assignments' }]}>
@@ -290,7 +302,7 @@ export function AssignmentsListScreen({
               <label>
                 <span className="afx-visually-hidden">Rows per page</span>
                 <select name="pageSize" defaultValue={String(page?.pageSize ?? 25)} className={ui.pageSize}>
-                  {PAGE_SIZES.map((size) => (
+                  {pageSizes.map((size) => (
                     <option key={size} value={size}>
                       {size} / page
                     </option>

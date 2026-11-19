@@ -71,8 +71,10 @@ export function buildAssignmentRows(
 
 /** Mirrors validateAffiliateCampaignWrite's permissions checks so the form can flag problems live. */
 export function checkPermissionsJson(raw: string): { ok: true; message: string } | { ok: false; message: string } {
+  // The action only defaults a truly empty field to '{}'; whitespace would fail JSON.parse.
+  if (raw === '') return { ok: true, message: 'Empty — no extra flags' };
   const text = raw.trim();
-  if (!text) return { ok: true, message: 'Empty — no extra flags' };
+  if (!text) return { ok: false, message: 'permissions must be valid JSON.' };
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);

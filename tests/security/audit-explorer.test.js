@@ -44,8 +44,17 @@ describe('M02.6 audit explorer guards', () => {
     assert.match(assignments, /AssignmentsTable/);
     assert.match(assignmentTable, /AssignmentStatusButton/);
     assert.match(statusButton, /Unassign this affiliate from the campaign\?/);
-    assert.match(statusButton, /showModal\(\)/);
-    // The submit that sets status=inactive only exists inside the confirm dialog.
-    assert.match(statusButton, /<dialog[\s\S]*name="status" value="inactive"[\s\S]*<\/dialog>|function ConfirmUnassign[\s\S]*value="inactive"/);
+    // The visible Unassign trigger only opens the modal; it never submits.
+    assert.match(statusButton, /type="button"[^>]*\n[^<]*aria-haspopup="dialog"\s*\n\s*onClick=\{\(\) => dialogRef\.current\?\.showModal\(\)\}/);
+    // Exactly one submit sets status=inactive, it lives in ConfirmUnassign, and
+    // ConfirmUnassign is rendered inside the <dialog>.
+    assert.equal(statusButton.match(/value="inactive"/g)?.length, 1);
+    const confirmFn = statusButton.slice(
+      statusButton.indexOf('function ConfirmUnassign'),
+      statusButton.indexOf('function ActivateButton'),
+    );
+    assert.match(confirmFn, /type="submit" name="status" value="inactive"/);
+    const dialogBlock = statusButton.slice(statusButton.indexOf('<dialog'), statusButton.indexOf('</dialog>'));
+    assert.match(dialogBlock, /<ConfirmUnassign /);
   });
 });

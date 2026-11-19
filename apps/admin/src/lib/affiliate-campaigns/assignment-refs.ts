@@ -2,7 +2,37 @@ import { listCampaigns } from '@/lib/campaigns/campaign-service';
 import { createClient } from '@/lib/supabase/server';
 import type { AffiliateRef, CampaignRef } from './assignment-view';
 
-export type CampaignsResult = { ok: true; value: CampaignRef[] } | { ok: false; error: string };
+export type CampaignsResult = { ok: true; value: CampaignRef[]; total: number } | { ok: false; error: string };
+
+const CAMPAIGN_REF_COLS = 'id, name, status, payout_amount, payout_currency, payout_model';
+
+function toCampaignRef(row: Record<string, unknown>): CampaignRef {
+  return {
+    id: String(row.id),
+    name: String(row.name),
+    status: row.status as CampaignRef['status'],
+    payout_amount: row.payout_amount == null ? null : Number(row.payout_amount),
+    payout_currency: String(row.payout_currency),
+    payout_model: row.payout_model as CampaignRef['payout_model'],
+  };
+}
+
+/**
+ * Campaigns referenced by assignments but outside the first page of listCampaigns,
+ * so the list can still show their names and payout defaults.
+ */
+export async function loadMissingCampaignRefs(known: CampaignRef[], ids: string[]): Promise<CampaignRef[]> {
+  const have = new Set(known.map((campaign) => campaign.id));
+  const missing = [...new Set(ids)].filter((id) => !have.has(id)).slice(0, 200);
+  if (!missing.length) return known;
+  try {
+    const supabase = await createClient();
+    const { data } = await supabase.from('campaigns').select(CAMPAIGN_REF_COLS).in('id', missing);
+    return [...known, ...(data ?? []).map((row) => toCampaignRef(row as Record<string, unknown>))];
+  } catch {
+    return known;
+  }
+}
 
 /**
  * Affiliates (id, name, status — ordered by name) and the first 100 campaigns:
@@ -23,6 +53,7 @@ export async function loadAssignmentRefs(): Promise<{ affiliates: AffiliateRef[]
     campaigns: campaigns.ok
       ? {
           ok: true,
+          total: campaigns.value.total,
           value: campaigns.value.items.map((campaign) => ({
             id: campaign.id,
             name: campaign.name,

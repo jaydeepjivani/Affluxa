@@ -38,8 +38,11 @@ export function AssignmentsTable({
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (selectedId && dialog && !dialog.open) dialog.showModal();
-  }, [selectedId]);
+    if (!dialog) return;
+    if (selectedId && selected && !dialog.open) dialog.showModal();
+    // After a status change the page reloads; close if the row is no longer listed.
+    if (selectedId && !selected && dialog.open) dialog.close();
+  }, [selectedId, selected]);
 
   const open = (id: string) => {
     if (window.getSelection()?.toString()) return;
@@ -153,7 +156,7 @@ export function AssignmentsTable({
               <Pill status={row.status} />
             </span>
             <span>→ {campaignName(row)}</span>
-            <span className={local.mCardFoot}>
+            <div className={local.mCardFoot}>
               <span className={styles.sub}>
                 {row.effectiveLabel} · {row.hasOverride ? 'override' : 'campaign default'}
               </span>
@@ -163,7 +166,7 @@ export function AssignmentsTable({
                 status={row.status}
                 pairLabel={`${affiliateName(row)} → ${campaignName(row)}`}
               />
-            </span>
+            </div>
           </li>
         ))}
       </ul>
@@ -238,7 +241,7 @@ export function AssignmentsTable({
                     ))}
                   </ul>
                 ) : (
-                  <p className={styles.note}>No recorded changes yet.</p>
+                  <p className={styles.note}>No changes in the recent audit history.</p>
                 )}
               </div>
             ) : null}

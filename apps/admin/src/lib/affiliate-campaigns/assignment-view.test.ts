@@ -23,7 +23,7 @@ describe('assignment view helpers', () => {
       affiliate_id: '11111111-1111-4111-8111-111111111111',
       campaign_id: '22222222-2222-4222-8222-222222222222',
     };
-    for (const raw of ['{}', '', '{"links":true}', '{"role":"x"}', '{"isAdmin":1}', '[]', 'nope', '{"leads_view":1}', '"str"']) {
+    for (const raw of ['{}', '', '{"links":true}', '{"role":"x"}', '{"isAdmin":1}', '[]', 'nope', '{"leads_view":1}', '"str"', '   ', ' {} ']) {
       const server = validateAffiliateCampaignWrite({ ...ids, permissions: raw }).ok;
       expect(checkPermissionsJson(raw).ok, raw).toBe(server);
     }

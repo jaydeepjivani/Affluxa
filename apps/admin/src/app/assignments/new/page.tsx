@@ -1,12 +1,11 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import type { AffiliateCampaignRecord } from '@affluxa/shared';
 import { requirePermission } from '@/lib/auth/authorize';
 import { listAssignments } from '@/lib/affiliate-campaigns/assignment-service';
 import { loadAssignmentRefs, type CampaignsResult } from '@/lib/affiliate-campaigns/assignment-refs';
 import type { AffiliateRef } from '@/lib/affiliate-campaigns/assignment-view';
 import { loadAdminLocale } from '@/lib/affiliates/affiliate-view';
-import { AssignmentForm } from '@/components/assignment-form';
+import { AssignmentForm, type ExistingAssignment } from '@/components/assignment-form';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
 import ui from '../../clear-ui.module.css';
 import { upsertAssignmentAction } from '../actions';
@@ -45,7 +44,18 @@ export default async function NewAssignmentPage({
       params={params}
       affiliates={refs.affiliates}
       campaigns={refs.campaigns}
-      assignments={existing && existing.ok ? existing.value : []}
+      assignments={(existing && existing.ok ? existing.value : []).map((row) => ({
+        // Only what the form uses: duplicate detection + prefill of an existing pair.
+        id: row.id,
+        affiliate_id: row.affiliate_id,
+        campaign_id: row.campaign_id,
+        status: row.status,
+        payout_amount: row.payout_amount,
+        payout_currency: row.payout_currency,
+        payout_model: row.payout_model,
+        permissions: row.permissions,
+        notes: row.notes,
+      }))}
     />
   );
 }
@@ -63,7 +73,7 @@ export function NewAssignmentScreen({
   params: Params;
   affiliates: AffiliateRef[];
   campaigns: CampaignsResult;
-  assignments: AffiliateCampaignRecord[];
+  assignments: ExistingAssignment[];
 }) {
   return (
     <ClearAdminShell
