@@ -28,6 +28,7 @@ describe('platform link catalog', () => {
     expect(uiPaths.has('/platform-links')).toBe(true);
     expect(uiPaths.has('/dashboard')).toBe(true);
     expect(uiPaths.has('/login')).toBe(true);
+    expect(uiPaths.has('/integrations/webhook')).toBe(true);
     expect(apiPaths.has('/api/leads')).toBe(true);
     expect(apiPaths.has('/api/v1/integration/leads')).toBe(true);
     expect(apiPaths.has('/api/webhooks/green-api')).toBe(true);
