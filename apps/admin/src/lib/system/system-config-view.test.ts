@@ -11,7 +11,6 @@ import {
   serializeFooterRows,
   toDraft,
   validateDraft,
-  withCurrent,
 } from './system-config-view';
 
 const base = toDraft({
@@ -70,9 +69,14 @@ describe('system config view helpers', () => {
     expect(contrastLabel(1.5).tone).toBe('bad');
   });
 
-  it('formats date examples and keeps unknown saved options selectable', () => {
+  it('formats date examples', () => {
     expect(formatDateExample('DD-MM-YYYY', new Date(2026, 10, 18))).toBe('18-11-2026');
-    expect(withCurrent([{ value: 'UTC', label: 'UTC' }], 'Asia/Tokyo')[0]).toEqual({ value: 'Asia/Tokyo', label: 'Asia/Tokyo' });
-    expect(withCurrent([{ value: 'UTC', label: 'UTC' }], 'UTC')).toHaveLength(1);
+  });
+
+  it('never blocks values the server accepts', () => {
+    expect(hasDraftErrors(validateDraft({ ...base, support_email: 'ops@localhost' }))).toBe(false);
+    // A freshly added, untouched row is ignored rather than blocking the save.
+    expect(hasDraftErrors(validateDraft({ ...base, footer_links: [...base.footer_links, newFooterRow()] }))).toBe(false);
+    expect(diffDrafts(base, { ...base, footer_links: [...base.footer_links, newFooterRow()] })).toEqual([]);
   });
 });

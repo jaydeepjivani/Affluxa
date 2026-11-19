@@ -93,12 +93,16 @@ function RequestStep({ onOpenedLink }: { onOpenedLink: () => void }) {
 
   if (sentTo !== null) {
     return (
-      <div className={styles.statusCard} role="status">
+      <div className={styles.statusCard}>
         <span className={styles.statusIcon} aria-hidden="true">
           ✓
         </span>
-        <h2 className={styles.statusTitle}>Check your inbox</h2>
-        <p className={styles.statusText}>{state.success ?? 'If an account exists for that email, a reset link has been sent.'}</p>
+        <div role="status" className={styles.intro}>
+          <h2 className={styles.statusTitle}>Check your inbox</h2>
+          <p className={styles.statusText}>
+            {state.success ?? 'If an account exists for that email, a reset link has been sent.'}
+          </p>
+        </div>
         {sentTo ? (
           <span>
             Sent to <b>{sentTo}</b>
@@ -147,6 +151,7 @@ function RequestStep({ onOpenedLink }: { onOpenedLink: () => void }) {
           placeholder="you@company.com"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
+          readOnly={pending}
           required
           aria-invalid={emailError || undefined}
         />

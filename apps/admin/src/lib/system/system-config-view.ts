@@ -180,18 +180,16 @@ export type DraftErrors = Partial<Record<keyof SettingsDraft, string>> & {
   footerRows?: Record<string, string>;
 };
 
-const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-
-/** Mirrors validateSystemSettings / parseFooterLinks so problems show inline before saving. */
+/**
+ * Mirrors validateSystemSettings / parseFooterLinks so problems show inline before saving.
+ * Never stricter than the server: anything it accepts must stay savable.
+ */
 export function validateDraft(draft: SettingsDraft): DraftErrors {
   const errors: DraftErrors = {};
   if (!draft.system_name.trim()) errors.system_name = 'System name is required.';
   const currency = draft.currency.trim();
   if (currency && !/^[A-Za-z]{3}$/.test(currency)) {
     errors.currency = 'Currency must be a 3-letter code.';
-  }
-  if (draft.support_email.trim() && !EMAIL.test(draft.support_email.trim())) {
-    errors.support_email = 'Enter a valid email address.';
   }
   const rowErrors: Record<string, string> = {};
   for (const row of draft.footer_links) {
@@ -284,10 +282,4 @@ export function summarizeHistory(entry: SystemHistoryEntry): string {
   if (Array.isArray(keys) && keys.length) return keys.map(String).join(', ');
   const fields = Object.keys(entry.metadata);
   return fields.length ? fields.join(', ') : '—';
-}
-
-/** Options list that always contains the saved value, so nothing is silently replaced. */
-export function withCurrent<T extends { value: string; label: string }>(options: readonly T[], current: string): Array<{ value: string; label: string }> {
-  if (!current || options.some((option) => option.value === current)) return [...options];
-  return [{ value: current, label: current }, ...options];
 }

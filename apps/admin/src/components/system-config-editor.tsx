@@ -30,7 +30,6 @@ import {
   textOn,
   toDraft,
   validateDraft,
-  withCurrent,
   type DraftTextField,
   type SettingsDraft,
   type SystemAssetView,
@@ -80,6 +79,35 @@ function readStoredTab(): SystemTab | null {
     return isTab(value) ? value : null;
   } catch {
     return null;
+  }
+}
+
+const EDITS_STORAGE_KEY = 'afx-system-pending-edits';
+
+type PendingEdits = { draft: SettingsDraft; colors: BrandingThemeColors };
+
+/** Raw JSON string (stable snapshot for useSyncExternalStore), or null. */
+function readPendingEdits(): string | null {
+  try {
+    return window.sessionStorage.getItem(EDITS_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function storePendingEdits(edits: PendingEdits) {
+  try {
+    window.sessionStorage.setItem(EDITS_STORAGE_KEY, JSON.stringify(edits));
+  } catch {
+    // Storage unavailable; edits are not restored after a failed save.
+  }
+}
+
+function clearPendingEdits() {
+  try {
+    window.sessionStorage.removeItem(EDITS_STORAGE_KEY);
+  } catch {
+    // Nothing to clear.
   }
 }
 
@@ -191,8 +219,26 @@ export function SystemConfigEditor({
   const [openEntry, setOpenEntry] = useState<string | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
-  // A completed save/redirect hands us fresh props. Re-sync the draft from the
-  // saved values unless the save failed (keep the user's edits to fix them).
+  // A save redirects and remounts this page, so edits are stashed in sessionStorage
+  // right before submitting. On return, restore what was not saved: everything after
+  // an error, or the other form's unsaved edits after a successful save.
+  const pendingEdits = useSyncExternalStore(noopSubscribe, readPendingEdits, () => null);
+  const [appliedEdits, setAppliedEdits] = useState<string | null>(null);
+  if (pendingEdits && pendingEdits !== appliedEdits) {
+    setAppliedEdits(pendingEdits);
+    try {
+      const edits = JSON.parse(pendingEdits) as PendingEdits;
+      if (error || savedKey === 'branding') setDraft(edits.draft);
+      if (error || savedKey === 'settings') setColors(edits.colors);
+    } catch {
+      // Corrupt stash; keep the saved values.
+    }
+  }
+  useEffect(() => {
+    if (pendingEdits) clearPendingEdits();
+  }, [pendingEdits]);
+
+  // Fresh props without a remount (e.g. router.refresh): re-sync from the saved values.
   const [syncedFrom, setSyncedFrom] = useState({ settings, branding, error, saved });
   if (
     syncedFrom.settings !== settings ||
@@ -226,7 +272,11 @@ export function SystemConfigEditor({
 
   const changes = useMemo(() => diffDrafts(savedDraft, draft), [savedDraft, draft]);
   const errors = useMemo(() => validateDraft(draft), [draft]);
-  const shownErrors = tried ? errors : {};
+  const shownErrors: typeof errors = tried
+    ? errors
+    : draft.currency.length === 3 && errors.currency
+      ? { currency: errors.currency }
+      : {};
   const brandingDirty = BRANDING_COLOR_FIELDS.some(
     ({ key }) => colors[key].toUpperCase() !== branding.colors[key].toUpperCase(),
   );
@@ -263,6 +313,7 @@ export function SystemConfigEditor({
       return;
     }
     storeTab(tab);
+    storePendingEdits({ draft, colors });
     setSubmitting('settings');
   }
 
@@ -284,6 +335,7 @@ export function SystemConfigEditor({
       return;
     }
     storeTab(tab);
+    storePendingEdits({ draft, colors });
     setSubmitting('branding');
   }
 
@@ -301,6 +353,7 @@ export function SystemConfigEditor({
         : null;
 
   const today = mounted ? new Date() : null;
+  const stamp = (iso: string, zone: string) => (mounted ? formatTimestamp(iso, zone) : '…');
   const money = mounted ? formatMoneyExample(draft.number_format, draft.currency) : '—';
   const dateExample = today ? formatDateExample(draft.date_format, today) : '—';
   const previewColor = (key: keyof BrandingThemeColors) =>
@@ -331,22 +384,29 @@ export function SystemConfigEditor({
     />
   );
 
-  const selectInput = (key: DraftTextField, options: Array<{ value: string; label: string }>) => (
-    <select
-      id={`sys-${key}`}
-      form={SETTINGS_FORM_ID}
-      name={key}
-      className={styles.input}
-      value={draft[key]}
-      onChange={(event) => setText(key, event.target.value)}
-      disabled={readOnly}
-    >
-      {withCurrent(options, draft[key]).map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </select>
+  // Free text (any value the server accepts) with common choices suggested.
+  const suggestInput = (key: DraftTextField, options: Array<{ value: string; label: string }>) => (
+    <>
+      <input
+        id={`sys-${key}`}
+        form={SETTINGS_FORM_ID}
+        name={key}
+        type="text"
+        list={`sys-${key}-options`}
+        autoComplete="off"
+        className={styles.input}
+        value={draft[key]}
+        onChange={(event) => setText(key, event.target.value)}
+        disabled={readOnly}
+      />
+      <datalist id={`sys-${key}-options`}>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </datalist>
+    </>
   );
 
   return (
@@ -535,6 +595,7 @@ export function SystemConfigEditor({
                           placeholder="https://"
                           value={row.href}
                           aria-invalid={rowError ? true : undefined}
+                          aria-describedby={rowError ? `${row.id}-error` : undefined}
                           onChange={(event) =>
                             setDraft((current) => ({
                               ...current,
@@ -558,7 +619,11 @@ export function SystemConfigEditor({
                           Remove
                         </button>
                       </div>
-                      {rowError ? <span className={styles.fieldError}>{rowError}</span> : null}
+                      {rowError ? (
+                        <span id={`${row.id}-error`} className={styles.fieldError}>
+                          {rowError}
+                        </span>
+                      ) : null}
                     </div>
                   );
                 })}
@@ -568,7 +633,7 @@ export function SystemConfigEditor({
                   onClick={() =>
                     setDraft((current) => ({
                       ...current,
-                      footer_links: [...current.footer_links, newFooterRow('', 'https://')],
+                      footer_links: [...current.footer_links, newFooterRow()],
                     }))
                   }
                 >
@@ -583,19 +648,19 @@ export function SystemConfigEditor({
             <Card title="Regional formats" note="Drives reporting periods, exports and all displayed figures">
               <div className={styles.grid2}>
                 <Field label="Timezone" htmlFor="sys-timezone" hint="Calendar-day boundaries for reporting">
-                  {selectInput('timezone', TIMEZONES)}
+                  {suggestInput('timezone', TIMEZONES)}
                 </Field>
-                <Field label="Currency" htmlFor="sys-currency" error={shownErrors.currency ?? (draft.currency.length === 3 && errors.currency ? errors.currency : undefined)} hint="ISO 4217 code, e.g. EUR">
+                <Field label="Currency" htmlFor="sys-currency" error={shownErrors.currency} hint="ISO 4217 code, e.g. EUR">
                   {textInput('currency', { mono: true, maxLength: 3 })}
                 </Field>
                 <Field label="Date format" htmlFor="sys-date_format">
-                  {selectInput('date_format', DATE_FORMATS)}
+                  {suggestInput('date_format', DATE_FORMATS)}
                 </Field>
                 <Field label="Number format" htmlFor="sys-number_format">
-                  {selectInput('number_format', NUMBER_FORMATS)}
+                  {suggestInput('number_format', NUMBER_FORMATS)}
                 </Field>
                 <Field label="Language" htmlFor="sys-language">
-                  {selectInput('language', LANGUAGES)}
+                  {suggestInput('language', LANGUAGES)}
                 </Field>
               </div>
               <div className={styles.examples}>
@@ -727,7 +792,7 @@ export function SystemConfigEditor({
                         </span>
                         <span className={asset ? styles.muted : styles.toneWarn}>
                           {asset
-                            ? `${asset.content_type} · ${formatBytes(asset.byte_size)}${asset.updated_at ? ` · updated ${formatTimestamp(asset.updated_at, draft.timezone)}` : ''}`
+                            ? `${asset.content_type} · ${formatBytes(asset.byte_size)}${asset.updated_at ? ` · updated ${stamp(asset.updated_at, draft.timezone)}` : ''}`
                             : `Not uploaded · ${meta.hint}`}
                         </span>
                       </span>
@@ -798,7 +863,7 @@ export function SystemConfigEditor({
                           onClick={() => setOpenEntry(entry.id)}
                           aria-haspopup="dialog"
                         >
-                          <span className={styles.muted}>{formatTimestamp(entry.created_at, settings.timezone)}</span>
+                          <span className={styles.muted}>{stamp(entry.created_at, settings.timezone)}</span>
                           <span className={styles.historyAction}>{entry.action}</span>
                           <span className={styles.ellipsis}>{summarizeHistory(entry)}</span>
                           <span className={styles.muted}>
@@ -937,7 +1002,7 @@ export function SystemConfigEditor({
           <aside className={styles.drawer} role="dialog" aria-modal="true" aria-labelledby="sys-drawer-title">
             <div className={styles.drawerHead}>
               <div className={styles.drawerTitleWrap}>
-                <span className={styles.chipLabel}>Change · {formatTimestamp(selectedEntry.created_at, settings.timezone)}</span>
+                <span className={styles.chipLabel}>Change · {stamp(selectedEntry.created_at, settings.timezone)}</span>
                 <h2 className={styles.drawerTitle} id="sys-drawer-title">
                   {selectedEntry.action}
                 </h2>
