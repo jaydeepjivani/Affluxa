@@ -1,0 +1,28 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import LoginPage from './page';
+
+async function render(params: { next?: string; error?: string }) {
+  return renderToStaticMarkup(await LoginPage({ searchParams: Promise.resolve(params) }));
+}
+
+describe('login page', () => {
+  it('keeps the sign-in form contract', async () => {
+    const html = await render({});
+    expect(html).toContain('Admin sign in');
+    expect(html).toContain('name="email"');
+    expect(html).toContain('autoComplete="username"');
+    expect(html).toContain('name="password"');
+    expect(html).toContain('autoComplete="current-password"');
+    expect(html).toContain('name="next" value="/dashboard"');
+    expect(html).toContain('href="/reset-password"');
+    expect(html).toContain('Sign in');
+  });
+
+  it('passes ?next through and explains ?error', async () => {
+    const html = await render({ next: '/leads', error: 'forbidden' });
+    expect(html).toContain('name="next" value="/leads"');
+    expect(html).toContain('Access not allowed.');
+    expect(await render({ error: 'auth_callback_failed' })).toContain('Authentication is unavailable.');
+  });
+});
