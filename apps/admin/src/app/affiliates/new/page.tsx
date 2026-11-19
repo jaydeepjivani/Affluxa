@@ -4,7 +4,7 @@ import { requirePermission } from '@/lib/auth/authorize';
 import { loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { AffiliateForm } from '@/components/affiliate-form';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
-import styles from '../affiliates.module.css';
+import styles from '../../clear-ui.module.css';
 import { createAffiliateAction } from '../actions';
 
 type SearchParams = Promise<{ error?: string }>;

@@ -1,0 +1,350 @@
+/* /assignments + /assignments/new — page-specific bits. Shared primitives: clear-ui.module.css. */
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.kpi {
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: var(--p-card);
+  border: 1px solid var(--p-line);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.kpi span {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--p-mute);
+}
+
+.kpi b {
+  font-size: 26px;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi small {
+  font-size: 12px;
+  color: var(--p-mute);
+}
+
+.filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.filterSelect {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 4px 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--p-line-strong);
+  background: var(--p-bg);
+}
+
+.filterSelect:focus-within {
+  border-color: var(--p-acc);
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+.filterSelect > span {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--p-mute);
+  white-space: nowrap;
+}
+
+.filterSelect select,
+.filterSelect input {
+  min-width: 0;
+  max-width: 220px;
+  border: 0;
+  background: transparent;
+  color: var(--p-ink);
+  padding: 9px 6px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  outline: none;
+}
+
+.filterSelect input {
+  font-weight: 500;
+  width: 180px;
+}
+
+.clear {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.block {
+  display: block;
+}
+
+.footRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mCardFoot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.payoutPair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.payoutPair > div {
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--p-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.payoutPair span {
+  font-size: 12px;
+  color: var(--p-mute);
+}
+
+.payoutPair b {
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.payoutPair > .payoutPairAccent {
+  background: var(--p-acc);
+  color: var(--p-on-acc);
+}
+
+.payoutPairAccent span {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.historyRow {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--p-line);
+  font-size: 12.5px;
+}
+
+/* New assignment */
+.grid3 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px minmax(0, 1fr);
+  gap: 14px;
+}
+
+.warn {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: baseline;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in oklch, var(--p-warn) 12%, var(--p-card));
+  font-size: 13px;
+}
+
+.warn b {
+  color: var(--p-warn);
+}
+
+.segmented {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--p-bg);
+  border: 1px solid var(--p-line);
+  margin: 0;
+}
+
+.segmented label {
+  position: relative;
+  padding: 7px 16px;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--p-mute);
+  cursor: pointer;
+}
+
+.segmented input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.segmented label:has(input:checked) {
+  background: var(--p-card);
+  color: var(--p-ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.segmented label:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+}
+
+.legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--p-mute);
+}
+
+.fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.compare {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--p-bg);
+}
+
+.compare > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.compare span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--p-mute);
+}
+
+.compare b {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.arrow {
+  color: var(--p-mute);
+  font-weight: 800;
+}
+
+.jsonOk {
+  color: var(--p-ok);
+  font-weight: 600;
+}
+
+.jsonBad {
+  color: var(--p-bad);
+  font-weight: 600;
+}
+
+.sticky {
+  position: sticky;
+  top: 20px;
+}
+
+.softBox {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--p-soft);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.lineBox {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--p-line);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+}
+
+@media (max-width: 1180px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .colEffective {
+    display: none;
+  }
+
+  .sticky {
+    position: static;
+  }
+}
+
+@media (max-width: 760px) {
+  .filters > * {
+    flex: 1 1 100%;
+  }
+
+  .filterSelect select,
+  .filterSelect input {
+    flex: 1;
+    max-width: none;
+    width: auto;
+    font-size: 16px;
+  }
+
+  .clear {
+    margin-left: 0;
+  }
+
+  .grid3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .compare {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .arrow {
+    display: none;
+  }
+
+  .kpi b {
+    font-size: 22px;
+  }
+}

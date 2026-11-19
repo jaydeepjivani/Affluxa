@@ -31,6 +31,21 @@ describe('M02.6 audit explorer guards', () => {
       'utf8',
     );
     assert.match(campaign, /ConfirmSubmitButton/);
-    assert.match(assignments, /ConfirmSubmitButton/);
+    // Assignments: Unassign goes through AssignmentStatusButton, which asks for
+    // confirmation in a modal dialog before posting status=inactive.
+    const assignmentTable = fs.readFileSync(
+      path.join(root, 'apps/admin/src/components/assignments-table.tsx'),
+      'utf8',
+    );
+    const statusButton = fs.readFileSync(
+      path.join(root, 'apps/admin/src/components/assignment-status-button.tsx'),
+      'utf8',
+    );
+    assert.match(assignments, /AssignmentsTable/);
+    assert.match(assignmentTable, /AssignmentStatusButton/);
+    assert.match(statusButton, /Unassign this affiliate from the campaign\?/);
+    assert.match(statusButton, /showModal\(\)/);
+    // The submit that sets status=inactive only exists inside the confirm dialog.
+    assert.match(statusButton, /<dialog[\s\S]*name="status" value="inactive"[\s\S]*<\/dialog>|function ConfirmUnassign[\s\S]*value="inactive"/);
   });
 });

@@ -1,27 +1,27 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import {
-  AdminShell,
-  Button,
-  EmptyState,
-  ErrorState,
-  PageHeader,
-  TextField,
-} from '@affluxa/ui';
+import type { AffiliateCampaignRecord } from '@affluxa/shared';
 import { requirePermission } from '@/lib/auth/authorize';
-import { createClient } from '@/lib/supabase/server';
-import { listCampaigns } from '@/lib/campaigns/campaign-service';
+import { listAssignments } from '@/lib/affiliate-campaigns/assignment-service';
+import { loadAssignmentRefs, type CampaignsResult } from '@/lib/affiliate-campaigns/assignment-refs';
+import type { AffiliateRef } from '@/lib/affiliate-campaigns/assignment-view';
+import { loadAdminLocale } from '@/lib/affiliates/affiliate-view';
+import { AssignmentForm } from '@/components/assignment-form';
+import { ClearAdminShell } from '@/components/clear-admin-shell';
+import ui from '../../clear-ui.module.css';
 import { upsertAssignmentAction } from '../actions';
 
-type SearchParams = Promise<{ error?: string }>;
+type Params = { error?: string; affiliate_id?: string; campaign_id?: string };
+type SearchParams = Promise<Params>;
 
 export default async function NewAssignmentPage({
   searchParams,
 }: {
   searchParams: SearchParams;
 }) {
+  let profile;
   try {
-    await requirePermission('campaigns.manage');
+    profile = await requirePermission('campaigns.manage');
   } catch (error) {
     const message = error instanceof Error ? error.message : 'UNAUTHENTICATED';
     if (message === 'UNAUTHENTICATED' || message === 'PROFILE_REQUIRED') {
@@ -31,94 +31,90 @@ export default async function NewAssignmentPage({
   }
 
   const params = await searchParams;
-  const supabase = await createClient();
-  const [{ data: affiliates }, campaigns] = await Promise.all([
-    supabase
-      .from('affiliate_companies')
-      .select('id, name, status')
-      .order('name', { ascending: true }),
-    listCampaigns({ pageSize: '100' }),
+  const [refs, existing, locale] = await Promise.all([
+    loadAssignmentRefs(),
+    // Only used to warn about / prefill an already-assigned pair.
+    listAssignments().catch(() => null),
+    loadAdminLocale(),
   ]);
 
   return (
-    <AdminShell>
-      <PageHeader
-        title="Assign campaign"
-        description="Link an affiliate to a campaign. Changes are audited."
-        actions={<Link href="/assignments">Back</Link>}
-      />
-      {params.error ? (
-        <ErrorState title="Could not save assignment" detail={params.error} />
-      ) : null}
-      {!campaigns.ok ? (
-        <ErrorState title="Campaigns unavailable" detail={campaigns.error} />
-      ) : (affiliates?.length ?? 0) === 0 || campaigns.value.items.length === 0 ? (
-        <EmptyState
-          title="Need affiliates and campaigns"
-          detail="Create at least one affiliate company and one campaign first."
-        />
-      ) : (
-        <form
-          action={upsertAssignmentAction}
-          style={{ display: 'grid', gap: '0.85rem', maxWidth: '36rem' }}
-        >
-          <label style={{ display: 'grid', gap: '0.35rem' }}>
-            <span>Affiliate</span>
-            <select name="affiliate_id" required defaultValue="">
-              <option value="" disabled>
-                Select affiliate
-              </option>
-              {affiliates!.map((affiliate) => (
-                <option key={affiliate.id} value={affiliate.id}>
-                  {affiliate.name} ({affiliate.status})
-                </option>
-              ))}
-            </select>
-          </label>
-          <label style={{ display: 'grid', gap: '0.35rem' }}>
-            <span>Campaign</span>
-            <select name="campaign_id" required defaultValue="">
-              <option value="" disabled>
-                Select campaign
-              </option>
-              {campaigns.value.items.map((campaign) => (
-                <option key={campaign.id} value={campaign.id}>
-                  {campaign.name} ({campaign.status})
-                </option>
-              ))}
-            </select>
-          </label>
-          <label style={{ display: 'grid', gap: '0.35rem' }}>
-            <span>Status</span>
-            <select name="status" defaultValue="active">
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-            </select>
-          </label>
-          <TextField label="Payout override amount" name="payout_amount" type="number" step="0.01" min="0" />
-          <TextField label="Payout currency override" name="payout_currency" placeholder="USD" />
-          <label style={{ display: 'grid', gap: '0.35rem' }}>
-            <span>Payout model override</span>
-            <select name="payout_model" defaultValue="">
-              <option value="">Use campaign default</option>
-              <option value="CPL">CPL</option>
-              <option value="CPA">CPA</option>
-              <option value="RevShare">RevShare</option>
-              <option value="fixed">fixed</option>
-            </select>
-          </label>
-          <TextField
-            label="Permissions JSON"
-            name="permissions"
-            defaultValue="{}"
+    <NewAssignmentScreen
+      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role }}
+      brand={locale.brand}
+      params={params}
+      affiliates={refs.affiliates}
+      campaigns={refs.campaigns}
+      assignments={existing && existing.ok ? existing.value : []}
+    />
+  );
+}
+
+export function NewAssignmentScreen({
+  user,
+  brand,
+  params,
+  affiliates,
+  campaigns,
+  assignments,
+}: {
+  user: { name: string; detail?: string };
+  brand: string;
+  params: Params;
+  affiliates: AffiliateRef[];
+  campaigns: CampaignsResult;
+  assignments: AffiliateCampaignRecord[];
+}) {
+  return (
+    <ClearAdminShell
+      brand={brand}
+      activeHref="/assignments"
+      user={user}
+      crumbs={[{ label: 'Partners' }, { label: 'Assignments', href: '/assignments' }, { label: 'New' }]}
+    >
+      <div className={ui.page}>
+        <Link href="/assignments" className={ui.back}>
+          ← Back
+        </Link>
+        <header className={ui.headerText}>
+          <h1 className={ui.title}>Assign campaign</h1>
+          <p className={ui.lede}>Link an affiliate to a campaign. Changes are audited.</p>
+        </header>
+        {params.error ? (
+          <div className={`${ui.banner} ${ui.bannerBad}`} role="alert">
+            <b>Could not save assignment</b>
+            <span>{params.error}</span>
+          </div>
+        ) : null}
+        {!campaigns.ok ? (
+          <div className={ui.errorBox} role="alert">
+            <b>Campaigns unavailable</b>
+            <p>{campaigns.error}</p>
+          </div>
+        ) : affiliates.length === 0 || campaigns.value.length === 0 ? (
+          <div className={ui.empty}>
+            <b>Need affiliates and campaigns</b>
+            <p>Create at least one affiliate company and one campaign first.</p>
+            <div className={ui.headerActions}>
+              <Link href="/affiliates/new" className={ui.btn}>
+                New affiliate
+              </Link>
+              <Link href="/campaigns/new" className={ui.btn}>
+                New campaign
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <AssignmentForm
+            action={upsertAssignmentAction}
+            affiliates={affiliates}
+            campaigns={campaigns.value}
+            assignments={assignments}
+            initialAffiliateId={params.affiliate_id}
+            initialCampaignId={params.campaign_id}
           />
-          <label style={{ display: 'grid', gap: '0.35rem' }}>
-            <span>Notes</span>
-            <textarea name="notes" rows={3} />
-          </label>
-          <Button type="submit">Save assignment</Button>
-        </form>
-      )}
-    </AdminShell>
+        )}
+      </div>
+    </ClearAdminShell>
   );
 }

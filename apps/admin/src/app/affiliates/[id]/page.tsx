@@ -15,7 +15,7 @@ import { AffiliateForm } from '@/components/affiliate-form';
 import { AffiliateStatusActions } from '@/components/affiliate-status-actions';
 import { StatusPill } from '@/components/affiliates-table';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
-import styles from '../affiliates.module.css';
+import styles from '../../clear-ui.module.css';
 import {
   inviteAffiliateAction,
   resetAffiliatePasswordAction,

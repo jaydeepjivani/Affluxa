@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useFormStatus } from 'react-dom';
 import type { AffiliateAdminRecord } from '@affluxa/shared';
-import styles from '@/app/affiliates/affiliates.module.css';
+import styles from '@/app/clear-ui.module.css';
 
 type Values = {
   name: string;

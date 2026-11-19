@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import type { AffiliateAdminRecord } from '@affluxa/shared';
-import styles from '@/app/affiliates/affiliates.module.css';
+import styles from '@/app/clear-ui.module.css';
 
 export type AffiliateRow = AffiliateAdminRecord & { createdLabel: string };
 
@@ -157,7 +157,10 @@ export function AffiliatesTable({ rows }: { rows: AffiliateRow[] }) {
         ref={dialogRef}
         className={styles.drawer}
         aria-labelledby="aff-drawer-title"
-        onClose={() => setSelectedId(null)}
+        onClose={(event) => {
+          // React bubbles `close` from nested dialogs (e.g. a confirm); only handle our own.
+          if (event.target === event.currentTarget) setSelectedId(null);
+        }}
         onClick={(event) => {
           // A click on the backdrop targets the dialog element itself.
           if (event.target === event.currentTarget) close();
