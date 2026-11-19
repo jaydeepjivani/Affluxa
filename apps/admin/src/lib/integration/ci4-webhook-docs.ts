@@ -182,8 +182,11 @@ export const CI4_LEAD_PAYLOAD_FIELDS: readonly {
   { path: 'lead.metadata', type: 'object', required: false, notes: 'Opaque CI4 metadata; stored, not shown to affiliates.' },
 ] as const;
 
+/** Env bag for the public CI4 webhook base URL (tests may pass a partial object). */
+export type Ci4WebhookEnv = Readonly<Record<string, string | undefined>>;
+
 export function resolveCi4WebhookBaseUrl(
-  env: NodeJS.ProcessEnv = process.env,
+  env: Ci4WebhookEnv = process.env,
   fallbackOrigin = 'http://127.0.0.1:3000',
 ): string {
   const raw =
