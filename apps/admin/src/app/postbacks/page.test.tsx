@@ -88,6 +88,16 @@ describe('new postback', () => {
     }
     expect(html).toContain('value="lead.sold"');
   });
+
+  it('offers a UUID fallback when the campaign picker is truncated', () => {
+    const render = (campaignsTruncated: boolean) =>
+      renderToStaticMarkup(
+        createElement(NewPostbackScreen, { user, brand: 'AFFLUXA', affiliates: [], campaigns: [{ id: config.id, name: 'Solar NL' }], campaignsTruncated, action }),
+      );
+    expect(render(true)).toContain('Other campaign (enter UUID)');
+    expect(render(false)).not.toContain('Other campaign (enter UUID)');
+    expect(render(false)).toContain('name="campaign_id"');
+  });
 });
 
 describe('manual dispatch', () => {

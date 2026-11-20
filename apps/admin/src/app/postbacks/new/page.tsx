@@ -37,6 +37,7 @@ export default async function NewPostbackPage({
       error={params.error}
       affiliates={refs ? refs.affiliates : []}
       campaigns={refs && refs.campaigns.ok ? refs.campaigns.value.map(({ id, name, status }) => ({ id, name, status })) : []}
+      campaignsTruncated={Boolean(refs && refs.campaigns.ok && refs.campaigns.total > refs.campaigns.value.length)}
       action={createPostbackAction}
     />
   );
@@ -48,6 +49,7 @@ export function NewPostbackScreen({
   error,
   affiliates,
   campaigns,
+  campaignsTruncated = false,
   action,
 }: {
   user: { name: string; detail?: string };
@@ -55,6 +57,7 @@ export function NewPostbackScreen({
   error?: string;
   affiliates: Ref[];
   campaigns: Ref[];
+  campaignsTruncated?: boolean;
   action: (formData: FormData) => Promise<void>;
 }) {
   return (
@@ -82,7 +85,7 @@ export function NewPostbackScreen({
             <span>{error}</span>
           </div>
         ) : null}
-        <PostbackForm action={action} affiliates={affiliates} campaigns={campaigns} />
+        <PostbackForm action={action} affiliates={affiliates} campaigns={campaigns} campaignsTruncated={campaignsTruncated} />
       </div>
     </ClearAdminShell>
   );

@@ -152,6 +152,7 @@ export function PostbackDispatchScreen({
             recent={recent}
             names={names}
             defaults={{ config: params.config, event_type: params.event_type, external_lead_id: params.external_lead_id }}
+            error={params.error}
           />
         )}
       </div>

@@ -30,14 +30,18 @@ export function PostbackForm({
   action,
   affiliates = [],
   campaigns = [],
+  campaignsTruncated = false,
 }: {
   action: (formData: FormData) => Promise<void>;
   affiliates?: Ref[];
   campaigns?: Ref[];
+  /** The picker only holds the newest campaigns; allow entering any campaign UUID. */
+  campaignsTruncated?: boolean;
 }) {
   const [name, setName] = useState('');
   const [affiliateId, setAffiliateId] = useState('');
   const [campaignId, setCampaignId] = useState('');
+  const [campaignOther, setCampaignOther] = useState(false);
   const [template, setTemplate] = useState('');
   const [fireOn, setFireOn] = useState<string[]>(['lead.sold']);
   const [method, setMethod] = useState('GET');
@@ -142,24 +146,37 @@ export function PostbackForm({
               Campaign <span className={ui.fieldHint}>· optional</span>
             </span>
             {campaigns.length ? (
-              <select id="pb-campaign" name="campaign_id" value={campaignId} onChange={(e) => setCampaignId(e.target.value)} className={ui.input}>
+              <select
+                id="pb-campaign"
+                name={campaignOther ? undefined : 'campaign_id'}
+                value={campaignOther ? '__other' : campaignId}
+                onChange={(e) => {
+                  const other = e.target.value === '__other';
+                  setCampaignOther(other);
+                  setCampaignId(other ? '' : e.target.value);
+                }}
+                className={ui.input}
+              >
                 <option value="">All campaigns</option>
                 {campaigns.map((campaign) => (
                   <option key={campaign.id} value={campaign.id}>
                     {campaign.name}
                   </option>
                 ))}
+                {campaignsTruncated ? <option value="__other">Other campaign (enter UUID)…</option> : null}
               </select>
-            ) : (
+            ) : null}
+            {!campaigns.length || campaignOther ? (
               <input
-                id="pb-campaign"
+                id={campaigns.length ? 'pb-campaign-uuid' : 'pb-campaign'}
                 name="campaign_id"
+                aria-label={campaigns.length ? 'Campaign UUID' : undefined}
                 value={campaignId}
                 onChange={(e) => setCampaignId(e.target.value)}
                 placeholder="Campaign UUID (optional)"
                 className={`${ui.input} ${ui.inputMono}`}
               />
-            )}
+            ) : null}
           </label>
         </div>
         <label className={ui.field} htmlFor="pb-url">

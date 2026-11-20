@@ -25,6 +25,7 @@ type LogsResult = Awaited<ReturnType<typeof listPostbackLogs>>;
 
 const PAGE_SIZES = [10, 25, 50, 100];
 const OUTCOMES = ['success', 'failed', 'skipped', 'duplicate'] as const;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cap = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 const SEARCH_KEYS = ['event_id', 'external_lead_id', 'request_url_redacted', 'idempotency_key', 'outcome'];
 
@@ -45,10 +46,12 @@ export default async function PostbackLogsPage({
   }
 
   const params = await searchParams;
+  // Filter by config in the query so older attempts beyond the newest 500 still show.
+  const config = params.config && UUID_RE.test(params.config) ? params.config : undefined;
   const [logs, unfiltered, configs, locale] = await Promise.all([
-    listPostbackLogs({ q: params.q, outcome: params.outcome }),
+    listPostbackLogs({ q: params.q, outcome: params.outcome, postback_config_id: config }),
     // Same search without the outcome filter, only for the tab counts.
-    params.outcome ? listPostbackLogs({ q: params.q }).catch(() => null) : null,
+    params.outcome ? listPostbackLogs({ q: params.q, postback_config_id: config }).catch(() => null) : null,
     listPostbackConfigs().catch(() => null),
     loadAdminLocale(),
   ]);

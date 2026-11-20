@@ -178,7 +178,7 @@ export function PostbacksListScreen({
               <small>{counts.get('active') ?? 0} active</small>
             </div>
             <div className={ui.kpi}>
-              <span>Deliveries logged</span>
+              <span>Recent deliveries</span>
               <b>{logs.length}</b>
               <small>{lastLog ? `Last ${formatAffiliateDateTime(lastLog.created_at, timezone)}` : 'None yet'}</small>
             </div>
@@ -285,7 +285,7 @@ export function PostbacksListScreen({
           )}
         </section>
         <p className={ui.note}>
-          URL templates are validated on save and again before every dispatch. Secrets are write-only and never shown.
+          Delivery figures cover the most recent logged attempts. URL templates are validated on save and again before every dispatch. Secrets are write-only and never shown.
         </p>
       </div>
     </ClearAdminShell>

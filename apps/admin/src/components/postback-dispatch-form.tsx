@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { POSTBACK_EVENTS, type PostbackConfig } from '@affluxa/shared';
 import ui from '@/app/clear-ui.module.css';
@@ -10,6 +10,17 @@ import { keepControlledValues } from '@/lib/forms/keep-controlled-values';
 import { OUTCOME_TONE, POSTBACK_STATUS_TONE, dispatchPreview, templateParts } from '@/lib/postbacks/postback-view';
 
 export type DispatchRecentAttempt = { id: string; outcome: string; summary: string; when: string };
+
+/** Calls onSuccess when a submission finishes (pending true → false) without an ?error=. */
+function SettleWatcher({ error, onSuccess }: { error?: string; onSuccess: () => void }) {
+  const { pending } = useFormStatus();
+  const was = useRef(false);
+  useEffect(() => {
+    if (was.current && !pending && !error) onSuccess();
+    was.current = pending;
+  }, [pending, error, onSuccess]);
+  return null;
+}
 
 function DispatchButton() {
   const { pending } = useFormStatus();
@@ -30,6 +41,7 @@ export function PostbackDispatchForm({
   recent = {},
   names = {},
   defaults = {},
+  error,
 }: {
   action: (formData: FormData) => Promise<void>;
   configs: readonly PostbackConfig[];
@@ -39,6 +51,8 @@ export function PostbackDispatchForm({
   names?: Record<string, string>;
   /** Prefill from the URL (e.g. "Re-run" from the logs). */
   defaults?: { config?: string; event_type?: string; external_lead_id?: string };
+  /** Current ?error= value; the Event ID is kept for a retry when the dispatch failed. */
+  error?: string;
 }) {
   const [configId, setConfigId] = useState(
     configs.some((c) => c.id === defaults.config) ? defaults.config! : configs[0]?.id ?? '',
@@ -51,6 +65,8 @@ export function PostbackDispatchForm({
   const [clickId, setClickId] = useState('');
   const [payout, setPayout] = useState('');
   const [currency, setCurrency] = useState('');
+
+  const clearEventId = useCallback(() => setEventId(''), []);
 
   const config = configs.find((c) => c.id === configId) ?? null;
   const plan = dispatchPreview(config, eventType);
@@ -123,6 +139,8 @@ export function PostbackDispatchForm({
           <b>{plan.title}</b>
           <span>{plan.detail}</span>
         </div>
+        {/* A recorded dispatch used this event ID; clear it so the next run isn't a duplicate. */}
+        <SettleWatcher error={error} onSuccess={clearEventId} />
         <div className={ui.formFoot}>
           <DispatchButton />
           <span className={`${ui.note} ${ui.pushRight}`}>Sends one real request and records it in the dispatch logs.</span>
