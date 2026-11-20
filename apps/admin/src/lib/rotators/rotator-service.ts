@@ -268,6 +268,32 @@ export async function upsertDestination(
   return { ok: true, value: result.value };
 }
 
+/**
+ * Update an existing destination. Reloads the rotator and its destinations from the
+ * database first, so a cold or stale in-memory copy can't fail with "Destination not
+ * found." or write an old current_weight back. Then defers to upsertDestination.
+ */
+export async function updateDestination(
+  destinationId: string,
+  input: unknown,
+  actorId: string,
+): Promise<ServiceResult<RotatorDestinationRecord>> {
+  if (hasServiceRoleConfigured() && input && typeof input === 'object') {
+    const rotatorId = String((input as { rotator_id?: unknown }).rotator_id ?? '');
+    if (UUID_RE.test(rotatorId)) {
+      const live = await dbGetRotator(rotatorId);
+      if (live) {
+        const store = getRotatorMemoryStore();
+        store.rotators.set(live.id, live);
+        for (const dest of (await dbListDestinations(live.id)) ?? []) {
+          store.destinations.set(dest.id, dest);
+        }
+      }
+    }
+  }
+  return upsertDestination(input, actorId, destinationId);
+}
+
 export async function setDestinationParams(
   destinationId: string,
   mappings: unknown,

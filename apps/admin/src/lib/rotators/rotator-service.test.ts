@@ -8,6 +8,7 @@ import {
   createRotator,
   resolvePublicRedirect,
   setDestinationParams,
+  updateDestination,
   upsertDestination,
   validateDestinationPayload,
 } from './rotator-service';
@@ -79,5 +80,32 @@ describe('M04 rotator admin service', () => {
         destination_url: 'https://192.168.0.5/x',
       }).ok,
     ).toBe(false);
+  });
+});
+
+describe('updateDestination', () => {
+  it('edits a destination in place, keeping its round-robin weight', async () => {
+    const store = getRotatorMemoryStore();
+    store.reset();
+    const created = await createRotator({ name: 'Edit Rotator', slug: 'edit-rotator', status: 'active', timezone: 'UTC' }, 'actor-1');
+    if (!created.ok) throw new Error(created.error);
+    const base = {
+      rotator_id: created.value.id,
+      landing_page_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      label: 'A',
+      weight: 2,
+      daily_cap: 5,
+      status: 'active',
+      is_fallback: false,
+      sort_order: 3,
+      destination_url: 'https://example.com/land',
+    };
+    const dest = await upsertDestination(base, 'actor-1');
+    if (!dest.ok) throw new Error(dest.error);
+    store.destinations.set(dest.value.id, { ...dest.value, current_weight: 7 });
+
+    const paused = await updateDestination(dest.value.id, { ...base, status: 'paused' }, 'actor-1');
+    expect(paused.ok && paused.value).toMatchObject({ id: dest.value.id, status: 'paused', sort_order: 3, current_weight: 7, daily_cap: 5 });
+    expect((await updateDestination('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', base, 'actor-1')).ok).toBe(false);
   });
 });
