@@ -57,8 +57,15 @@ describe('M09 integration secret hygiene', () => {
       path.join(root, 'apps/admin/src/app/integrations/[id]/page.tsx'),
       'utf8',
     );
+    // Issue / rotate key server actions live in actions.ts; the page consumes the one-time token.
+    const actions = fs.readFileSync(
+      path.join(root, 'apps/admin/src/app/integrations/actions.ts'),
+      'utf8',
+    );
     assert.doesNotMatch(page, /\?secret=/);
-    assert.match(page, /stashOneTimeSecret/);
+    assert.doesNotMatch(actions, /\?secret=/);
+    assert.match(actions, /stashOneTimeSecret\(result\.value\.secret/);
+    assert.match(actions, /\?issued=\$\{encodeURIComponent\(token\)\}/);
     assert.match(page, /consumeOneTimeSecret/);
   });
 });

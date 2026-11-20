@@ -27,7 +27,7 @@ const summary = (over: Partial<AdminDashboardSummary> = {}): AdminDashboardSumma
   by_campaign: [{ campaign_id: CMP, sent: 100, accepted: 60, sold: 30, payout: 900 }],
   rotator: { total_clicks: 12, total_accepted: 4, total_sold: 2, fallback_clicks: 1, conversion_rate: 0.33 },
   finance: { invoice_count: 3, invoice_amount_sum: 1500, paid_count: 1, paid_amount: 500 },
-  whatsapp: { queued: 1, processing: 0, accepted: 5, sent: 5, delivered: 4, failed: 1, dead_letter: 1, log_attempts: 9 },
+  whatsapp: { queued: 1, processing: 0, accepted: 5, sent: 5, delivered: 4, failed: 1, dead_letter: 1, log_attempts: 9, reconciles: true },
   reconciles: true,
   ...over,
 });
@@ -58,7 +58,7 @@ describe('dashboard', () => {
       totals: { sent: 0, accepted: 0, sold: 0, filtered: 0, payout: 0, currency: 'EUR', sell_rate: null },
       finance: { invoice_count: 0, invoice_amount_sum: 0, paid_count: 0, paid_amount: 0 },
       rotator: { total_clicks: 0, total_accepted: 0, total_sold: 0, fallback_clicks: 0, conversion_rate: null },
-      whatsapp: { queued: 0, processing: 0, accepted: 0, sent: 0, delivered: 0, failed: 0, dead_letter: 0, log_attempts: 0 },
+      whatsapp: { queued: 0, processing: 0, accepted: 0, sent: 0, delivered: 0, failed: 0, dead_letter: 0, log_attempts: 0, reconciles: true },
     });
     expect(screen({ ok: true, value: empty })).toContain('No activity in this period');
     expect(screen({ ok: false, error: 'analytics down' } as never)).toContain('Unable to load dashboard');
