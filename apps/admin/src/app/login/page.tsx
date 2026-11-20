@@ -8,7 +8,19 @@ function loginErrorMessage(error: string | undefined): { title: string; detail: 
   if (error === 'forbidden') {
     return {
       title: 'Access not allowed.',
-      detail: 'Your account is inactive or doesn’t have the admin role. Contact a super admin.',
+      detail: 'Your account doesn’t have access to that area. Sign in with the right account, or contact your Affluxa admin.',
+    };
+  }
+  if (error === 'inactive') {
+    return {
+      title: 'Account inactive.',
+      detail: 'Your account or company is inactive or suspended. Contact your Affluxa account manager to reactivate it.',
+    };
+  }
+  if (error === 'profile_required') {
+    return {
+      title: 'Account not linked to a company.',
+      detail: 'Your partner account isn’t connected to an affiliate company yet. Ask your Affluxa account manager to finish the setup.',
     };
   }
   return {
@@ -18,9 +30,9 @@ function loginErrorMessage(error: string | undefined): { title: string; detail: 
 }
 
 const PLATFORM_AREAS = [
-  { label: 'Network', value: 'Affiliates · Campaigns' },
-  { label: 'Traffic', value: 'Leads · Rotators · Postbacks' },
-  { label: 'Finance', value: 'Invoices · Payments' },
+  { label: 'Admins', value: 'Affiliates · Campaigns · Leads · Finance' },
+  { label: 'Partners', value: 'Performance · Links · Postbacks · Invoices' },
+  { label: 'Privacy', value: 'Partners see aggregates, never lead details' },
 ];
 
 export default async function LoginPage({
@@ -37,19 +49,19 @@ export default async function LoginPage({
       settings={settings}
       labelledBy="login-title"
       narrow
-      heroNote={settings.maintenance_mode ? 'Maintenance mode is on' : 'Admin console'}
+      heroNote={settings.maintenance_mode ? 'Maintenance mode is on' : 'Admin console · Partner portal'}
       aside={
         <>
           <span className={styles.asidePill}>Affiliate performance &amp; lead distribution</span>
           <div className={styles.asideBody}>
             <h2 className={styles.asideHeadline}>{settings.tagline || settings.system_name}</h2>
             <p className={styles.asideText}>
-              One place to run affiliates, campaigns, rotators, WhatsApp alerts and payouts — synced
-              with the CI4 lead exchange.
+              One sign-in for the admin console and the partner portal. You&apos;re taken to the right place for
+              your account.
             </p>
           </div>
           <div className={styles.asideCard}>
-            <span className={styles.asideCardLabel}>Inside the console</span>
+            <span className={styles.asideCardLabel}>Who signs in here</span>
             {PLATFORM_AREAS.map((area) => (
               <div className={styles.asideRow} key={area.label}>
                 <span>{area.label}</span>
@@ -62,16 +74,16 @@ export default async function LoginPage({
     >
       <div className={styles.intro}>
         <h1 id="login-title" className={styles.title}>
-          Admin sign in
+          Sign in
         </h1>
         <p className={styles.lede}>
-          Secure session access for operators. Affiliates use the mobile portal.
+          For Affluxa admins and partners. Use the email your account was invited with — admins open the console, partners their portal.
         </p>
       </div>
       {settings.maintenance_mode ? (
         <div className={`${styles.notice} ${styles['notice--warn']}`} role="status">
           <b>Maintenance mode is on</b>
-          <span>Admins can still sign in. Affiliates see the maintenance notice.</span>
+          <span>Sign-in still works. Some changes may be unavailable until maintenance ends.</span>
         </div>
       ) : null}
       {alert ? (
@@ -80,7 +92,7 @@ export default async function LoginPage({
           <span>{alert.detail}</span>
         </div>
       ) : null}
-      <LoginForm next={params.next ?? '/dashboard'} />
+      <LoginForm next={params.next ?? ''} />
     </AuthLayout>
   );
 }

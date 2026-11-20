@@ -10,9 +10,9 @@ const ERROR_HINTS: Record<string, string> = {
   'Invalid email or password.': 'Check your details and try again.',
 };
 
-/** Mirrors the redirect guard in signIn so the hint shows where the user will land. */
-export function resolveNextPath(next: string): string {
-  return next.startsWith('/') ? next : '/dashboard';
+/** The page the user asked for (if any); signIn honours it only inside the user's own area. */
+export function resolveNextPath(next: string): string | null {
+  return next.startsWith('/') && !next.startsWith('//') ? next : null;
 }
 
 export function LoginForm({ next }: { next: string }) {
@@ -99,7 +99,13 @@ export function LoginForm({ next }: { next: string }) {
       </button>
 
       <span className={`${styles.helper} ${styles['helper--center']}`}>
-        After sign in you&apos;ll go to <span className={styles.mono}>{resolveNextPath(next)}</span>
+        {resolveNextPath(next) ? (
+          <>
+            After sign in you&apos;ll return to <span className={styles.mono}>{resolveNextPath(next)}</span> if your account can open it.
+          </>
+        ) : (
+          <>Admins go to the console, partners to their portal. No account yet? Ask your Affluxa contact for an invite.</>
+        )}
       </span>
     </form>
   );

@@ -14,7 +14,7 @@ const HOW_IT_WORKS = [
   },
   {
     title: 'Back to work',
-    detail: 'You’re signed in and sent straight to the dashboard.',
+    detail: 'You’re signed in and sent to your console or partner portal.',
   },
 ];
 

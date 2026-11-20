@@ -9,12 +9,13 @@ async function render(params: { next?: string; error?: string }) {
 describe('login page', () => {
   it('keeps the sign-in form contract', async () => {
     const html = await render({});
-    expect(html).toContain('Admin sign in');
+    expect(html).toContain('Sign in');
+    expect(html).toContain('For Affluxa admins and partners.');
     expect(html).toContain('name="email"');
     expect(html).toContain('autoComplete="username"');
     expect(html).toContain('name="password"');
     expect(html).toContain('autoComplete="current-password"');
-    expect(html).toContain('name="next" value="/dashboard"');
+    expect(html).toContain('name="next" value=""');
     expect(html).toContain('href="/reset-password"');
     expect(html).toContain('Sign in');
   });
@@ -24,5 +25,7 @@ describe('login page', () => {
     expect(html).toContain('name="next" value="/leads"');
     expect(html).toContain('Access not allowed.');
     expect(await render({ error: 'auth_callback_failed' })).toContain('Authentication is unavailable.');
+    expect(await render({ error: 'inactive' })).toContain('Account inactive.');
+    expect(await render({ error: 'profile_required' })).toContain('Account not linked to a company.');
   });
 });
