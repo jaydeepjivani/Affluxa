@@ -47,6 +47,10 @@ describe('M02.6 audit explorer guards', () => {
     assert.match(confirmArchive, /type="submit" name="status" value="archived"/);
     const archiveDialog = lifecycle.slice(lifecycle.indexOf('<dialog'), lifecycle.indexOf('</dialog>'));
     assert.match(archiveDialog, /<ConfirmArchive /);
+    // The trigger is a plain button, and the dialog (with its submit) lives inside the status form.
+    assert.match(lifecycle, /type="button"[\s\S]{0,200}onClick=\{\(\) => dialogRef\.current\?\.showModal\(\)\}/);
+    const statusForm = lifecycle.slice(lifecycle.indexOf('<form action={action}'), lifecycle.indexOf('</form>'));
+    assert.match(statusForm, /<dialog[\s\S]*<ConfirmArchive [\s\S]*<\/dialog>/);
     // Assignments: Unassign goes through AssignmentStatusButton, which asks for
     // confirmation in a modal dialog before posting status=inactive.
     const assignmentTable = fs.readFileSync(

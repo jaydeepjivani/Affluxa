@@ -385,7 +385,7 @@ export function CampaignParametersScreen({
                     </div>
                   )}
                 </section>
-                <ParameterMappingForm key={params.profile_id} action={createMappingAction} profileId={params.profile_id} landingPages={landingPages} />
+                <ParameterMappingForm key={`${params.profile_id}-${sortedMappings.length}`} action={createMappingAction} profileId={params.profile_id} landingPages={landingPages} />
                 {mappings?.ok ? <ParameterUrlPreview mappings={sortedMappings} landingPages={landingPages} /> : null}
               </>
             )}

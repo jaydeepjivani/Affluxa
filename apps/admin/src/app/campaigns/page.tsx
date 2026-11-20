@@ -4,6 +4,7 @@ import { buildTableHref, PaginationBar } from '@affluxa/ui';
 import { CAMPAIGN_STATUSES, type CampaignRecord } from '@affluxa/shared';
 import { requirePermission } from '@/lib/auth/authorize';
 import { listCampaigns } from '@/lib/campaigns/campaign-service';
+import { countCampaignsByStatus } from '@/lib/campaigns/campaign-counts';
 import { capsLabel, payoutLabel, runWindow } from '@/lib/campaigns/campaign-view';
 import { formatAffiliateDate, loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { tableHrefFactory } from '@/lib/table-query';
@@ -44,7 +45,7 @@ export default async function CampaignsPage({
   }
 
   const params = await searchParams;
-  const [result, locale, ...perStatus] = await Promise.all([
+  const [result, locale, counts] = await Promise.all([
     listCampaigns({
       q: params.q,
       status: params.status,
@@ -53,11 +54,8 @@ export default async function CampaignsPage({
     }),
     loadAdminLocale(),
     // Totals per status (same search) for the tabs and summary cards.
-    ...CAMPAIGN_STATUSES.map((status) => listCampaigns({ q: params.q, status, pageSize: '1' })),
+    countCampaignsByStatus(params.q),
   ]);
-  const counts = perStatus.every((r) => r.ok)
-    ? Object.fromEntries(CAMPAIGN_STATUSES.map((status, i) => [status, (perStatus[i] as Extract<ListResult, { ok: true }>).value.total]))
-    : null;
 
   return (
     <CampaignsListScreen
@@ -137,8 +135,8 @@ export function CampaignsListScreen({
               <small>of {total} campaigns</small>
             </div>
             <div className={ui.kpi}>
-              <span>Paused or draft</span>
-              <b>{counts.paused + counts.draft}</b>
+              <span>Paused</span>
+              <b>{counts.paused}</b>
               <small>not serving traffic</small>
             </div>
             <div className={ui.kpi}>
