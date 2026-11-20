@@ -1,20 +1,32 @@
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import {
-  AdminShell,
-  Button,
-  EmptyState,
-  PageHeader,
-} from '@affluxa/ui';
-import { APPROVED_WHATSAPP_MACROS } from '@affluxa/shared';
+  QUEUE_STATUSES,
+  effectiveWhatsAppOptIn,
+  type AffiliateNotificationSettings,
+  type NotificationQueueItem,
+  type NotificationRule,
+  type NotificationTemplate,
+  type WhatsAppSettingsPublic,
+} from '@affluxa/shared';
 import { requirePermission } from '@/lib/auth/authorize';
-import {
-  getWhatsAppSettings,
-  listQueue,
-  listRules,
-  listTemplates,
-} from '@/lib/whatsapp/whatsapp-service';
+import { getWhatsAppSettings, listQueue, listRules, listTemplates } from '@/lib/whatsapp/whatsapp-service';
 import { getWhatsAppRuntimeStore } from '@/lib/whatsapp/runtime-store';
-import { ClientDataTable } from '@/components/client-data-table';
+import { loadAssignmentRefs } from '@/lib/affiliate-campaigns/assignment-refs';
+import { formatAffiliateDateTime, loadAdminLocale } from '@/lib/affiliates/affiliate-view';
+import { SKIP_REASONS, outcomeLabel } from '@/lib/whatsapp/notification-log-view';
+import { ClearAdminShell } from '@/components/clear-admin-shell';
+import { CopyButton } from '@/components/copy-button';
+import {
+  AffiliateOverrides,
+  QueueTable,
+  RuleForm,
+  TemplateForm,
+  WhatsAppTabs,
+  type HealthItem,
+  type PrefRow,
+  type QueueRow,
+} from '@/components/whatsapp-admin';
 import {
   createRuleAction,
   createTemplateAction,
@@ -23,10 +35,27 @@ import {
   suspendAffiliateAction,
   testWhatsAppConnectionAction,
 } from './actions';
+import ui from '../clear-ui.module.css';
+import styles from './messaging.module.css';
 
-export default async function WhatsAppPage() {
+type Query = { error?: string; saved?: string; tested?: string; worker?: string };
+type SearchParams = Promise<Query>;
+type Ref = { id: string; name: string };
+type Action = (formData: FormData) => Promise<void>;
+
+const SAVED_TEXT: Record<string, string> = {
+  settings: 'WhatsApp settings saved.',
+  template: 'Template created.',
+  rule: 'Rule created.',
+  affiliate: 'Affiliate override saved.',
+};
+const SAVED_TAB: Record<string, string> = { settings: 'connection', template: 'templates', rule: 'rules', affiliate: 'affiliates' };
+const CONNECTION_TONE: Record<string, string> = { connected: 'tone-active', disconnected: 'tone-paused', error: 'tone-bad', unknown: 'tone-archived' };
+
+export default async function WhatsAppPage({ searchParams }: { searchParams: SearchParams }) {
+  let profile;
   try {
-    await requirePermission('whatsapp.manage');
+    profile = await requirePermission('whatsapp.manage');
   } catch (error) {
     const message = error instanceof Error ? error.message : 'UNAUTHENTICATED';
     if (message === 'UNAUTHENTICATED' || message === 'PROFILE_REQUIRED') {
@@ -35,342 +64,360 @@ export default async function WhatsAppPage() {
     redirect('/login?error=forbidden');
   }
 
-  const settings = await getWhatsAppSettings();
-  const templates = await listTemplates();
-  const rules = await listRules();
-  const queue = await listQueue(20);
+  const query = await searchParams;
+  const [settings, templates, rules, queue, refs, locale] = await Promise.all([
+    getWhatsAppSettings(),
+    listTemplates(),
+    listRules(),
+    listQueue(20),
+    loadAssignmentRefs().catch(() => null),
+    loadAdminLocale(),
+  ]);
   const prefs = [...getWhatsAppRuntimeStore().preferences.values()];
-  const settingsRow = settings.ok ? settings.value : null;
 
   return (
-    <AdminShell>
-      <PageHeader
-        title="WhatsApp Notifications"
-        description="GREEN-API connection, templates, sold-lead rules, affiliate eligibility and async queue."
-      />
+    <WhatsAppScreen
+      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role }}
+      brand={locale.brand}
+      timezone={locale.timezone}
+      query={query}
+      settings={settings.ok ? settings.value : null}
+      templates={templates.ok ? templates.value : []}
+      rules={rules.ok ? rules.value : []}
+      queue={queue.value}
+      prefs={prefs}
+      affiliates={refs ? refs.affiliates.map(({ id, name }) => ({ id, name })) : []}
+      campaigns={refs && refs.campaigns.ok ? refs.campaigns.value.map(({ id, name }) => ({ id, name })) : []}
+      actions={{
+        saveSettings: saveWhatsAppSettingsAction,
+        test: testWhatsAppConnectionAction,
+        worker: runWorkerAction,
+        template: createTemplateAction,
+        rule: createRuleAction,
+        affiliate: suspendAffiliateAction,
+      }}
+    />
+  );
+}
 
-      <section style={{ marginBottom: '2rem' }}>
-        <h2 style={{ fontFamily: 'var(--affluxa-font-display)' }}>
-          Provider connection
-        </h2>
-        <p style={{ opacity: 0.8 }}>
-          API tokens are encrypted server-side. Point GREEN-API at the Affluxa
-          webhook URL with an Authorization header (webhookUrlToken) — do not use
-          a GREEN_API_WEBHOOK_SECRET env var.
+export function WhatsAppScreen({
+  user,
+  brand,
+  timezone,
+  query,
+  settings,
+  templates,
+  rules,
+  queue,
+  prefs,
+  affiliates,
+  campaigns,
+  actions,
+}: {
+  user: { name: string; detail?: string };
+  brand: string;
+  timezone: string;
+  query: Query;
+  settings: WhatsAppSettingsPublic | null;
+  templates: NotificationTemplate[];
+  rules: NotificationRule[];
+  queue: NotificationQueueItem[];
+  prefs: AffiliateNotificationSettings[];
+  affiliates: Ref[];
+  campaigns: Ref[];
+  actions: { saveSettings: Action; test: Action; worker: Action; template: Action; rule: Action; affiliate: Action };
+}) {
+  const affiliateName = new Map(affiliates.map((a) => [a.id, a.name]));
+  const campaignName = new Map(campaigns.map((c) => [c.id, c.name]));
+  const nameOf = (id: string | null) => (id ? affiliateName.get(id) ?? `${id.slice(0, 8)}…` : '—');
+  const templateName = new Map(templates.map((t) => [t.id, t.name]));
+  const when = (iso: string | null) => (iso ? formatAffiliateDateTime(iso, timezone) : null);
+
+  const activeTemplates = templates.filter((t) => t.status === 'active').length;
+  const enabledRules = rules.filter((r) => r.enabled).length;
+  const waiting = queue.filter((q) => q.status === 'pending' || q.status === 'processing').length;
+  const broken = queue.filter((q) => q.status === 'failed' || q.status === 'dead_letter').length;
+  const status = settings?.connection_status ?? 'unknown';
+  const health: HealthItem[] = [
+    {
+      label: 'Connection',
+      value: outcomeLabel(status),
+      sub: settings?.last_tested_at ? `Tested ${when(settings.last_tested_at)}` : 'Never tested',
+      tab: 'connection',
+      tone: status === 'connected' ? 'ok' : status === 'error' ? 'bad' : undefined,
+    },
+    { label: 'Outbound sends', value: settings?.is_enabled ? 'Enabled' : 'Off', sub: settings?.is_enabled ? 'Worker sends messages' : 'Items skip with provider_disabled', tab: 'connection', tone: settings?.is_enabled ? 'ok' : undefined },
+    { label: 'Templates · rules', value: `${activeTemplates} · ${enabledRules}`, sub: 'Active templates · enabled rules', tab: enabledRules ? 'rules' : 'templates' },
+    {
+      label: 'Queue (latest 20)',
+      value: broken ? `${broken} failed` : `${waiting} waiting`,
+      sub: broken ? `${waiting} waiting · failed or dead-lettered need a look` : 'Nothing failed',
+      tab: 'queue',
+      tone: broken ? 'bad' : undefined,
+    },
+  ];
+
+  const prefRows: PrefRow[] = prefs.map((p) => ({
+    affiliate_id: p.affiliate_id,
+    name: nameOf(p.affiliate_id),
+    enabled: p.whatsapp_enabled,
+    verification: p.verification_status,
+    suspended: p.admin_suspended,
+    reason: p.admin_suspension_reason ?? null,
+    number: p.whatsapp_number ? `***${p.whatsapp_number.slice(-4)}` : null,
+    effective: effectiveWhatsAppOptIn(p),
+    why: p.admin_suspended ? 'admin_suspended' : !p.whatsapp_enabled ? 'not_opted_in' : p.verification_status !== 'verified' ? p.verification_status : null,
+  }));
+  const queueRows: QueueRow[] = queue.map((item) => ({
+    id: item.id,
+    external_lead_id: item.external_lead_id,
+    affiliateName: nameOf(item.affiliate_id),
+    status: item.status,
+    delivery: item.delivery_status,
+    attempts: `${item.attempts} / ${item.max_attempts}`,
+    next: item.status === 'pending' || item.status === 'failed' ? when(item.next_attempt_at) : null,
+    providerMessageId: item.provider_message_id,
+    error: item.last_error_redacted,
+  }));
+
+  const initialTab = query.saved ? SAVED_TAB[query.saved] ?? 'connection' : query.worker != null ? 'queue' : 'connection';
+
+  const connection = (
+    <div className={ui.split}>
+      <form action={actions.saveSettings} className={ui.card} aria-labelledby="wa-conn">
+        <div className={ui.cardHead}>
+          <h2 className={ui.cardTitle} id="wa-conn">
+            Provider connection
+          </h2>
+          <span className={ui.cardNote}>* required</span>
+        </div>
+        <p className={ui.note}>
+          API tokens are encrypted server-side. Point GREEN-API at the Affluxa webhook URL with an Authorization header (webhookUrlToken) — do not use a
+          GREEN_API_WEBHOOK_SECRET env var.
         </p>
-        <form
-          action={saveWhatsAppSettingsAction}
-          style={{
-            display: 'grid',
-            gap: '0.75rem',
-            maxWidth: '36rem',
-            marginTop: '1rem',
-          }}
-        >
-          <label>
-            Instance ID
-            <input
-              name="instance_id"
-              defaultValue={settingsRow?.instance_id ?? ''}
-              required
-              style={{ display: 'block', width: '100%', marginTop: '0.25rem' }}
-            />
+        <div className={ui.grid2}>
+          <label className={ui.field} htmlFor="wa-instance">
+            Instance ID *
+            <input id="wa-instance" name="instance_id" required maxLength={128} defaultValue={settings?.instance_id ?? ''} className={`${ui.input} ${ui.inputMono}`} />
           </label>
-          <label>
-            API URL
-            <input
-              name="api_url"
-              defaultValue={settingsRow?.api_url ?? 'https://api.green-api.com'}
-              required
-              style={{ display: 'block', width: '100%', marginTop: '0.25rem' }}
-            />
+          <label className={ui.field} htmlFor="wa-url">
+            API URL *
+            <input id="wa-url" name="api_url" required defaultValue={settings?.api_url ?? 'https://api.green-api.com'} className={`${ui.input} ${ui.inputMono}`} />
           </label>
-          <label>
-            API token {settingsRow?.has_token ? `(saved …${settingsRow.token_last4})` : ''}
-            <input
-              name="api_token"
-              type="password"
-              autoComplete="off"
-              placeholder={settingsRow?.has_token ? 'Leave blank to keep existing' : ''}
-              style={{ display: 'block', width: '100%', marginTop: '0.25rem' }}
-            />
+          <label className={ui.field} htmlFor="wa-token">
+            <span className={ui.fieldLabel}>
+              API token {settings?.has_token ? <span className={ui.fieldHint}>· saved …{settings.token_last4}</span> : null}
+            </span>
+            <input id="wa-token" name="api_token" type="password" autoComplete="off" placeholder={settings?.has_token ? 'Leave blank to keep existing' : ''} className={ui.input} />
           </label>
-          <label>
-            Webhook authorization token{' '}
-            {settingsRow?.has_webhook_secret ? '(configured)' : ''}
+          <label className={ui.field} htmlFor="wa-secret">
+            <span className={ui.fieldLabel}>
+              Webhook authorization token {settings?.has_webhook_secret ? <span className={ui.fieldHint}>· configured</span> : null}
+            </span>
             <input
+              id="wa-secret"
               name="webhook_secret"
               type="password"
               autoComplete="off"
-              placeholder={
-                settingsRow?.has_webhook_secret
-                  ? 'Leave blank to keep existing'
-                  : 'Same value as GREEN-API webhookUrlToken'
-              }
-              style={{ display: 'block', width: '100%', marginTop: '0.25rem' }}
+              placeholder={settings?.has_webhook_secret ? 'Leave blank to keep existing' : 'Same value as GREEN-API webhookUrlToken'}
+              className={ui.input}
             />
-            <span style={{ display: 'block', marginTop: '0.35rem', opacity: 0.75, fontSize: '0.9rem' }}>
-              GREEN-API sends this as the <code>Authorization</code> header to{' '}
-              <code>/api/webhooks/green-api</code>. Do not use a separate env named
-              GREEN_API_WEBHOOK_SECRET.
-            </span>
           </label>
-          <label style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-            <input
-              type="checkbox"
-              name="is_enabled"
-              defaultChecked={settingsRow?.is_enabled ?? false}
-            />
-            Enable outbound sends
-          </label>
-          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <Button type="submit">Save settings</Button>
-            <Button formAction={testWhatsAppConnectionAction} type="submit">
-              Test connection
-            </Button>
-            <Button formAction={runWorkerAction} type="submit">
-              Run worker tick
-            </Button>
+        </div>
+        <div className={styles.webhook}>
+          <span className={ui.sub}>Webhook URL for GREEN-API</span>
+          <code>/api/webhooks/green-api</code>
+          <CopyButton value="/api/webhooks/green-api" withOrigin label="Copy URL" className={styles.copy} ariaLabel="Copy webhook URL" />
+          <span className={ui.sub} style={{ flexBasis: '100%' }}>
+            GREEN-API sends the token above as the <span className={ui.mono}>Authorization</span> header. Do not use a separate env named
+            GREEN_API_WEBHOOK_SECRET.
+          </span>
+        </div>
+        <label className={styles.check}>
+          <input type="checkbox" name="is_enabled" defaultChecked={settings?.is_enabled ?? false} />
+          Enable outbound sends
+          <small>When off, sold events still queue but every item is skipped with provider_disabled.</small>
+        </label>
+        <div className={ui.formFoot}>
+          <button type="submit" className={ui.btnPrimary}>
+            Save settings
+          </button>
+          <button type="submit" formAction={actions.test} className={ui.btn}>
+            Test connection
+          </button>
+          <span className={`${ui.note} ${ui.pushRight}`}>Audited as whatsapp.settings.update</span>
+        </div>
+      </form>
+      <section className={ui.card} aria-labelledby="wa-status">
+        <div className={ui.cardHead}>
+          <h2 className={ui.cardTitle} id="wa-status">
+            Status
+          </h2>
+          <span className={`${ui.pill} ${ui[CONNECTION_TONE[status] ?? 'tone-archived']}`}>{outcomeLabel(status)}</span>
+        </div>
+        <dl className={styles.statusList}>
+          <dt>Last tested</dt>
+          <dd>{when(settings?.last_tested_at ?? null) ?? 'Never'}</dd>
+          <dt>Last error</dt>
+          <dd className={settings?.last_error_redacted ? styles.bad : undefined}>{settings?.last_error_redacted ?? 'None'}</dd>
+          <dt>Outbound</dt>
+          <dd>
+            <b>{settings?.is_enabled ? 'Enabled' : 'Off'}</b>
+          </dd>
+        </dl>
+        <p className={ui.note}>Provider outages never block CI4 ingest — sold events keep queueing and the worker retries with backoff.</p>
+      </section>
+    </div>
+  );
+
+  const templatesPanel = (
+    <div className={ui.split}>
+      <section className={ui.card} aria-labelledby="wa-tpls">
+        <div className={ui.cardHead}>
+          <h2 className={ui.cardTitle} id="wa-tpls">
+            Templates
+          </h2>
+        </div>
+        {templates.length === 0 ? (
+          <div className={ui.emptySm}>
+            <b>No templates</b>
+            <p>Create an active sold-lead template before enabling rules.</p>
           </div>
-        </form>
-        {settingsRow ? (
-          <p style={{ marginTop: '0.75rem', opacity: 0.85 }}>
-            Status: {settingsRow.connection_status}
-            {settingsRow.last_tested_at
-              ? ` · last tested ${settingsRow.last_tested_at}`
-              : ''}
-            {settingsRow.last_error_redacted
-              ? ` · ${settingsRow.last_error_redacted}`
-              : ''}
+        ) : (
+          <div className={styles.tplList}>
+            {templates.map((tpl) => (
+              <div key={tpl.id} className={styles.tpl}>
+                <span className={styles.tplHead}>
+                  <b>{tpl.name}</b>
+                  <span className={ui.sub}>v{tpl.version}</span>
+                  <span className={`${ui.pill} ${ui[tpl.status === 'active' ? 'tone-active' : tpl.status === 'draft' ? 'tone-draft' : 'tone-archived']}`}>{outcomeLabel(tpl.status)}</span>
+                </span>
+                <span className={styles.tplBody}>{tpl.body}</span>
+                <span className={ui.sub}>
+                  <span className={ui.mono}>{tpl.event_type}</span> · used by {rules.filter((r) => r.template_id === tpl.id).length} rule(s)
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+      <TemplateForm key={`tpl-${templates.length}`} action={actions.template} />
+    </div>
+  );
+
+  const rulesPanel = (
+    <div className={ui.split}>
+      <div className={ui.col}>
+        <section className={ui.card} aria-labelledby="wa-rules">
+          <div className={ui.cardHead}>
+            <h2 className={ui.cardTitle} id="wa-rules">
+              Rules
+            </h2>
+          </div>
+          {rules.length === 0 ? (
+            <div className={ui.emptySm}>
+              <b>No rules</b>
+              <p>Add a sold-lead rule to start enqueue sends.</p>
+            </div>
+          ) : (
+            <div className={styles.tplList}>
+              {rules.map((rule) => (
+                <div key={rule.id} className={styles.tpl}>
+                  <span className={styles.tplHead}>
+                    <b>{rule.name}</b>
+                    <span className={`${ui.mono} ${ui.sub}`}>{rule.event_type}</span>
+                    <span className={`${ui.pill} ${ui[rule.enabled ? 'tone-active' : 'tone-archived']}`}>{rule.enabled ? 'Enabled' : 'Disabled'}</span>
+                  </span>
+                  <span className={ui.sub}>
+                    Template: {templateName.get(rule.template_id) ?? `${rule.template_id.slice(0, 8)}…`} ·{' '}
+                    {rule.campaign_ids.length ? rule.campaign_ids.map((id) => campaignName.get(id) ?? `${id.slice(0, 8)}…`).join(', ') : 'All campaigns'}
+                  </span>
+                  <span className={styles.flags}>
+                    {rule.require_opt_in ? <span className={ui.chip}>opt-in required</span> : null}
+                    {rule.require_verified ? <span className={ui.chip}>verified required</span> : null}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+        <section className={ui.card} aria-labelledby="wa-who">
+          <h2 className={ui.cardTitle} id="wa-who">
+            Who gets a message?
+          </h2>
+          <p className={ui.note}>The worker checks these in order for every sold lead. The first “no” is logged as the skip reason.</p>
+          <ol className={styles.checklist}>
+            {SKIP_REASONS.map((reason) => (
+              <li key={reason.code}>
+                <b>{reason.title}</b>
+                <code>else skipped: {reason.code}</code>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </div>
+      <RuleForm key={`rule-${rules.length}`} action={actions.rule} templates={templates.map(({ id, name, status }) => ({ id, name, status }))} campaigns={campaigns} />
+    </div>
+  );
+
+  return (
+    <ClearAdminShell brand={brand} activeHref="/whatsapp" user={user} crumbs={[{ label: 'Messaging' }, { label: 'WhatsApp Notifications' }]}>
+      <div className={ui.page}>
+        <header className={ui.header}>
+          <div className={ui.headerText}>
+            <h1 className={ui.title}>WhatsApp Notifications</h1>
+            <p className={ui.lede}>GREEN-API connection, templates, sold-lead rules, affiliate eligibility and async queue.</p>
+          </div>
+          <div className={ui.headerActions}>
+            <Link href="/notification-logs" className={ui.btn}>
+              Notification logs
+            </Link>
+            <form action={actions.worker}>
+              <button type="submit" className={ui.btnPrimary}>
+                Run worker tick
+              </button>
+            </form>
+          </div>
+        </header>
+
+        {query.error ? (
+          <div className={`${ui.banner} ${ui.bannerBad}`} role="alert">
+            <b>Couldn&apos;t complete that</b>
+            <span>{query.error}</span>
+          </div>
+        ) : null}
+        {query.saved && SAVED_TEXT[query.saved] ? (
+          <p className={`${ui.banner} ${ui.bannerOk}`} role="status">
+            {SAVED_TEXT[query.saved]}
           </p>
         ) : null}
-      </section>
+        {query.tested ? (
+          <p className={`${ui.banner} ${query.tested === 'connected' ? ui.bannerOk : ui.bannerBad}`} role="status">
+            Connection test: {outcomeLabel(query.tested)}.
+          </p>
+        ) : null}
+        {query.worker != null ? (
+          <p className={`${ui.banner} ${ui.bannerOk}`} role="status">
+            Worker tick processed {query.worker} queue item(s).{' '}
+            <Link href="/notification-logs" className={ui.cardLink}>
+              See logs →
+            </Link>
+          </p>
+        ) : null}
 
-      <section style={{ marginBottom: '2rem' }}>
-        <h2 style={{ fontFamily: 'var(--affluxa-font-display)' }}>Templates</h2>
-        <p style={{ opacity: 0.8 }}>
-          Approved macros: {APPROVED_WHATSAPP_MACROS.map((m) => `{${m}}`).join(', ')}.
-          Unknown macros are rejected. Customer PII macros are not available.
-        </p>
-        <form
-          action={createTemplateAction}
-          style={{
-            display: 'grid',
-            gap: '0.75rem',
-            maxWidth: '40rem',
-            margin: '1rem 0',
-          }}
-        >
-          <label>
-            Name
-            <input name="name" required style={{ display: 'block', width: '100%' }} />
-          </label>
-          <input type="hidden" name="event_type" value="lead.sold" />
-          <label>
-            Body
-            <textarea
-              name="body"
-              required
-              rows={3}
-              style={{ display: 'block', width: '100%' }}
-              defaultValue="Lead {external_lead_id} sold for {payout} {currency}."
-            />
-          </label>
-          <label>
-            Status
-            <select name="status" defaultValue="active">
-              <option value="draft">Draft</option>
-              <option value="active">Active</option>
-              <option value="archived">Archived</option>
-            </select>
-          </label>
-          <Button type="submit">Create template</Button>
-        </form>
-        {!templates.ok || templates.value.length === 0 ? (
-          <EmptyState
-            title="No templates"
-            detail="Create an active sold-lead template before enabling rules."
-          />
-        ) : (
-          <ClientDataTable
-            caption="Notification templates"
-            headers={['Name', 'Event', 'Version', 'Status']}
-            rows={templates.value.map((tpl) => ({
-              id: tpl.id,
-              searchText: `${tpl.name} ${tpl.event_type} ${tpl.status}`,
-              cells: [tpl.name, tpl.event_type, tpl.version, tpl.status],
-            }))}
-          />
-        )}
-      </section>
-
-      <section style={{ marginBottom: '2rem' }}>
-        <h2 style={{ fontFamily: 'var(--affluxa-font-display)' }}>Rules</h2>
-        <form
-          action={createRuleAction}
-          style={{
-            display: 'grid',
-            gap: '0.75rem',
-            maxWidth: '40rem',
-            margin: '1rem 0',
-          }}
-        >
-          <label>
-            Name
-            <input name="name" required style={{ display: 'block', width: '100%' }} />
-          </label>
-          <input type="hidden" name="event_type" value="lead.sold" />
-          <label>
-            Template ID
-            <select name="template_id" required defaultValue="">
-              <option value="" disabled>
-                Select template
-              </option>
-              {(templates.ok ? templates.value : []).map((tpl) => (
-                <option key={tpl.id} value={tpl.id}>
-                  {tpl.name} ({tpl.status})
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Campaign IDs (optional, comma-separated)
-            <input name="campaign_ids" style={{ display: 'block', width: '100%' }} />
-          </label>
-          <label style={{ display: 'flex', gap: '0.5rem' }}>
-            <input type="checkbox" name="enabled" defaultChecked /> Enabled
-          </label>
-          <label style={{ display: 'flex', gap: '0.5rem' }}>
-            <input type="checkbox" name="require_opt_in" defaultChecked /> Require
-            opt-in
-          </label>
-          <label style={{ display: 'flex', gap: '0.5rem' }}>
-            <input type="checkbox" name="require_verified" defaultChecked /> Require
-            verified number
-          </label>
-          <Button type="submit">Create rule</Button>
-        </form>
-        {!rules.ok || rules.value.length === 0 ? (
-          <EmptyState title="No rules" detail="Add a sold-lead rule to start enqueue sends." />
-        ) : (
-          <ClientDataTable
-            caption="Notification rules"
-            headers={['Name', 'Event', 'Enabled', 'Template']}
-            rows={rules.value.map((rule) => ({
-              id: rule.id,
-              searchText: `${rule.name} ${rule.event_type} ${rule.template_id}`,
-              cells: [
-                rule.name,
-                rule.event_type,
-                rule.enabled ? 'yes' : 'no',
-                rule.template_id,
-              ],
-            }))}
-          />
-        )}
-      </section>
-
-      <section style={{ marginBottom: '2rem' }}>
-        <h2 style={{ fontFamily: 'var(--affluxa-font-display)' }}>
-          Affiliate preference overrides
-        </h2>
-        <form
-          action={suspendAffiliateAction}
-          style={{
-            display: 'grid',
-            gap: '0.75rem',
-            maxWidth: '36rem',
-            marginBottom: '1rem',
-          }}
-        >
-          <label>
-            Affiliate ID
-            <input
-              name="affiliate_id"
-              required
-              style={{ display: 'block', width: '100%' }}
-            />
-          </label>
-          <label>
-            Verification status
-            <select name="verification_status" defaultValue="verified">
-              <option value="unverified">Unverified</option>
-              <option value="pending">Pending</option>
-              <option value="verified">Verified</option>
-            </select>
-          </label>
-          <label style={{ display: 'flex', gap: '0.5rem' }}>
-            <input type="checkbox" name="admin_suspended" /> Admin suspended
-          </label>
-          <label>
-            Suspension reason
-            <input
-              name="admin_suspension_reason"
-              style={{ display: 'block', width: '100%' }}
-            />
-          </label>
-          <Button type="submit">Save affiliate override</Button>
-        </form>
-        {prefs.length === 0 ? (
-          <EmptyState
-            title="No preference rows loaded"
-            detail="Affiliate self-service prefs come from M05; admin overrides are stored here."
-          />
-        ) : (
-          <ClientDataTable
-            caption="Affiliate WhatsApp preferences"
-            headers={['Affiliate', 'Enabled', 'Verified', 'Suspended', 'Number']}
-            rows={prefs.map((row) => ({
-              id: row.affiliate_id,
-              searchText: `${row.affiliate_id} ${row.verification_status}`,
-              cells: [
-                row.affiliate_id,
-                row.whatsapp_enabled ? 'yes' : 'no',
-                row.verification_status,
-                row.admin_suspended ? 'yes' : 'no',
-                row.whatsapp_number
-                  ? `***${row.whatsapp_number.slice(-4)}`
-                  : '—',
-              ],
-            }))}
-          />
-        )}
-      </section>
-
-      <section>
-        <h2 style={{ fontFamily: 'var(--affluxa-font-display)' }}>Queue</h2>
-        <p style={{ opacity: 0.8 }}>
-          Sold events enqueue once. Worker retries with backoff; provider outages never
-          block CI4 ingest.
-        </p>
-        {queue.value.length === 0 ? (
-          <EmptyState title="Queue empty" detail="Sold lead events appear here once." />
-        ) : (
-          <ClientDataTable
-            caption="Notification queue"
-            headers={[
-              'External lead',
-              'Affiliate',
-              'Status',
-              'Delivery',
-              'Attempts',
-              'Provider msg',
-            ]}
-            rows={queue.value.map((item) => ({
-              id: item.id,
-              searchText: `${item.external_lead_id} ${item.affiliate_id ?? ''} ${item.status} ${item.delivery_status}`,
-              cells: [
-                item.external_lead_id,
-                item.affiliate_id ?? '—',
-                item.status,
-                item.delivery_status,
-                item.attempts,
-                item.provider_message_id ?? '—',
-              ],
-            }))}
-          />
-        )}
-      </section>
-    </AdminShell>
+        <WhatsAppTabs
+          key={`${initialTab}:${query.saved ?? ''}:${query.worker ?? ''}:${query.tested ?? ''}`}
+          initial={initialTab}
+          health={health}
+          tabs={[
+            { id: 'connection', label: 'Connection', content: connection },
+            { id: 'templates', label: 'Templates', count: templates.length, content: templatesPanel },
+            { id: 'rules', label: 'Rules', count: rules.length, content: rulesPanel },
+            { id: 'affiliates', label: 'Affiliates', count: prefs.length, content: <AffiliateOverrides action={actions.affiliate} prefs={prefRows} affiliates={affiliates} /> },
+            { id: 'queue', label: 'Queue', count: queue.length, content: <QueueTable rows={queueRows} statuses={QUEUE_STATUSES} /> },
+          ]}
+        />
+      </div>
+    </ClearAdminShell>
   );
 }
