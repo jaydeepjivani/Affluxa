@@ -2,7 +2,9 @@
 
 import { redirect } from 'next/navigation';
 import { requirePermission } from '@/lib/auth/authorize';
-import { generateTrackingLink } from '@/lib/tracking/tracking-link-service';
+import { generateTrackingLink, listTrackingLinks } from '@/lib/tracking/tracking-link-service';
+import { formatAffiliateDateTime, loadAdminLocale } from '@/lib/affiliates/affiliate-view';
+import { linkTags } from '@/lib/tracking/tracking-link-view';
 
 export async function createTrackingLinkAction(formData: FormData) {
   let profile;
@@ -31,4 +33,36 @@ export async function createTrackingLinkAction(formData: FormData) {
   redirect(
     `/tracking-links?saved=1&click_id=${encodeURIComponent(result.value.click_id)}`,
   );
+}
+
+export type PairLinksResult = {
+  ok: boolean;
+  count: number;
+  items: Array<{ id: string; click_id: string; url: string; created: string; tags: string[] }>;
+};
+
+/**
+ * Links already generated for one affiliate/campaign pair (newest first, up to 5),
+ * queried by pair so older links are found too. Read-only; same permission as the page.
+ */
+export async function loadPairLinksAction(affiliateId: string, campaignId: string): Promise<PairLinksResult> {
+  try {
+    await requirePermission('leads.manage');
+  } catch {
+    return { ok: false, count: 0, items: [] };
+  }
+  const result = await listTrackingLinks({ affiliate_id: affiliateId, campaign_id: campaignId });
+  if (!result.ok) return { ok: false, count: 0, items: [] };
+  const { timezone } = await loadAdminLocale();
+  return {
+    ok: true,
+    count: result.value.length,
+    items: result.value.slice(0, 5).map((link) => ({
+      id: link.id,
+      click_id: link.click_id,
+      url: link.generated_url,
+      created: formatAffiliateDateTime(link.created_at, timezone),
+      tags: linkTags(link.params),
+    })),
+  };
 }
