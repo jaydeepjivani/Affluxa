@@ -1,23 +1,41 @@
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import {
-  AdminShell,
-  DataTable,
-  EmptyState,
-  ErrorState,
-  PageHeader,
-} from '@affluxa/ui';
 import { requirePermission } from '@/lib/auth/authorize';
-import {
-  getFinanceAnalyticsReport,
-  getTrackingAnalyticsReport,
-  getWhatsAppAnalyticsReport,
-  listMetricCatalog,
-} from '@/lib/analytics/analytics-service';
-import { ClientDataTable } from '@/components/client-data-table';
+import { getFinanceAnalyticsReport, getTrackingAnalyticsReport, getWhatsAppAnalyticsReport, listMetricCatalog } from '@/lib/analytics/analytics-service';
+import { loadAdminLocale } from '@/lib/affiliates/affiliate-view';
+import { formatCount, formatMoney, formatRate } from '@/lib/format';
+import { statusLabel } from '@/lib/finance/finance-view';
+import { ClearAdminShell } from '@/components/clear-admin-shell';
+import { MetricCatalog, ReportTabs } from '@/components/report-tabs';
+import ui from '../clear-ui.module.css';
+import styles from './reports.module.css';
 
-export default async function ReportsPage() {
+type Params = { period?: string };
+type SearchParams = Promise<Params>;
+type Catalog = ReturnType<typeof listMetricCatalog>['value'];
+type Tracking = Awaited<ReturnType<typeof getTrackingAnalyticsReport>>;
+type WhatsApp = Awaited<ReturnType<typeof getWhatsAppAnalyticsReport>>;
+type Finance = Awaited<ReturnType<typeof getFinanceAnalyticsReport>>;
+
+const PERIODS = [
+  { value: 'daily', label: 'Today' },
+  { value: 'weekly', label: 'This week' },
+  { value: 'monthly', label: 'This month' },
+  { value: 'all_time', label: 'All time' },
+] as const;
+
+const WA_PARTS = [
+  { key: 'delivered', label: 'Delivered', detail: 'Confirmed by the provider', color: 'var(--p-ok)' },
+  { key: 'accepted', label: 'Accepted', detail: 'Provider accepted, not yet delivered', color: 'var(--p-acc)' },
+  { key: 'queued', label: 'Queued', detail: 'Waiting for the worker', color: 'var(--p-line-strong)' },
+  { key: 'failed', label: 'Failed', detail: 'Retried with backoff', color: 'var(--p-warn)' },
+  { key: 'dead_letter', label: 'Dead letter', detail: 'Gave up after max attempts', color: 'var(--p-bad)' },
+] as const;
+
+export default async function ReportsPage({ searchParams }: { searchParams: SearchParams }) {
+  let profile;
   try {
-    await requirePermission('reports.read');
+    profile = await requirePermission('reports.read');
   } catch (error) {
     const message = error instanceof Error ? error.message : 'UNAUTHENTICATED';
     if (message === 'UNAUTHENTICATED' || message === 'PROFILE_REQUIRED') {
@@ -26,142 +44,349 @@ export default async function ReportsPage() {
     redirect('/login?error=forbidden');
   }
 
+  const params = await searchParams;
+  // Optional period (additive): without it the services use their default, as before.
+  const period = params.period;
   const catalog = listMetricCatalog();
-  const tracking = await getTrackingAnalyticsReport({});
-  const whatsapp = await getWhatsAppAnalyticsReport();
-  const finance = await getFinanceAnalyticsReport();
+  const [tracking, whatsapp, finance, locale] = await Promise.all([
+    getTrackingAnalyticsReport(period ? { period } : {}),
+    getWhatsAppAnalyticsReport(period ? { period } : undefined),
+    getFinanceAnalyticsReport(period ? { period } : undefined),
+    loadAdminLocale(),
+  ]);
 
   return (
-    <AdminShell>
-      <PageHeader
-        title="Reports"
-        description="Rotator, tracking, WhatsApp and finance summaries with CSV export. Scheduled reports are not enabled."
-      />
+    <ReportsScreen
+      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role }}
+      brand={locale.brand}
+      params={params}
+      catalog={catalog.value}
+      tracking={tracking}
+      whatsapp={whatsapp}
+      finance={finance}
+    />
+  );
+}
 
-      <p style={{ marginBottom: '1rem' }}>
-        <a href="/api/analytics/export?report_type=rotator_tracking">
-          Export tracking CSV
-        </a>
-        {' · '}
-        <a href="/api/analytics/export?report_type=whatsapp">
-          Export WhatsApp CSV
-        </a>
-        {' · '}
-        <a href="/api/analytics/export?report_type=finance">
-          Export finance CSV
-        </a>
-      </p>
+export function ReportsScreen({
+  user,
+  brand,
+  params,
+  catalog,
+  tracking,
+  whatsapp,
+  finance,
+}: {
+  user: { name: string; detail?: string };
+  brand: string;
+  params: Params;
+  catalog: Catalog;
+  tracking: Tracking;
+  whatsapp: WhatsApp;
+  finance: Finance;
+}) {
+  const active = PERIODS.find((p) => p.value === params.period)?.value ?? 'daily';
+  const periodLabel = PERIODS.find((p) => p.value === active)?.label ?? 'Today';
+  const exportHref = (type: string) => `/api/analytics/export?report_type=${type}${params.period ? `&period=${encodeURIComponent(params.period)}` : ''}`;
 
-      <ClientDataTable
-        caption={`Metric catalog (${catalog.value.metrics.length} definitions)`}
-        headers={['ID', 'Name', 'Source', 'Affiliate visible']}
-        rows={catalog.value.metrics.map((metric) => ({
-          id: metric.id,
-          searchText: `${metric.id} ${metric.name} ${metric.source}`,
-          cells: [
-            metric.id,
-            metric.name,
-            metric.source,
-            metric.affiliate_visible ? 'yes' : 'no',
-          ],
-        }))}
-      />
+  const trackingPanel = !tracking.ok ? (
+    <div className={ui.errorBox} role="alert">
+      <b>Tracking report failed</b>
+      <p>{tracking.error}</p>
+    </div>
+  ) : (
+    <>
+      <div className={ui.kpis}>
+        <div className={ui.kpi}>
+          <span>Postback success</span>
+          <b>{formatCount(tracking.value.postbacks.success)}</b>
+          <small>{periodLabel}</small>
+        </div>
+        <div className={ui.kpi}>
+          <span>Postback failed</span>
+          <b>{formatCount(tracking.value.postbacks.failed)}</b>
+          <small>
+            {formatCount(tracking.value.postbacks.skipped)} skipped · {formatCount(tracking.value.postbacks.duplicate)} duplicate
+          </small>
+        </div>
+        <div className={ui.kpi}>
+          <span>Success rate</span>
+          <b>{tracking.value.postbacks.success_rate == null ? '—' : `${(tracking.value.postbacks.success_rate * 100).toFixed(1)}%`}</b>
+          <small>Success / (success + failed)</small>
+        </div>
+        <div className={ui.kpi}>
+          <span>Rotator clicks</span>
+          <b>{formatCount(tracking.value.rotator?.total_clicks ?? 0)}</b>
+          <small>{formatCount(tracking.value.rotator?.total_accepted ?? 0)} accepted · today</small>
+        </div>
+      </div>
+      <section className={ui.card} aria-labelledby="rep-track">
+        <div className={ui.cardHead}>
+          <h2 className={ui.cardTitle} id="rep-track">
+            Postback / rotator tracking
+          </h2>
+          <span className={ui.pushRight}>
+            <Link href="/postbacks/logs" className={ui.cardLink}>
+              Postback logs →
+            </Link>{' '}
+            <Link href="/rotators" className={ui.cardLink}>
+              Rotators →
+            </Link>
+          </span>
+        </div>
+        <div style={{ overflowX: 'auto' }}>
+          <table className={ui.table} style={{ minWidth: 560 }}>
+            <caption className="afx-visually-hidden">Postback / rotator tracking</caption>
+            <thead>
+              <tr>
+                <th scope="col">Postback success</th>
+                <th scope="col">Postback failed</th>
+                <th scope="col">Success rate</th>
+                <th scope="col">Rotator clicks</th>
+                <th scope="col">Rotator accepted</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>{tracking.value.postbacks.success}</td>
+                <td>{tracking.value.postbacks.failed}</td>
+                <td>{tracking.value.postbacks.success_rate == null ? '—' : `${(tracking.value.postbacks.success_rate * 100).toFixed(1)}%`}</td>
+                <td>{tracking.value.rotator?.total_clicks ?? 0}</td>
+                <td>{tracking.value.rotator?.total_accepted ?? 0}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p className={ui.note}>{catalog.rotator_scope_note}</p>
+      </section>
+    </>
+  );
 
-      {!tracking.ok ? (
-        <ErrorState title="Tracking report failed" detail={tracking.error} />
-      ) : (
-        <DataTable
-          caption="Postback / rotator tracking"
-          headers={[
-            'Postback success',
-            'Postback failed',
-            'Success rate',
-            'Rotator clicks',
-            'Rotator accepted',
+  const waTotal = whatsapp.ok ? WA_PARTS.reduce((sum, part) => sum + whatsapp.value[part.key], 0) : 0;
+  const whatsappPanel = !whatsapp.ok ? (
+    <div className={ui.errorBox} role="alert">
+      <b>WhatsApp report failed</b>
+      <p>{whatsapp.error}</p>
+    </div>
+  ) : (
+    <>
+      <div className={ui.kpis}>
+        <div className={ui.kpi}>
+          <span>Delivered</span>
+          <b>{formatCount(whatsapp.value.delivered)}</b>
+          <small>{formatRate(waTotal ? whatsapp.value.delivered / waTotal : null)} of messages</small>
+        </div>
+        <div className={ui.kpi}>
+          <span>Accepted</span>
+          <b>{formatCount(whatsapp.value.accepted)}</b>
+          <small>API accepted ≠ delivered</small>
+        </div>
+        <div className={ui.kpi}>
+          <span>Failed · dead letter</span>
+          <b>
+            {formatCount(whatsapp.value.failed)} · {formatCount(whatsapp.value.dead_letter)}
+          </b>
+          <small>Need attention</small>
+        </div>
+        <div className={ui.kpi}>
+          <span>Log attempts</span>
+          <b>{formatCount(whatsapp.value.log_attempts)}</b>
+          <small>Every send try, incl. retries</small>
+        </div>
+      </div>
+      <section className={ui.card} aria-labelledby="rep-wa">
+        <div className={ui.cardHead}>
+          <h2 className={ui.cardTitle} id="rep-wa">
+            WhatsApp notification outcomes
+          </h2>
+          <Link href="/notification-logs" className={`${ui.cardLink} ${ui.pushRight}`}>
+            Notification logs →
+          </Link>
+        </div>
+        <div className={styles.split} role="img" aria-label={WA_PARTS.map((p) => `${p.label} ${whatsapp.value[p.key]}`).join(', ')}>
+          {waTotal
+            ? WA_PARTS.map((part) =>
+                whatsapp.value[part.key] ? <span key={part.key} style={{ width: `${(whatsapp.value[part.key] / waTotal) * 100}%`, background: part.color }} /> : null,
+              )
+            : null}
+        </div>
+        <ul className={styles.splitRows}>
+          {WA_PARTS.map((part) => (
+            <li key={part.key}>
+              <span className={styles.swatch} style={{ background: part.color }} aria-hidden="true" />
+              <span>
+                <b>{part.label}</b> <span className={ui.sub}>{part.detail}</span>
+              </span>
+              <b>{formatCount(whatsapp.value[part.key])}</b>
+              <span className={ui.sub}>{formatRate(waTotal ? whatsapp.value[part.key] / waTotal : null)}</span>
+            </li>
+          ))}
+        </ul>
+        <p className={ui.note}>
+          Queued {formatCount(whatsapp.value.queued)} · processing {formatCount(whatsapp.value.processing)} · sent {formatCount(whatsapp.value.sent)} · log attempts{' '}
+          {formatCount(whatsapp.value.log_attempts)}.
+        </p>
+      </section>
+    </>
+  );
+
+  const financePanel = !finance.ok ? (
+    <div className={ui.errorBox} role="alert">
+      <b>Finance report failed</b>
+      <p>{finance.error}</p>
+    </div>
+  ) : finance.value.invoice_count === 0 ? (
+    <section className={ui.card}>
+      <div className={ui.empty}>
+        <b>No invoices yet</b>
+        <p>Finance report totals appear after invoice generation.</p>
+        <Link href="/invoices" className={ui.btn}>
+          Go to invoices
+        </Link>
+      </div>
+    </section>
+  ) : (
+    <>
+      <div className={ui.kpis}>
+        <div className={ui.kpi}>
+          <span>Invoices</span>
+          <b>{formatCount(finance.value.invoice_count)}</b>
+          <small>{formatMoney(finance.value.invoice_amount_sum, finance.value.currency)} invoiced</small>
+        </div>
+        <div className={ui.kpi}>
+          <span>Paid</span>
+          <b>{formatCount(finance.value.paid_count)}</b>
+          <small>{formatMoney(finance.value.paid_amount, finance.value.currency)}</small>
+        </div>
+        <div className={ui.kpi}>
+          <span>Pending payment</span>
+          <b>{formatCount(finance.value.pending_payment_count)}</b>
+          <small>Approved, not yet paid</small>
+        </div>
+        <div className={ui.kpi}>
+          <span>Outstanding</span>
+          <b>{formatMoney(Math.max(0, finance.value.invoice_amount_sum - finance.value.paid_amount), finance.value.currency)}</b>
+          <small>Invoiced − paid</small>
+        </div>
+      </div>
+      <section className={ui.card} aria-labelledby="rep-fin">
+        <div className={ui.cardHead}>
+          <h2 className={ui.cardTitle} id="rep-fin">
+            Finance summary ({finance.value.currency})
+          </h2>
+          <Link href="/invoices" className={`${ui.cardLink} ${ui.pushRight}`}>
+            Invoices →
+          </Link>
+        </div>
+        <div style={{ overflowX: 'auto' }}>
+          <table className={ui.table} style={{ minWidth: 520 }}>
+            <caption className="afx-visually-hidden">Finance summary</caption>
+            <thead>
+              <tr>
+                <th scope="col">Invoices</th>
+                <th scope="col">Amount sum</th>
+                <th scope="col">Paid count</th>
+                <th scope="col">Paid amount</th>
+                <th scope="col">Pending payment</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>{finance.value.invoice_count}</td>
+                <td>{finance.value.invoice_amount_sum.toFixed(2)}</td>
+                <td>{finance.value.paid_count}</td>
+                <td>{finance.value.paid_amount.toFixed(2)}</td>
+                <td>{finance.value.pending_payment_count}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        {Object.keys(finance.value.by_status).length ? (
+          <div className={styles.sourceChips} aria-label="Invoices by status">
+            {Object.entries(finance.value.by_status).map(([status, count]) => (
+              <Link key={status} href={`/invoices?invoice_status=${encodeURIComponent(status)}`} className={ui.chip}>
+                {statusLabel(status)} · {count}
+              </Link>
+            ))}
+          </div>
+        ) : null}
+      </section>
+      <div className={styles.notes}>
+        <p>
+          <b>Currency.</b> {catalog.currency_note}
+        </p>
+        <p>
+          <b>Pending payment</b> counts approved invoices whose payment is pending, processing or failed.
+        </p>
+      </div>
+    </>
+  );
+
+  return (
+    <ClearAdminShell brand={brand} activeHref="/reports" user={user} crumbs={[{ label: 'Overview' }, { label: 'Reports' }]}>
+      <div className={ui.page}>
+        <header className={ui.header}>
+          <div className={ui.headerText}>
+            <h1 className={ui.title}>Reports</h1>
+            <p className={ui.lede}>Rotator, tracking, WhatsApp and finance summaries with CSV export. Scheduled reports are not enabled.</p>
+          </div>
+          <div className={ui.headerActions}>
+            <nav aria-label="Period" className={styles.periods}>
+              {PERIODS.map((p) => (
+                <a key={p.value} href={`/reports?period=${p.value}`} aria-current={p.value === active ? 'page' : undefined}>
+                  {p.label}
+                </a>
+              ))}
+            </nav>
+          </div>
+        </header>
+
+        <section className={ui.card} aria-labelledby="rep-exports">
+          <div className={ui.cardHead}>
+            <h2 className={ui.cardTitle} id="rep-exports">
+              CSV exports
+            </h2>
+            <span className={ui.cardNote}>Aggregates only — no lead rows or customer PII</span>
+          </div>
+          <div className={styles.exports}>
+            <a className={styles.export} href={exportHref('rotator_tracking')}>
+              <b>Export tracking CSV</b>
+              <code>report_type=rotator_tracking</code>
+            </a>
+            <a className={styles.export} href={exportHref('whatsapp')}>
+              <b>Export WhatsApp CSV</b>
+              <code>report_type=whatsapp</code>
+            </a>
+            <a className={styles.export} href={exportHref('finance')}>
+              <b>Export finance CSV</b>
+              <code>report_type=finance</code>
+            </a>
+          </div>
+        </section>
+
+        <ReportTabs
+          tabs={[
+            { id: 'tracking', label: 'Tracking', sub: 'Postbacks · rotators', content: trackingPanel },
+            { id: 'whatsapp', label: 'WhatsApp', sub: 'Notification outcomes', content: whatsappPanel },
+            { id: 'finance', label: 'Finance', sub: 'Invoices · payments', content: financePanel },
+            {
+              id: 'catalog',
+              label: 'Metric catalog',
+              sub: `${catalog.metrics.length} definitions`,
+              content: (
+                <MetricCatalog
+                  metrics={catalog.metrics.map((m) => ({ id: m.id, name: m.name, source: m.source, formula: m.formula, dedupe: m.dedupe, affiliate_visible: m.affiliate_visible }))}
+                />
+              ),
+            },
           ]}
-        >
-          <tr>
-            <td style={{ padding: '0.5rem' }}>
-              {tracking.value.postbacks.success}
-            </td>
-            <td style={{ padding: '0.5rem' }}>
-              {tracking.value.postbacks.failed}
-            </td>
-            <td style={{ padding: '0.5rem' }}>
-              {tracking.value.postbacks.success_rate == null
-                ? '—'
-                : `${(tracking.value.postbacks.success_rate * 100).toFixed(1)}%`}
-            </td>
-            <td style={{ padding: '0.5rem' }}>
-              {tracking.value.rotator?.total_clicks ?? 0}
-            </td>
-            <td style={{ padding: '0.5rem' }}>
-              {tracking.value.rotator?.total_accepted ?? 0}
-            </td>
-          </tr>
-        </DataTable>
-      )}
-
-      {!whatsapp.ok ? (
-        <ErrorState title="WhatsApp report failed" detail={whatsapp.error} />
-      ) : (
-        <DataTable
-          caption="WhatsApp notification outcomes"
-          headers={[
-            'Queued',
-            'Accepted',
-            'Delivered',
-            'Failed',
-            'Dead letter',
-            'Log attempts',
-          ]}
-        >
-          <tr>
-            <td style={{ padding: '0.5rem' }}>{whatsapp.value.queued}</td>
-            <td style={{ padding: '0.5rem' }}>{whatsapp.value.accepted}</td>
-            <td style={{ padding: '0.5rem' }}>{whatsapp.value.delivered}</td>
-            <td style={{ padding: '0.5rem' }}>{whatsapp.value.failed}</td>
-            <td style={{ padding: '0.5rem' }}>{whatsapp.value.dead_letter}</td>
-            <td style={{ padding: '0.5rem' }}>{whatsapp.value.log_attempts}</td>
-          </tr>
-        </DataTable>
-      )}
-
-      {!finance.ok ? (
-        <ErrorState title="Finance report failed" detail={finance.error} />
-      ) : finance.value.invoice_count === 0 ? (
-        <EmptyState
-          title="No invoices yet"
-          detail="Finance report totals appear after invoice generation."
         />
-      ) : (
-        <DataTable
-          caption={`Finance summary (${finance.value.currency})`}
-          headers={[
-            'Invoices',
-            'Amount sum',
-            'Paid count',
-            'Paid amount',
-            'Pending payment',
-          ]}
-        >
-          <tr>
-            <td style={{ padding: '0.5rem' }}>
-              {finance.value.invoice_count}
-            </td>
-            <td style={{ padding: '0.5rem' }}>
-              {finance.value.invoice_amount_sum.toFixed(2)}
-            </td>
-            <td style={{ padding: '0.5rem' }}>{finance.value.paid_count}</td>
-            <td style={{ padding: '0.5rem' }}>
-              {finance.value.paid_amount.toFixed(2)}
-            </td>
-            <td style={{ padding: '0.5rem' }}>
-              {finance.value.pending_payment_count}
-            </td>
-          </tr>
-        </DataTable>
-      )}
-    </AdminShell>
+
+        <p className={styles.scheduled}>
+          <b>Scheduled reports</b>
+          <span>{catalog.scheduled_reports_approved ? 'Enabled.' : 'Not enabled — exports are on demand only.'}</span>
+        </p>
+      </div>
+    </ClearAdminShell>
   );
 }
