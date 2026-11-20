@@ -194,7 +194,7 @@ describe('integration detail', () => {
     expect(html).toContain('approved');
     expect(html).toContain('Show mapping JSON');
     expect(html).toContain('Test with a sample payload');
-    expect(html).toContain('Mapped lead');
+    expect(html).toContain('Lead as ingest would store it');
     // Logs
     expect(html).toContain('req_ci4_9f2c41a0');
     expect(html).toContain('/v1/integration/leads');
@@ -336,7 +336,7 @@ describe('CI4 webhook docs', () => {
 
   it('shows readiness for the selected integration', () => {
     const html = docs();
-    expect(html).toContain('2 of 4 ready');
+    expect(html).toContain('3 of 4 ready');
     expect(html).toContain('name="integration"');
     expect(html).toContain(`href="/integrations/${ID}#mapping"`);
   });

@@ -8,7 +8,8 @@ import { SAMPLE_LEAD_PAYLOAD, mappedRows, testMappingSample } from '@/lib/integr
 
 /**
  * Dry-run a POST /leads body against the integration's mappings, in the browser.
- * Uses the same validateLeadSyncPayload + applyFieldMappings as the ingest route; nothing is saved or sent.
+ * Uses the same validateLeadSyncPayload + applyFieldMappings as the ingest route, then the same
+ * overlay onto the validated lead (overlayMappedLead); nothing is saved or sent.
  */
 export function IntegrationMappingTest({ config }: { config: MappingConfig }) {
   const [sample, setSample] = useState(SAMPLE_LEAD_PAYLOAD);
@@ -18,7 +19,7 @@ export function IntegrationMappingTest({ config }: { config: MappingConfig }) {
     <div className={ui.col} style={{ gap: 12 }}>
       <label className={ui.field}>
         <span className={ui.fieldLabel}>
-          Sample CI4 body<span className={ui.fieldHint}>edit it — the mapped lead updates live</span>
+          Sample CI4 body<span className={ui.fieldHint}>edit it — the stored lead updates live</span>
         </span>
         <textarea
           className={`${ui.input} ${ui.textarea} ${ui.inputMono}`}
@@ -36,7 +37,7 @@ export function IntegrationMappingTest({ config }: { config: MappingConfig }) {
       </div>
       {result.ok ? (
         <div className={`${styles.result} ${styles.resultOk}`} role="status">
-          <b>Mapped lead</b>
+          <b>Lead as ingest would store it</b>
           <dl className={styles.detail}>
             {mappedRows(result.value).map((row) => (
               <div key={row.key} style={{ display: 'contents' }}>
@@ -45,6 +46,9 @@ export function IntegrationMappingTest({ config }: { config: MappingConfig }) {
               </div>
             ))}
           </dl>
+          {result.ignored.length ? (
+            <span className={ui.fieldError}>Ignored by ingest: {result.ignored.join(', ')}</span>
+          ) : null}
         </div>
       ) : (
         <div className={`${styles.result} ${styles.resultBad}`} role="alert">

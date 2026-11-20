@@ -12,6 +12,7 @@ import {
   splitIpList,
   statusCodeTone,
   tabValues,
+  overlayMappedLead,
   testMappingSample,
   webhookUrlSource,
 } from './integration-view';
@@ -125,11 +126,30 @@ describe('readinessChecks', () => {
 
   it('flags what is missing with links to fix it', () => {
     const checks = readinessChecks({ integration: { ...integration, status: 'suspended' }, keys: [], mapping: { custom: false, fields: 0, statuses: 0 }, lastHealth: null });
-    expect(checks.filter((c) => c.ok)).toHaveLength(0);
+    // The default identity mapping works, so only the mapping check passes; unknown mappings fail.
+    expect(checks.filter((c) => c.ok).map((c) => c.title)).toEqual(['Field mappings']);
+    expect(readinessChecks({ integration, keys: [], mapping: null, lastHealth: null })[2].ok).toBe(false);
     expect(checks[0].detail).toContain('Integration is inactive.');
     expect(checks[1].href).toBe('/integrations/int-1#credentials');
     expect(checks[2].href).toBe('/integrations/int-1#mapping');
     expect(checks[3].href).toBe('/integrations/request-logs?integration_id=int-1');
+  });
+});
+
+describe('overlayMappedLead', () => {
+  it('applies only what ingest applies', () => {
+    const lead = { external_lead_id: 'L1', status: 'created', payout: 10, tracking: { click_id: 'c1' }, fields: { a: 1 } };
+    const { lead: stored, ignored } = overlayMappedLead(lead, {
+      status: 'approved',
+      payout: '12',
+      sold_at: '2026-11-20',
+      tracking: { subid: 'x', empty: '' },
+      fields: { b: 2 },
+      region: 'NH',
+    });
+    expect(stored).toMatchObject({ external_lead_id: 'L1', status: 'created', payout: 10, region: 'NH', tracking: { click_id: 'c1', subid: 'x' }, fields: { a: 1, b: 2 } });
+    expect(ignored).toEqual(['status (not a canonical status)', 'payout (not a number)', 'sold_at']);
+    expect(overlayMappedLead(lead, { status: 'sold' }).lead.status).toBe('sold');
   });
 });
 

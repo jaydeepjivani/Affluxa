@@ -1,4 +1,5 @@
 import {
+  statusFromEventType,
   applyFieldMappings,
   validateLeadSyncPayload,
   type IntegrationKeyPublic,
@@ -146,7 +147,7 @@ export const CI4_RESPONSES: readonly { code: string; meaning: string; messages: 
   { code: '403', meaning: 'Not allowed', messages: 'Integration is inactive. · Client IP not allowlisted.', ci4: 'Hold until re-enabled', tone: 'tone-archived' },
   { code: '404', meaning: 'Not found', messages: 'Lead not found. · Request not found.', ci4: 'Send POST /leads first', tone: 'tone-bad' },
   { code: '413', meaning: 'Too large', messages: 'Request body too large. (max 256 KB)', ci4: 'Trim fields', tone: 'tone-bad' },
-  { code: '422', meaning: 'Rejected payload', messages: 'Validation or mapping error, e.g. “Unknown status mapping for: …”.', ci4: 'Fix mapping, then resend', tone: 'tone-bad' },
+  { code: '422', meaning: 'Rejected payload', messages: 'Validation or mapping error, e.g. “lead.status is invalid.” or “Unknown status mapping for: …”.', ci4: 'Fix mapping, then resend', tone: 'tone-bad' },
   { code: '429', meaning: 'Rate limited', messages: 'Rate limit exceeded. (per-integration limit per minute)', ci4: 'Back off and retry', tone: 'tone-paused' },
   { code: '5xx', meaning: 'Server error', messages: 'Internal error or downstream timeout.', ci4: 'Retry with backoff', tone: 'tone-paused' },
 ];
@@ -184,14 +185,15 @@ export function readinessChecks(input: {
       ...(activeKeys > 0 ? {} : { href: `${detailHref}#credentials`, action: 'Issue key' }),
     },
     {
-      ok: Boolean(mapping?.custom),
+      // The identity mapping works out of the box, so it counts as ready; custom mappings are optional.
+      ok: mapping != null,
       title: 'Field mappings',
       detail:
         mapping == null
           ? 'Mappings could not be loaded.'
           : mapping.custom
             ? `${mapping.fields} field · ${mapping.statuses} status mappings`
-            : 'None yet — the default identity mapping is used.',
+            : 'Default identity mapping (works as-is). Add custom mappings only if CI4 field names differ.',
       ...(mapping?.custom ? {} : { href: `${detailHref}#mapping`, action: 'Add mappings' }),
     },
     {
@@ -212,8 +214,59 @@ export function signingString(timestamp: string, requestId: string, rawBody: str
 export const SAMPLE_LEAD_PAYLOAD = JSON.stringify(CI4_LEAD_SYNC_PAYLOAD_EXAMPLE, null, 2);
 
 export type MappingTestResult =
-  | { ok: true; value: Record<string, unknown> }
+  | { ok: true; value: Record<string, unknown>; ignored: string[] }
   | { ok: false; code: 'JSON' | 'VALIDATION' | 'MAPPING'; error: string };
+
+/** Keys ingest copies from the mapping output onto the validated lead (integration-ingest.ts overlay). */
+const OVERLAY_KEYS = ['external_lead_id', 'campaign_id', 'affiliate_id', 'status', 'region', 'country', 'payout', 'currency', 'tracking', 'fields', 'metadata'];
+
+/**
+ * Mirror of the ingest overlay: start from the validated lead and copy only the keys ingest
+ * applies, with the same rules (payout only when numeric, status only when it resolves to a
+ * canonical status, tracking/fields/metadata merged). Returns the stored lead and the mapped
+ * keys ingest would ignore.
+ */
+export function overlayMappedLead(lead: Record<string, unknown>, mapped: Record<string, unknown>): { lead: Record<string, unknown>; ignored: string[] } {
+  const out: Record<string, unknown> = { ...lead };
+  const ignored: string[] = [];
+  const str = (v: unknown) => (v == null ? null : String(v));
+  for (const [key, value] of Object.entries(mapped)) {
+    if (!OVERLAY_KEYS.includes(key)) {
+      ignored.push(key);
+      continue;
+    }
+    switch (key) {
+      case 'external_lead_id':
+        if (value != null) out.external_lead_id = String(value);
+        break;
+      case 'status': {
+        const status = typeof value === 'string' ? statusFromEventType('lead.status_changed', value) : null;
+        if (status) out.status = status;
+        else ignored.push('status (not a canonical status)');
+        break;
+      }
+      case 'payout':
+        if (typeof value === 'number') out.payout = value;
+        else ignored.push('payout (not a number)');
+        break;
+      case 'tracking':
+        if (value && typeof value === 'object') {
+          out.tracking = {
+            ...((out.tracking as Record<string, unknown>) ?? {}),
+            ...Object.fromEntries(Object.entries(value as Record<string, unknown>).filter(([, v]) => v != null && v !== '')),
+          };
+        }
+        break;
+      case 'fields':
+      case 'metadata':
+        if (value && typeof value === 'object') out[key] = { ...((out[key] as Record<string, unknown>) ?? {}), ...(value as Record<string, unknown>) };
+        break;
+      default:
+        if (value !== undefined) out[key] = str(value);
+    }
+  }
+  return { lead: out, ignored };
+}
 
 /**
  * Dry-run of POST /leads: validate like the ingest route, then apply the integration's
@@ -239,7 +292,8 @@ export function testMappingSample(raw: string, config: MappingConfig, identity: 
     config.field_mappings.length ? config : identity,
   );
   if (!mapped.ok) return { ok: false, code: 'MAPPING', error: mapped.error };
-  return { ok: true, value: mapped.value };
+  const stored = overlayMappedLead(validated.value.lead as unknown as Record<string, unknown>, mapped.value);
+  return { ok: true, value: stored.lead, ignored: stored.ignored };
 }
 
 /** Flatten a mapped lead into display rows (nested objects shown as JSON). */

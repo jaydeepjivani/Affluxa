@@ -454,8 +454,9 @@ export function IntegrationDetailScreen({
           ) : null}
           <IntegrationStatusMappingForm integrationId={id} action={actions.mapping} />
           <p className={ui.note}>
-            Canonical statuses (created, accepted, filtered, sold, rejected, corrected) pass through. Other CI4 statuses need a mapping or are rejected with “Unknown
-            status mapping for: …”.
+            <span className={ui.mono}>lead.status</span> must already be canonical (created, accepted, filtered, sold, rejected, corrected) — anything else is rejected
+            before mapping runs. Status mappings only apply when custom field mappings exist and a field mapping targets <span className={ui.mono}>status</span> from
+            another path (e.g. <span className={ui.mono}>lead.fields.ci4_status</span>); unmapped values are then rejected with “Unknown status mapping for: …”.
           </p>
         </section>
         {mappings.ok ? (
