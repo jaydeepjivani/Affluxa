@@ -1,4 +1,4 @@
-/* Affiliates list / detail / new — "Clear+". Tokens: clear-theme.module.css. */
+/* Shared "Clear+" page primitives (cards, fields, buttons, pills, tables, drawer, dialog). Tokens: clear-theme.module.css. */
 
 .page {
   display: flex;
@@ -21,6 +21,11 @@
   gap: 6px;
   flex: 1 1 320px;
   min-width: 0;
+}
+
+/* Used directly as the page header (column layout): don't stretch vertically. */
+.page > .headerText {
+  flex: none;
 }
 
 .titleRow {
@@ -604,6 +609,7 @@ a.btn {
   list-style: none;
 }
 
+.mCard,
 a.mCard {
   display: flex;
   flex-direction: column;
@@ -995,9 +1001,25 @@ a.mCard {
   color: var(--p-mute);
 }
 
+.btnDangerOutline {
+  color: var(--p-bad);
+  border-color: color-mix(in oklch, var(--p-bad) 45%, transparent);
+}
+
+.wFull {
+  width: 100%;
+}
+
+.grow {
+  flex: 1;
+}
+
 /* Confirm dialog */
 .dialog {
   width: min(440px, calc(100vw - 32px));
+  text-align: left;
+  font-size: 14px;
+  white-space: normal;
   border-radius: 18px;
   background: var(--p-card);
   color: var(--p-ink);

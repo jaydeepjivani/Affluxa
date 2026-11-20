@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useFormStatus } from 'react-dom';
-import styles from '@/app/affiliates/affiliates.module.css';
+import styles from '@/app/clear-ui.module.css';
 
 const STATUSES = [
   { value: 'active', label: 'Activate' },

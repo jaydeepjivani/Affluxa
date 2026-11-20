@@ -31,6 +31,30 @@ describe('M02.6 audit explorer guards', () => {
       'utf8',
     );
     assert.match(campaign, /ConfirmSubmitButton/);
-    assert.match(assignments, /ConfirmSubmitButton/);
+    // Assignments: Unassign goes through AssignmentStatusButton, which asks for
+    // confirmation in a modal dialog before posting status=inactive.
+    const assignmentTable = fs.readFileSync(
+      path.join(root, 'apps/admin/src/components/assignments-table.tsx'),
+      'utf8',
+    );
+    const statusButton = fs.readFileSync(
+      path.join(root, 'apps/admin/src/components/assignment-status-button.tsx'),
+      'utf8',
+    );
+    assert.match(assignments, /AssignmentsTable/);
+    assert.match(assignmentTable, /AssignmentStatusButton/);
+    assert.match(statusButton, /Unassign this affiliate from the campaign\?/);
+    // The visible Unassign trigger only opens the modal; it never submits.
+    assert.match(statusButton, /type="button"[^>]*\n[^<]*aria-haspopup="dialog"\s*\n\s*onClick=\{\(\) => dialogRef\.current\?\.showModal\(\)\}/);
+    // Exactly one submit sets status=inactive, it lives in ConfirmUnassign, and
+    // ConfirmUnassign is rendered inside the <dialog>.
+    assert.equal(statusButton.match(/value="inactive"/g)?.length, 1);
+    const confirmFn = statusButton.slice(
+      statusButton.indexOf('function ConfirmUnassign'),
+      statusButton.indexOf('function ActivateButton'),
+    );
+    assert.match(confirmFn, /type="submit" name="status" value="inactive"/);
+    const dialogBlock = statusButton.slice(statusButton.indexOf('<dialog'), statusButton.indexOf('</dialog>'));
+    assert.match(dialogBlock, /<ConfirmUnassign /);
   });
 });

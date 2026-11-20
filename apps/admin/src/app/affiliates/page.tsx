@@ -7,7 +7,7 @@ import { formatAffiliateDate, loadAdminLocale } from '@/lib/affiliates/affiliate
 import { paginateRows, tableHrefFactory } from '@/lib/table-query';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
 import { AffiliatesTable } from '@/components/affiliates-table';
-import styles from './affiliates.module.css';
+import styles from '../clear-ui.module.css';
 
 type SearchParams = Promise<{
   q?: string;
