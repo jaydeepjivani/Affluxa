@@ -1,0 +1,252 @@
+/* /portal/links — page-specific bits. Shared primitives: clear-ui.module.css. */
+
+.search {
+  margin-left: auto;
+  flex-wrap: nowrap;
+}
+
+.searchField {
+  display: flex;
+  min-width: 0;
+}
+
+.searchField input {
+  width: 240px;
+  max-width: 100%;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.campGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.camp {
+  min-width: 0;
+}
+
+.campTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.campTop b {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+}
+
+.url {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--p-bg);
+  border: 1px solid var(--p-line);
+  font-family: var(--font-mono-stack);
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+.urlText {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+.pvLocked {
+  color: var(--p-acc);
+  font-weight: 700;
+}
+
+.pvAuto {
+  color: var(--p-mute);
+  font-style: italic;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.builder > summary {
+  list-style: none;
+  cursor: pointer;
+  width: fit-content;
+}
+
+.builder > summary::-webkit-details-marker {
+  display: none;
+}
+
+.builder[open] > summary {
+  margin-bottom: 10px;
+}
+
+.builderForm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--p-line);
+  background: var(--p-bg);
+}
+
+.builderHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.subs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.locked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.created {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.variants {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--p-line);
+}
+
+.variants ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.variant,
+.rot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cellStack {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+
+.rotList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rot {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--p-line);
+}
+
+.rot:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.tip {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--p-bg);
+  font-size: 13.5px;
+}
+
+.tip span {
+  color: var(--p-mute);
+}
+
+.guide {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+}
+
+.guide li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.guide code {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+@media (max-width: 760px) {
+  .search {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .searchField {
+    flex: 1;
+  }
+
+  .searchField input {
+    width: 100%;
+  }
+
+  .subs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
