@@ -30,7 +30,23 @@ describe('M02.6 audit explorer guards', () => {
       path.join(root, 'apps/admin/src/app/assignments/page.tsx'),
       'utf8',
     );
-    assert.match(campaign, /ConfirmSubmitButton/);
+    // Campaigns: Archive (terminal) goes through CampaignLifecycle, which asks for
+    // confirmation in a modal dialog before posting status=archived.
+    const lifecycle = fs.readFileSync(
+      path.join(root, 'apps/admin/src/components/campaign-lifecycle.tsx'),
+      'utf8',
+    );
+    assert.match(campaign, /CampaignLifecycle/);
+    assert.match(lifecycle, /Archive this campaign\? Archived is terminal\./);
+    assert.match(lifecycle, /onClick=\{\(\) => dialogRef\.current\?\.showModal\(\)\}/);
+    assert.equal(lifecycle.match(/value="archived"/g)?.length, 1);
+    const confirmArchive = lifecycle.slice(
+      lifecycle.indexOf('function ConfirmArchive'),
+      lifecycle.indexOf('function StatusSubmit'),
+    );
+    assert.match(confirmArchive, /type="submit" name="status" value="archived"/);
+    const archiveDialog = lifecycle.slice(lifecycle.indexOf('<dialog'), lifecycle.indexOf('</dialog>'));
+    assert.match(archiveDialog, /<ConfirmArchive /);
     // Assignments: Unassign goes through AssignmentStatusButton, which asks for
     // confirmation in a modal dialog before posting status=inactive.
     const assignmentTable = fs.readFileSync(

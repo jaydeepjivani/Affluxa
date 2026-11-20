@@ -1061,8 +1061,113 @@ a.mCard {
   background: color-mix(in oklch, var(--p-bad) 88%, black);
 }
 
+/* Summary cards (KPI row) */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.kpi {
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: var(--p-card);
+  border: 1px solid var(--p-line);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.kpi span {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--p-mute);
+}
+
+.kpi b {
+  font-size: 26px;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi small {
+  font-size: 12px;
+  color: var(--p-mute);
+}
+
+/* Extra status tones */
+.tone-draft {
+  --tone: var(--p-acc);
+}
+
+.tone-paused {
+  --tone: var(--p-warn);
+}
+
+.tone-archived {
+  --tone: var(--p-mute);
+}
+
+/* Small code-like chips (regions, keys) */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--p-bg);
+  border: 1px solid var(--p-line);
+  font-family: var(--font-mono-stack);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--p-ink);
+  white-space: nowrap;
+}
+
+.chipAcc {
+  background: var(--p-soft);
+  border-color: transparent;
+  color: var(--p-acc);
+}
+
+.chipBad {
+  background: var(--p-badsoft);
+  border-color: transparent;
+  color: var(--p-bad);
+}
+
+button.chip {
+  cursor: pointer;
+  font-family: var(--font-mono-stack);
+}
+
+/* Progress bar (caps) */
+.bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--p-line-strong);
+  overflow: hidden;
+}
+
+.bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--p-acc);
+}
+
 /* ---------- Responsive ---------- */
 @media (max-width: 1180px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .split {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1074,6 +1179,10 @@ a.mCard {
 }
 
 @media (max-width: 760px) {
+  .kpi b {
+    font-size: 22px;
+  }
+
   .title {
     font-size: 26px;
   }

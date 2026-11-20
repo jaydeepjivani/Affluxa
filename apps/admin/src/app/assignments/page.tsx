@@ -241,9 +241,9 @@ export function AssignmentsListScreen({
         ) : null}
 
         {countSource.ok ? (
-          <div className={styles.kpis}>
+          <div className={ui.kpis}>
             {kpis.map((kpi) => (
-              <div key={kpi.label} className={styles.kpi}>
+              <div key={kpi.label} className={ui.kpi}>
                 <span>{kpi.label}</span>
                 <b>{kpi.value}</b>
                 <small>{kpi.note}</small>
