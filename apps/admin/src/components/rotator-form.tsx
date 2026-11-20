@@ -269,7 +269,7 @@ export function RotatorForm({
           value={values.notes}
           onChange={(e) => set({ notes: e.target.value })}
           placeholder="Traffic sources, owner, anything the team should know"
-          className={ui.textarea}
+          className={`${ui.input} ${ui.textarea}`}
         />
       </label>
       {error ? (

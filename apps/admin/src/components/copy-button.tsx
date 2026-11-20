@@ -8,8 +8,11 @@ export function CopyButton({
   label = 'Copy',
   className,
   ariaLabel,
+  withOrigin = false,
 }: {
   value: string | (() => string);
+  /** Prefix the page origin at click time (lets server components pass a plain path). */
+  withOrigin?: boolean;
   label?: string;
   className?: string;
   ariaLabel?: string;
@@ -21,7 +24,8 @@ export function CopyButton({
   async function copy(event: React.MouseEvent) {
     event.stopPropagation();
     try {
-      await navigator.clipboard.writeText(typeof value === 'function' ? value() : value);
+      const text = typeof value === 'function' ? value() : value;
+      await navigator.clipboard.writeText(withOrigin ? `${window.location.origin}${text}` : text);
       setState('copied');
     } catch {
       setState('failed');
