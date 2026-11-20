@@ -88,6 +88,7 @@ export type PlatformLink = {
 
 /** Paths that should show a New badge on /platform-links. */
 export const NEW_PLATFORM_PATHS = [
+  '/help',
   '/campaign-parameters/new',
   '/postbacks/new',
   '/postbacks/dispatch',
@@ -324,6 +325,8 @@ function nameForPath(path: string): string {
   if (path === '/integrations/request-logs') return 'Recent request logs';
   if (path === '/integrations/webhook') return 'CI4 webhook API';
   if (path === '/postbacks') return 'Configured postbacks';
+  if (path === '/help') return 'Help & Guides';
+  if (path === '/help/[slug]') return 'Help guide';
   const parts = path.split('/').filter(Boolean);
   const start = parts[0] === 'api' ? 1 : 0;
   const body = parts.slice(start);
