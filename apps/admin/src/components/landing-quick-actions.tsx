@@ -53,12 +53,15 @@ function ConfirmDisable({ dialogRef }: { dialogRef: RefObject<HTMLDialogElement 
 export function LandingQuickActions({
   action,
   page,
+  blocked = false,
 }: {
   action: (formData: FormData) => Promise<void>;
   page: LandingPageRecord;
+  /** True while the main form has unsaved edits (a quick action would discard them). */
+  blocked?: boolean;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const approveBlocked = page.status === 'approved' || page.health_status === 'down';
+  const approveBlocked = blocked || page.status === 'approved' || page.health_status === 'down';
   const approveTitle =
     page.status === 'approved' ? 'Already approved' : page.health_status === 'down' ? 'Health is down — fix it before approving' : 'Approve for rotators';
   return (
@@ -72,7 +75,7 @@ export function LandingQuickActions({
         <button
           type="button"
           className={`${ui.btn} ${ui.btnDangerOutline}`}
-          disabled={page.status === 'disabled'}
+          disabled={blocked || page.status === 'disabled'}
           aria-haspopup="dialog"
           onClick={() => dialogRef.current?.showModal()}
         >

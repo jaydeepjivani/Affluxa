@@ -14,7 +14,9 @@ import {
 import ui from '@/app/clear-ui.module.css';
 import styles from '@/app/landing-pages/landing-pages.module.css';
 import { landingPagePayloadFromForm } from '@/lib/landing-pages/landing-page-payload';
+import { LandingQuickActions } from './landing-quick-actions';
 import { HEALTH_TONE, assignabilityChecks, breakdownUrl, parseLabelsPreview } from '@/lib/landing-pages/landing-page-view';
+import { keepControlledValues } from '@/lib/forms/keep-controlled-values';
 
 type Values = {
   campaign_id: string;
@@ -85,6 +87,7 @@ export function LandingPageForm({
   footerNote,
   sidebar,
   belowForm,
+  quickAction,
 }: {
   action: (formData: FormData) => Promise<void>;
   landingPage?: LandingPageRecord;
@@ -97,12 +100,16 @@ export function LandingPageForm({
   sidebar?: ReactNode;
   /** Extra cards under the form in the left column (detail page activity). */
   belowForm?: ReactNode;
+  /** Detail page: Approve / Disable shortcuts (blocked while there are unsaved edits). */
+  quickAction?: (formData: FormData) => Promise<void>;
 }) {
   const [saved] = useState(() => initialValues(landingPage));
   const [values, setValues] = useState(saved);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const urlRef = useRef<HTMLInputElement>(null);
+  // Until the URL field has been focused, browsers may report selectionStart 0; append instead.
+  const urlFocused = useRef(false);
   const editing = Boolean(landingPage);
   const dirty = (Object.keys(saved) as Array<keyof Values>).some((key) => saved[key] !== values[key]);
 
@@ -128,8 +135,8 @@ export function LandingPageForm({
     }
     const input = urlRef.current;
     const current = values.destination_url;
-    const start = input?.selectionStart ?? current.length;
-    const end = input?.selectionEnd ?? current.length;
+    const start = urlFocused.current ? input?.selectionStart ?? current.length : current.length;
+    const end = urlFocused.current ? input?.selectionEnd ?? current.length : current.length;
     const next = current.slice(0, start) + token + current.slice(end);
     setValues((v) => ({ ...v, destination_url: next }));
     setCopied(token);
@@ -151,7 +158,7 @@ export function LandingPageForm({
   return (
     <div className={ui.split}>
       <div className={ui.col}>
-      <form action={action} onSubmit={onSubmit} className={ui.col}>
+      <form action={action} onSubmit={onSubmit} onReset={keepControlledValues} className={ui.col}>
         <LeaveGuard enabled={editing && dirty} />
         {landingPage ? <input type="hidden" name="id" value={landingPage.id} /> : null}
 
@@ -169,6 +176,9 @@ export function LandingPageForm({
                 <option value="" disabled>
                   Select campaign
                 </option>
+                {landingPage && !campaigns.some((c) => c.id === landingPage.campaign_id) ? (
+                  <option value={landingPage.campaign_id}>Current campaign ({landingPage.campaign_id.slice(0, 8)}…)</option>
+                ) : null}
                 {campaigns.map((option) => (
                   <option key={option.id} value={option.id}>
                     {option.name} ({option.status})
@@ -195,6 +205,9 @@ export function LandingPageForm({
                 spellCheck={false}
                 value={values.destination_url}
                 onChange={set('destination_url')}
+                onFocus={() => {
+                  urlFocused.current = true;
+                }}
                 placeholder="https://offers.example.com/path?aff={affiliate_id}&clk={click_id}"
                 aria-invalid={url && !url.ok ? true : undefined}
                 aria-describedby="lp-url-check"
@@ -344,7 +357,6 @@ export function LandingPageForm({
                 id="lp-notes"
                 name="health_notes"
                 rows={3}
-                maxLength={2000}
                 value={values.health_notes}
                 onChange={set('health_notes')}
                 placeholder="What was checked, what failed, who to contact…"
@@ -408,6 +420,19 @@ export function LandingPageForm({
             </p>
           )}
         </section>
+        {landingPage && quickAction ? (
+          <section className={ui.card} aria-labelledby="lp-quick">
+            <h2 className={ui.cardTitle} id="lp-quick">
+              Quick actions
+            </h2>
+            <LandingQuickActions action={quickAction} page={landingPage} blocked={dirty} />
+            <p className={ui.note}>
+              {dirty
+                ? 'Save or discard your edits first — quick actions post the saved details.'
+                : 'Quick actions save immediately with the saved details. Disabling removes the page from rotator assignment.'}
+            </p>
+          </section>
+        ) : null}
         {sidebar}
       </div>
     </div>

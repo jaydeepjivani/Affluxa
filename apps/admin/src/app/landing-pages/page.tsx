@@ -46,7 +46,7 @@ export default async function LandingPagesPage({
   }
 
   const params = await searchParams;
-  const narrowed = Boolean(params.status || params.assignable_only === '1');
+  const narrowed = Boolean(params.status);
   const [result, unfiltered, campaignList, locale] = await Promise.all([
     listLandingPages({
       q: params.q,
@@ -54,8 +54,10 @@ export default async function LandingPagesPage({
       campaign_id: params.campaign_id,
       assignable_only: params.assignable_only === '1',
     }),
-    // Same search + campaign without status/assignable: feeds tab counts and summary cards.
-    narrowed ? listLandingPages({ q: params.q, campaign_id: params.campaign_id }) : Promise.resolve(null),
+    // Same filters minus status: feeds the tab counts (which keep "Assignable only") and summary cards.
+    narrowed
+      ? listLandingPages({ q: params.q, campaign_id: params.campaign_id, assignable_only: params.assignable_only === '1' })
+      : Promise.resolve(null),
     listCampaigns({ pageSize: '100' }).catch(() => null),
     loadAdminLocale(),
   ]);

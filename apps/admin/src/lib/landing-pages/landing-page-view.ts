@@ -71,7 +71,10 @@ export function breakdownUrl(raw: string): UrlBreakdown {
     const macro = macrosIn(value)[0] ?? null;
     return { key, value, macro, known: macro ? known.includes(macro) : true };
   });
-  const unknownMacros = [...new Set(macrosIn(decodeURIComponent(raw)).filter((name) => !known.includes(name)))];
+  // Macros may be literal ({x}) or percent-encoded (%7Bx%7D). Never decodeURIComponent the
+  // raw value: a stray "%" (e.g. "50%off") is valid for the server but makes it throw.
+  const literal = raw.replace(/%7B([^%{}]+)%7D/gi, '{$1}');
+  const unknownMacros = [...new Set(macrosIn(literal).filter((name) => !known.includes(name)))];
   const resolved = checked.value.replace(/\{([^{}]+)\}|%7B([^%]+)%7D/gi, (whole, a?: string, b?: string) => {
     const name = a ?? b ?? '';
     return SAMPLE_MACROS[name] ?? whole;

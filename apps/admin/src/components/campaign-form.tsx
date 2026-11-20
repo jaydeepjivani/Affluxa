@@ -16,6 +16,7 @@ import ui from '@/app/clear-ui.module.css';
 import styles from '@/app/campaigns/campaigns.module.css';
 import { campaignPayloadFromForm } from '@/lib/campaigns/campaign-payload';
 import { PAYOUT_MODEL_HINT, parseRegionsPreview } from '@/lib/campaigns/campaign-view';
+import { keepControlledValues } from '@/lib/forms/keep-controlled-values';
 
 type Values = {
   name: string;
@@ -146,7 +147,7 @@ export function CampaignForm({
   ];
 
   const form = (
-    <form action={action} onSubmit={onSubmit} className={ui.col}>
+    <form action={action} onSubmit={onSubmit} onReset={keepControlledValues} className={ui.col}>
       <LeaveGuard enabled={editing && dirty} />
       {campaign ? <input type="hidden" name="id" value={campaign.id} /> : null}
 
@@ -318,7 +319,6 @@ export function CampaignForm({
               id="cmp-notes"
               name="availability_notes"
               rows={3}
-              maxLength={5000}
               value={values.availability_notes}
               onChange={set('availability_notes')}
               placeholder="Eligibility, exclusions, hours…"

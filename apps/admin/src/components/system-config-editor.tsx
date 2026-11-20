@@ -36,6 +36,7 @@ import {
   type SystemHistoryEntry,
   type SystemTab,
 } from '@/lib/system/system-config-view';
+import { keepControlledValues } from '@/lib/forms/keep-controlled-values';
 
 const SETTINGS_FORM_ID = 'afx-system-settings';
 const BRANDING_FORM_ID = 'afx-system-branding';
@@ -411,7 +412,7 @@ export function SystemConfigEditor({
 
   return (
     <>
-      <form id={SETTINGS_FORM_ID} action={saveSystemSettingsAction} onSubmit={onSettingsSubmit} noValidate>
+      <form id={SETTINGS_FORM_ID} action={saveSystemSettingsAction} onSubmit={onSettingsSubmit} onReset={keepControlledValues} noValidate>
         <input type="hidden" name="footer_links" value={serializeFooterRows(draft.footer_links)} />
       </form>
 
@@ -682,7 +683,7 @@ export function SystemConfigEditor({
 
           {/* Branding */}
           <div role="tabpanel" id="sys-panel-branding" aria-labelledby="sys-tab-branding" hidden={tab !== 'branding'} className={styles.panel}>
-            <form id={BRANDING_FORM_ID} action={saveBrandingThemeAction} onSubmit={onBrandingSubmit} noValidate>
+            <form id={BRANDING_FORM_ID} action={saveBrandingThemeAction} onSubmit={onBrandingSubmit} onReset={keepControlledValues} noValidate>
               <Card
                 title="Brand colors"
                 note={`Current status: ${branding.status}. Publish makes these colors the live theme. Enter #RRGGBB values.`}

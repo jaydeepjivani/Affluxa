@@ -14,7 +14,6 @@ import {
 } from '@/lib/affiliates/affiliate-view';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
 import { LandingPageForm } from '@/components/landing-page-form';
-import { LandingQuickActions } from '@/components/landing-quick-actions';
 import ui from '../../clear-ui.module.css';
 import styles from '../landing-pages.module.css';
 import { updateLandingPageAction } from '../actions';
@@ -163,6 +162,7 @@ export function LandingPageDetailScreen({
           <LandingPageForm
             key={page.updated_at}
             action={updateLandingPageAction}
+            quickAction={updateLandingPageAction}
             landingPage={page}
             campaigns={campaigns.value.items}
             submitLabel="Save changes"
@@ -194,13 +194,6 @@ export function LandingPageDetailScreen({
             }
             sidebar={
               <>
-                <section className={ui.card} aria-labelledby="lp-quick">
-                  <h2 className={ui.cardTitle} id="lp-quick">
-                    Quick actions
-                  </h2>
-                  <LandingQuickActions action={updateLandingPageAction} page={page} />
-                  <p className={ui.note}>Quick actions save immediately with the saved details. Disabling removes the page from rotator assignment.</p>
-                </section>
                 <section className={ui.card} aria-labelledby="lp-check">
                   <div className={ui.cardHead}>
                     <h2 className={ui.cardTitle} id="lp-check">

@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useFormStatus } from 'react-dom';
 import type { AffiliateAdminRecord } from '@affluxa/shared';
 import styles from '@/app/clear-ui.module.css';
+import { keepControlledValues } from '@/lib/forms/keep-controlled-values';
 
 type Values = {
   name: string;
@@ -85,7 +86,7 @@ export function AffiliateForm({
   });
 
   return (
-    <form action={action} className={styles.card}>
+    <form action={action} className={styles.card} onReset={keepControlledValues}>
       <LeaveGuard enabled={editing && dirty} />
       <div className={styles.cardHead}>
         <h2 className={styles.cardTitle}>Company details</h2>

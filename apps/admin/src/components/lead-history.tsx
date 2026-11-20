@@ -38,7 +38,15 @@ export function LeadHistory({ timeline, tabs }: { timeline: LeadTimelineItem[]; 
               aria-selected={active === item.key}
               aria-controls="lead-history-panel"
               className={`${ui.tab} ${styles.tabButton}`}
-              aria-current={active === item.key ? 'page' : undefined}
+              tabIndex={active === item.key ? 0 : -1}
+              onKeyDown={(event) => {
+                if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+                event.preventDefault();
+                const index = all.findIndex((entry) => entry.key === active);
+                const next = all[(index + (event.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length].key;
+                setActive(next);
+                document.getElementById(`lead-tab-${next}`)?.focus();
+              }}
               onClick={() => setActive(item.key)}
             >
               {item.label}

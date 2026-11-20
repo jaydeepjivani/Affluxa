@@ -5,6 +5,7 @@ import { useFormStatus } from 'react-dom';
 import { CANONICAL_TRACKING_PARAMS, validateParameterMappingWrite } from '@affluxa/shared';
 import ui from '@/app/clear-ui.module.css';
 import styles from '@/app/campaign-parameters/campaign-parameters.module.css';
+import { keepControlledValues } from '@/lib/forms/keep-controlled-values';
 
 type Values = {
   source_key: string;
@@ -60,7 +61,7 @@ export function ParameterMappingForm({
   }
 
   return (
-    <form action={action} onSubmit={onSubmit} className={ui.card} aria-labelledby="map-add">
+    <form action={action} onSubmit={onSubmit} onReset={keepControlledValues} className={ui.card} aria-labelledby="map-add">
       <div className={ui.cardHead}>
         <h2 className={ui.cardTitle} id="map-add">
           Add mapping

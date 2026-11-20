@@ -7,6 +7,7 @@ import { PARAMETER_PROFILE_STATUSES, validateParameterProfileWrite } from '@affl
 import ui from '@/app/clear-ui.module.css';
 import styles from '@/app/campaign-parameters/campaign-parameters.module.css';
 import { ClearStatusPill } from './clear-status-pill';
+import { keepControlledValues } from '@/lib/forms/keep-controlled-values';
 
 const STATUS_HINT: Record<string, string> = {
   draft: 'Not used for traffic yet',
@@ -59,7 +60,7 @@ export function CampaignParameterProfileForm({
 
   return (
     <div className={ui.split}>
-      <form action={action} onSubmit={onSubmit} className={ui.card} aria-labelledby="prof-new">
+      <form action={action} onSubmit={onSubmit} onReset={keepControlledValues} className={ui.card} aria-labelledby="prof-new">
         <div className={ui.cardHead}>
           <h2 className={ui.cardTitle} id="prof-new">
             Profile

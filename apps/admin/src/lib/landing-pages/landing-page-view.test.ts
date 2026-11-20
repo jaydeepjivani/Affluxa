@@ -23,6 +23,14 @@ describe('landing page view helpers', () => {
       expect(ok.resolved).toContain('aff=aff_1042');
       expect(ok.resolved).toContain('clk=c_8f2a91');
     }
+    // A stray "%" is valid for the server and must not crash the preview.
+    const pct = breakdownUrl('https://a.example/x?q=50%off&c=%7Bclick_id%7D&z=%7Bnope%7D');
+    expect(pct.ok).toBe(true);
+    if (pct.ok) {
+      expect(pct.unknownMacros).toEqual(['nope']);
+      expect(pct.resolved).toContain('c=c_8f2a91');
+    }
+    expect(() => breakdownUrl('https://a.example/%E0%A4%A')).not.toThrow();
     expect(breakdownUrl('http://example.com/')).toEqual({ ok: false, error: 'destination_url must use https.' });
     expect(breakdownUrl('https://localhost/')).toEqual({ ok: false, error: 'destination_url must not target private/local hosts.' });
   });

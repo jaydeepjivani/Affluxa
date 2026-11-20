@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect, notFound } from 'next/navigation';
-import { trackingSummary, type LeadDetail } from '@affluxa/shared';
+import type { LeadDetail } from '@affluxa/shared';
 import { requirePermission } from '@/lib/auth/authorize';
 import { getLeadDetail, leadDynamicFieldsForUi } from '@/lib/leads/lead-service';
 import { LEAD_STATUS_TONE, leadPayoutLabel, leadTimeline, regionLabel, trackingEntries } from '@/lib/leads/lead-view';
@@ -206,7 +206,7 @@ export function LeadDetailScreen({
                 <h2 className={ui.cardTitle} id="lead-tracking">
                   Tracking
                 </h2>
-                <span className={ui.cardNote}>{trackingSummary(lead.tracking) === '—' ? 'No tracking data' : `${track.length} values`}</span>
+                <span className={ui.cardNote}>{track.length ? `${track.length} values` : 'No tracking data'}</span>
               </div>
               {track.length ? (
                 <dl className={ui.kv}>
