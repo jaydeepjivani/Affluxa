@@ -49,13 +49,17 @@ export function describeAuditMetadata(metadata: Record<string, unknown>): string
   return parts.length ? parts.join(' · ') : '—';
 }
 
-/** Latest audit entries for one affiliate company (empty if the audit log can't be read). */
-export async function loadAffiliateActivity(affiliateId: string, timeZone: string): Promise<AffiliateActivity[]> {
+/** Latest audit entries for one resource (empty if the audit log can't be read). */
+export async function loadResourceActivity(
+  resourceType: string,
+  resourceId: string,
+  timeZone: string,
+): Promise<AffiliateActivity[]> {
   try {
-    const result = await listAuditLogs({ resource_type: 'affiliate_company', q: affiliateId, pageSize: '50' });
+    const result = await listAuditLogs({ resource_type: resourceType, q: resourceId, pageSize: '50' });
     if (!result.ok) return [];
     return result.value.items
-      .filter((item) => item.resource_id === affiliateId)
+      .filter((item) => item.resource_id === resourceId)
       .slice(0, 6)
       .map((item) => ({
         id: item.id,
@@ -66,4 +70,9 @@ export async function loadAffiliateActivity(affiliateId: string, timeZone: strin
   } catch {
     return [];
   }
+}
+
+/** Latest audit entries for one affiliate company (empty if the audit log can't be read). */
+export function loadAffiliateActivity(affiliateId: string, timeZone: string): Promise<AffiliateActivity[]> {
+  return loadResourceActivity('affiliate_company', affiliateId, timeZone);
 }

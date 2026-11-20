@@ -1,0 +1,228 @@
+/* /campaigns, /campaigns/[id], /campaigns/new — page-specific bits. Shared primitives: clear-ui.module.css. */
+
+.grid3 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px minmax(0, 1fr);
+  gap: 14px;
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--p-bg);
+}
+
+.preview span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--p-mute);
+}
+
+.preview b {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.regionRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  font-weight: 500;
+}
+
+/* DateTimePicker (shared @affluxa/ui) inside the Clear+ form */
+.picker :global(.afx-field-label) {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--p-mute);
+}
+
+.picker :global(.afx-datetime-trigger) {
+  min-height: 42px;
+  font-size: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--p-line-strong);
+  background: var(--p-bg);
+  padding: 10px 12px;
+}
+
+.picker :global(.afx-datetime-trigger:focus) {
+  border-color: var(--p-acc);
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+.picker :global(.afx-datetime-panel) {
+  border-radius: 16px;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+}
+
+.sticky {
+  position: sticky;
+  top: 20px;
+}
+
+.checks {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.checks li {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.checkOk b {
+  color: var(--p-ok);
+}
+
+.checkWarn b {
+  color: var(--p-warn);
+}
+
+.softBox {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--p-soft);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+/* List table */
+.cellStack {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.nameLink {
+  color: var(--p-ink) !important;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.nameLink:hover {
+  text-decoration: underline;
+}
+
+.capCell {
+  font-variant-numeric: tabular-nums;
+}
+
+.winOk {
+  color: var(--p-ok);
+}
+
+.winWarn {
+  color: var(--p-warn);
+}
+
+.winAcc {
+  color: var(--p-acc);
+}
+
+.winMute {
+  color: var(--p-mute);
+}
+
+/* Detail: lifecycle */
+.flow {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.flowStep {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--p-line-strong);
+  color: var(--p-mute);
+}
+
+.flowReachable {
+  color: var(--p-ink);
+}
+
+.flowCurrent {
+  border-color: transparent;
+  background: var(--tone);
+  color: #fff;
+}
+
+.flowArrow {
+  color: var(--p-mute);
+}
+
+.lifeButtons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+/* Detail: linked items */
+.linked {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.linkedRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 10px 0;
+  border-top: 1px solid var(--p-line);
+  font-size: 13.5px;
+}
+
+.linkedRow b {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.notReady {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in oklch, var(--p-warn) 12%, var(--p-card));
+  font-size: 13px;
+}
+
+.notReady b {
+  color: var(--p-warn);
+}
+
+@media (max-width: 1180px) {
+  .sticky {
+    position: static;
+  }
+}
+
+@media (max-width: 760px) {
+  .grid3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lifeButtons {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

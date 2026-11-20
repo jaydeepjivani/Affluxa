@@ -1,0 +1,304 @@
+/* /campaign-parameters + /new — page-specific bits. Shared primitives: clear-ui.module.css. */
+
+.keys {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.keyGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(300px, 0.85fr) minmax(0, 1.6fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.profileFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.profileFilters > .selectBox {
+  flex: 1 1 100%;
+}
+
+.profileFilters > label:not(.selectBox) {
+  flex: 1 1 auto;
+}
+
+.profileFilters > label:not(.selectBox) select {
+  width: 100%;
+}
+
+.profileList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+a.profileItem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--p-line);
+  color: var(--p-ink);
+  text-decoration: none;
+}
+
+a.profileItem:hover {
+  background: var(--p-bg);
+}
+
+a.profileItem[aria-current='true'] {
+  border-color: var(--p-acc);
+  background: var(--p-soft);
+}
+
+.profileItem b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profileItem > span:last-child {
+  grid-column: 1 / -1;
+}
+
+.selectBox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 4px 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--p-line-strong);
+  background: var(--p-bg);
+}
+
+.selectBox > span {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--p-mute);
+  white-space: nowrap;
+}
+
+.selectBox select,
+.selectBox input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--p-ink);
+  padding: 9px 6px;
+  font: inherit;
+  font-size: 13.5px;
+  outline: none;
+}
+
+.selectBox:focus-within {
+  border-color: var(--p-acc);
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+.mapHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.mapTitle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0;
+  font-size: 20px;
+}
+
+.mapTable td,
+.mapTable th {
+  white-space: nowrap;
+}
+
+.mapGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.checkField {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-self: end;
+  min-height: 42px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.checkField input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--p-acc);
+}
+
+.inlineSelect {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--p-mute);
+}
+
+.inlineSelect select {
+  max-width: 220px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--p-line-strong);
+  background: var(--p-bg);
+  color: var(--p-ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.url {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--p-bg);
+  font-family: var(--font-mono-stack);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.urlBase {
+  color: var(--p-mute);
+}
+
+.urlSep {
+  color: var(--p-mute);
+}
+
+.urlKey {
+  color: var(--p-acc);
+  font-weight: 600;
+}
+
+.urlValue {
+  color: var(--p-ink);
+}
+
+.sampleChip {
+  margin: 2px 4px 2px 0;
+}
+
+.warn {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in oklch, var(--p-warn) 12%, var(--p-card));
+  font-size: 13px;
+}
+
+.custom {
+  margin-left: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--p-warn);
+}
+
+.fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--p-mute);
+}
+
+.statusCards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.statusCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--p-line-strong);
+  cursor: pointer;
+}
+
+.statusCard input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.statusCard:has(input:checked) {
+  border-color: var(--p-acc);
+  background: var(--p-soft);
+}
+
+.statusCard:has(input:focus-visible) {
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+.selectPrompt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 48px 24px;
+  text-align: center;
+}
+
+@media (max-width: 1180px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .keys,
+  .mapGrid,
+  .statusCards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.mapScroll {
+  overflow-x: auto;
+  margin: 0 -4px;
+}
