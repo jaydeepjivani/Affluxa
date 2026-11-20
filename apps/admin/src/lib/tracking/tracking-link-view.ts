@@ -27,7 +27,7 @@ export type PreviewPart = { key: string; value: string; locked: boolean; auto: b
 
 export type TrackingPreview =
   | { ok: false; empty: boolean; error: string | null }
-  | { ok: true; base: string; parts: PreviewPart[]; overwritten: string[] };
+  | { ok: true; base: string; parts: PreviewPart[]; hash: string; overwritten: string[] };
 
 /**
  * What the server will generate, using the same buildTrackingLink: locked identity
@@ -60,7 +60,7 @@ export function previewTrackingLink(input: {
     locked: (LOCKED_PARAMS as readonly string[]).includes(key),
     auto: key === 'click_id',
   }));
-  return { ok: true, base: `${url.origin}${url.pathname}`, parts, overwritten };
+  return { ok: true, base: `${url.origin}${url.pathname}`, parts, hash: url.hash, overwritten };
 }
 
 /** Client-side check before submit, using the server's own builder (blocks nothing it would accept). */

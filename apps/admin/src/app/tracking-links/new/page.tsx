@@ -5,17 +5,15 @@ import { requirePermission } from '@/lib/auth/authorize';
 import { loadAssignmentRefs } from '@/lib/affiliate-campaigns/assignment-refs';
 import { listAssignments } from '@/lib/affiliate-campaigns/assignment-service';
 import { listLandingPages } from '@/lib/landing-pages/landing-page-service';
-import { listTrackingLinks } from '@/lib/tracking/tracking-link-service';
-import { formatAffiliateDateTime, loadAdminLocale } from '@/lib/affiliates/affiliate-view';
-import { linkTags } from '@/lib/tracking/tracking-link-view';
+import { loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
 import {
   TrackingLinkForm,
   type PairAssignment,
-  type PairLink,
+  type PairLinks,
   type QuickLandingPage,
 } from '@/components/tracking-link-form';
-import { createTrackingLinkAction } from '../actions';
+import { createTrackingLinkAction, loadPairLinksAction } from '../actions';
 import ui from '../../clear-ui.module.css';
 
 type Params = { error?: string; saved?: string; click_id?: string };
@@ -39,11 +37,10 @@ export default async function NewTrackingLinkPage({
   }
 
   const params = await searchParams;
-  const [refs, assignments, pages, links, locale] = await Promise.all([
+  const [refs, assignments, pages, locale] = await Promise.all([
     loadAssignmentRefs().catch(() => null),
     listAssignments().catch(() => null),
     listLandingPages().catch(() => null),
-    listTrackingLinks().catch(() => null),
     loadAdminLocale(),
   ]);
 
@@ -67,19 +64,7 @@ export default async function NewTrackingLinkPage({
               .map(({ id, campaign_id, label, destination_url }) => ({ id, campaign_id, label, destination_url }))
           : []
       }
-      links={
-        links && links.ok
-          ? links.value.map((link) => ({
-              id: link.id,
-              click_id: link.click_id,
-              affiliate_id: link.affiliate_id,
-              campaign_id: link.campaign_id,
-              url: link.generated_url,
-              created: formatAffiliateDateTime(link.created_at, locale.timezone),
-              tags: linkTags(link.params),
-            }))
-          : []
-      }
+      loadPairLinks={loadPairLinksAction}
       action={createTrackingLinkAction}
     />
   );
@@ -94,7 +79,7 @@ export function NewTrackingLinkScreen({
   campaignsTruncated = false,
   assignments = null,
   landingPages = [],
-  links = [],
+  loadPairLinks,
   action,
 }: {
   user: { name: string; detail?: string };
@@ -105,7 +90,7 @@ export function NewTrackingLinkScreen({
   campaignsTruncated?: boolean;
   assignments?: PairAssignment[] | null;
   landingPages?: QuickLandingPage[];
-  links?: PairLink[];
+  loadPairLinks?: (affiliateId: string, campaignId: string) => Promise<PairLinks>;
   action: (formData: FormData) => Promise<void>;
 }) {
   return (
@@ -145,7 +130,7 @@ export function NewTrackingLinkScreen({
           campaignsTruncated={campaignsTruncated}
           assignments={assignments}
           landingPages={landingPages}
-          links={links}
+          loadPairLinks={loadPairLinks}
         />
       </div>
     </ClearAdminShell>

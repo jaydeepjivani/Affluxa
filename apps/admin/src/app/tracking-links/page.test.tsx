@@ -54,6 +54,15 @@ describe('tracking links list', () => {
     expect(list({ q: 'northwind' }, { ok: true, value: [link] })).toContain('clk_abc');
     expect(list({ q: 'clk_abc' }, { ok: true, value: [link] })).toContain('clk_abc');
     expect(list({ campaign_id: '44444444-4444-4444-8444-444444444444' }, { ok: true, value: [link] })).toContain('No links match these filters');
+    // Filters applied in the query can leave nothing loaded: still a "no match", not "no links yet".
+    expect(list({ affiliate_id: AFF }, { ok: true, value: [] })).toContain('No links match these filters');
+  });
+
+  it('marks figures as partial when the list hits the query cap', () => {
+    const many = Array.from({ length: 500 }, (_, i) => ({ ...link, id: `id-${i}`, click_id: `clk_${i}` }));
+    const html = list({}, { ok: true, value: many });
+    expect(html).toContain('500+');
+    expect(html).toContain('Newest 500 loaded');
   });
 
   it('keeps banners and states', () => {
@@ -98,5 +107,6 @@ describe('create tracking link', () => {
     expect(html).toContain('placeholder="Affiliate ID (UUID)"');
     expect(html).toContain('placeholder="Campaign ID (UUID)"');
     expect(screen({}, { campaignsTruncated: true })).toContain('Other campaign (enter UUID)');
+    expect(screen({})).toContain('Other affiliate (enter UUID)');
   });
 });

@@ -22,6 +22,8 @@ describe('tracking link view helpers', () => {
       expect(preview.parts.find((p) => p.key === 'click_id')).toMatchObject({ value: 'auto-generated', auto: true });
       expect(preview.parts.find((p) => p.key === 'sub1')).toMatchObject({ value: 'fb', locked: false });
     }
+    const withHash = previewTrackingLink({ base_url: 'https://o.example/p#frag', affiliate_id: AFF, campaign_id: CMP });
+    expect(withHash.ok && withHash.hash).toBe('#frag');
     const bad = previewTrackingLink({ base_url: 'ftp://x', affiliate_id: AFF, campaign_id: CMP });
     expect(bad).toEqual({ ok: false, empty: false, error: 'base_url must use http or https.' });
   });

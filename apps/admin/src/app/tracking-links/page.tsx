@@ -32,6 +32,8 @@ type Ref = { id: string; name: string };
 const PAGE_SIZES = [10, 25, 50, 100];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SEARCH_KEYS = ['click_id', 'affiliate_id', 'campaign_id', 'generated_url', 'base_url'];
+/** dbListTrackingLinks returns at most this many (newest first). */
+const LIST_CAP = 500;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Request time on the server (passed down so the screen stays pure). */
@@ -140,6 +142,9 @@ export function TrackingLinksListScreen({
   const recent = filtered.filter((row) => now - Date.parse(row.created_at) < WEEK_MS).length;
   const pairs = new Set(filtered.map((row) => `${row.affiliate_id}:${row.campaign_id}`)).size;
   const affiliateCount = new Set(filtered.map((row) => row.affiliate_id)).size;
+  // Figures come from the loaded rows; say so when the list hit the query cap.
+  const capped = all.length >= LIST_CAP;
+  const atLeast = (n: number) => (capped ? `${n}+` : String(n));
   const savedLink = params.saved && params.click_id ? all.find((row) => row.click_id === params.click_id) : undefined;
   const pageSize = page?.pageSize ?? 25;
   const pageSizes = PAGE_SIZES.includes(pageSize) ? PAGE_SIZES : [...PAGE_SIZES, pageSize].sort((a, b) => a - b);
@@ -185,22 +190,22 @@ export function TrackingLinksListScreen({
           <div className={ui.kpis}>
             <div className={ui.kpi}>
               <span>Links</span>
-              <b>{filtered.length}</b>
-              <small>{hasFilters ? 'Matching filters' : 'Generated in total'}</small>
+              <b>{atLeast(filtered.length)}</b>
+              <small>{capped ? `Newest ${LIST_CAP} loaded` : hasFilters ? 'Matching filters' : 'Generated in total'}</small>
             </div>
             <div className={ui.kpi}>
               <span>Last 7 days</span>
-              <b>{recent}</b>
+              <b>{capped && recent === filtered.length ? `${recent}+` : recent}</b>
               <small>New links</small>
             </div>
             <div className={ui.kpi}>
               <span>Pairs</span>
-              <b>{pairs}</b>
+              <b>{atLeast(pairs)}</b>
               <small>Affiliate × campaign</small>
             </div>
             <div className={ui.kpi}>
               <span>Affiliates</span>
-              <b>{affiliateCount}</b>
+              <b>{atLeast(affiliateCount)}</b>
               <small>With at least one link</small>
             </div>
           </div>
@@ -265,7 +270,7 @@ export function TrackingLinksListScreen({
               <p>{result.error}</p>
             </div>
           ) : !page || page.items.length === 0 ? (
-            hasFilters && all.length ? (
+            hasFilters ? (
               <div className={ui.empty}>
                 <b>No links match these filters</b>
                 <Link href="/tracking-links" className={ui.btn}>
