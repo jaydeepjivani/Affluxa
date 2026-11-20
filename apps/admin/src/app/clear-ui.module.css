@@ -1109,6 +1109,10 @@ a.mCard {
   --tone: var(--p-mute);
 }
 
+.tone-bad {
+  --tone: var(--p-bad);
+}
+
 /* Small code-like chips (regions, keys) */
 .chips {
   display: flex;

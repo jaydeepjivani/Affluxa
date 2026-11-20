@@ -1,0 +1,262 @@
+/* /leads + /leads/[id] — page-specific bits. Shared primitives: clear-ui.module.css. */
+
+.adminTag {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--p-badsoft);
+  color: var(--p-bad);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 4px 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--p-line-strong);
+  background: var(--p-bg);
+}
+
+.box > span {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--p-mute);
+  white-space: nowrap;
+}
+
+.box input,
+.box select {
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--p-ink);
+  padding: 9px 6px;
+  font: inherit;
+  font-size: 13.5px;
+  outline: none;
+}
+
+.box input[type='search'] {
+  width: 200px;
+}
+
+.box .short {
+  width: 48px;
+  text-transform: uppercase;
+}
+
+.box .mid {
+  width: 130px;
+}
+
+.box select {
+  max-width: 200px;
+}
+
+.box:focus-within {
+  border-color: var(--p-acc);
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+.cellStack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.extLink {
+  color: var(--p-ink) !important;
+  font-family: var(--font-mono-stack);
+  font-weight: 700;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.extLink:hover {
+  text-decoration: underline;
+}
+
+.track {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.trackKey {
+  color: var(--p-mute);
+  font-weight: 500;
+}
+
+.audited {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--p-soft);
+  font-size: 13px;
+}
+
+.audited b {
+  color: var(--p-acc);
+}
+
+.bigPay {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.filtered {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in oklch, var(--p-warn) 12%, var(--p-card));
+  font-size: 13px;
+}
+
+.filtered b {
+  color: var(--p-warn);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: minmax(120px, 0.6fr) minmax(0, 1.4fr);
+  margin: 0;
+  font-size: 13px;
+}
+
+.fields dt,
+.fields dd {
+  margin: 0;
+  padding: 8px 0;
+  border-top: 1px solid var(--p-line);
+  overflow-wrap: anywhere;
+}
+
+.fields dt {
+  font-family: var(--font-mono-stack);
+  font-size: 12.5px;
+  color: var(--p-mute);
+  padding-right: 12px;
+}
+
+.tabButton {
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timelineItem {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--p-line);
+  align-items: start;
+}
+
+.timelineDot {
+  width: 10px;
+  height: 10px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--p-acc);
+}
+
+.kind-payout .timelineDot {
+  background: var(--p-ok);
+}
+
+.kind-filter .timelineDot {
+  background: var(--p-warn);
+}
+
+.timelineBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.plainRow {
+  cursor: default !important;
+}
+
+.cell {
+  overflow-wrap: anywhere;
+}
+
+.notFound {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 56px 24px;
+  text-align: center;
+}
+
+.notFound > span:first-child {
+  font-family: var(--font-mono-stack);
+  font-size: 40px;
+  font-weight: 800;
+  color: var(--p-mute);
+}
+
+@media (max-width: 760px) {
+  .filters > * {
+    flex: 1 1 100%;
+  }
+
+  .box input,
+  .box select,
+  .box input[type='search'],
+  .box .short,
+  .box .mid {
+    flex: 1;
+    width: auto;
+    max-width: none;
+    font-size: 16px;
+  }
+
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .fields dd {
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  .timelineItem {
+    grid-template-columns: 18px minmax(0, 1fr);
+  }
+
+  .timelineItem > span:last-child {
+    grid-column: 2;
+  }
+}
