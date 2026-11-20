@@ -8,6 +8,7 @@ import {
   updateRotator,
   upsertDestination,
 } from '@/lib/rotators/rotator-service';
+import { destinationPayloadFromForm, rotatorPayloadFromForm } from '@/lib/rotators/rotator-payload';
 
 function formString(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -17,17 +18,7 @@ function formString(formData: FormData, key: string): string {
 export async function createRotatorAction(formData: FormData) {
   const profile = await requirePermission('rotators.manage');
   const result = await createRotator(
-    {
-      name: formString(formData, 'name'),
-      slug: formString(formData, 'slug'),
-      status: formString(formData, 'status') || 'draft',
-      timezone: formString(formData, 'timezone') || 'UTC',
-      notes: formString(formData, 'notes'),
-      campaign_ids: formString(formData, 'campaign_ids')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
-    },
+    rotatorPayloadFromForm(formData),
     profile.id,
   );
   if (!result.ok) {
@@ -41,17 +32,7 @@ export async function updateRotatorAction(formData: FormData) {
   const id = formString(formData, 'id');
   const result = await updateRotator(
     id,
-    {
-      name: formString(formData, 'name'),
-      slug: formString(formData, 'slug'),
-      status: formString(formData, 'status') || 'draft',
-      timezone: formString(formData, 'timezone') || 'UTC',
-      notes: formString(formData, 'notes'),
-      campaign_ids: formString(formData, 'campaign_ids')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
-    },
+    rotatorPayloadFromForm(formData),
     profile.id,
   );
   if (!result.ok) {
@@ -74,21 +55,22 @@ export async function setRotatorStatusAction(formData: FormData) {
 export async function createDestinationAction(formData: FormData) {
   const profile = await requirePermission('rotators.manage');
   const rotatorId = formString(formData, 'rotator_id');
-  const dailyCapRaw = formString(formData, 'daily_cap');
   const result = await upsertDestination(
-    {
-      rotator_id: rotatorId,
-      landing_page_id: formString(formData, 'landing_page_id'),
-      label: formString(formData, 'label'),
-      weight: Number(formString(formData, 'weight') || '1'),
-      daily_cap: dailyCapRaw ? Number(dailyCapRaw) : null,
-      status: formString(formData, 'status') || 'active',
-      is_fallback: formString(formData, 'is_fallback') === '1',
-      sort_order: Number(formString(formData, 'sort_order') || '0'),
-      destination_url: formString(formData, 'destination_url'),
-    },
+    destinationPayloadFromForm(formData),
     profile.id,
   );
+  if (!result.ok) {
+    redirect(`/rotators/${rotatorId}?error=${encodeURIComponent(result.error)}`);
+  }
+  redirect(`/rotators/${rotatorId}?saved=1`);
+}
+
+/** Edit an existing destination (same fields as create plus destination_id). */
+export async function updateDestinationAction(formData: FormData) {
+  const profile = await requirePermission('rotators.manage');
+  const rotatorId = formString(formData, 'rotator_id');
+  const destinationId = formString(formData, 'destination_id');
+  const result = await upsertDestination(destinationPayloadFromForm(formData), profile.id, destinationId);
   if (!result.ok) {
     redirect(`/rotators/${rotatorId}?error=${encodeURIComponent(result.error)}`);
   }

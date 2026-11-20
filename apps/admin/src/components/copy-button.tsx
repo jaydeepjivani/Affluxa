@@ -2,14 +2,14 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-/** Copies `value` to the clipboard and shows "Copied" briefly. */
+/** Copies `value` (or what `value()` returns at click time) and shows "Copied" briefly. */
 export function CopyButton({
   value,
   label = 'Copy',
   className,
   ariaLabel,
 }: {
-  value: string;
+  value: string | (() => string);
   label?: string;
   className?: string;
   ariaLabel?: string;
@@ -21,7 +21,7 @@ export function CopyButton({
   async function copy(event: React.MouseEvent) {
     event.stopPropagation();
     try {
-      await navigator.clipboard.writeText(value);
+      await navigator.clipboard.writeText(typeof value === 'function' ? value() : value);
       setState('copied');
     } catch {
       setState('failed');
