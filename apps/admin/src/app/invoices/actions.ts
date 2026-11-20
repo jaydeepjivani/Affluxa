@@ -6,6 +6,7 @@ import { requirePermission } from '@/lib/auth/authorize';
 import {
   generateInvoices,
   getAdminInvoice,
+  hydrateInvoicesFromDatabase,
   previewInvoiceGeneration,
   reviewInvoice,
   updateInvoicePayment,
@@ -103,6 +104,8 @@ export async function previewInvoicesAction(input: {
   force_regenerate: boolean;
 }): Promise<{ ok: true; rows: GeneratePreviewRow[] } | { ok: false; error: string }> {
   await requirePermission('invoices.manage');
+  // Same existing-invoice view as generateInvoices, so duplicates / regenerations match.
+  await hydrateInvoicesFromDatabase();
   const result = await previewInvoiceGeneration(input);
   if (!result.ok) return { ok: false, error: result.error };
   return {
@@ -134,7 +137,19 @@ export async function batchUpdatePaymentsAction(formData: FormData) {
   let updated = 0;
   const errors: string[] = [];
   for (const id of ids) {
-    const result = await updateInvoicePayment(id, profile.id, input);
+    // Blank batch fields keep each invoice's own date / reference instead of clearing them.
+    let own: { payment_date: string | null; payment_reference: string | null } = { payment_date: null, payment_reference: null };
+    if (!input.payment_date || !input.payment_reference) {
+      const current = await getAdminInvoice(id);
+      if (current.ok) {
+        own = { payment_date: current.value.invoice.payment_date, payment_reference: current.value.invoice.payment_reference ?? null };
+      }
+    }
+    const result = await updateInvoicePayment(id, profile.id, {
+      ...input,
+      payment_date: input.payment_date ?? own.payment_date,
+      payment_reference: input.payment_reference ?? own.payment_reference,
+    });
     if (result.ok) updated += 1;
     else errors.push(result.error);
   }

@@ -212,17 +212,24 @@ export function PaymentsScreen({
               <span>Search</span>
               <input type="search" name="q" defaultValue={params.q ?? ''} placeholder="Reference, affiliate, status" />
             </label>
-            <label className={styles.box}>
-              <span>Affiliate</span>
-              <select name="affiliate_id" defaultValue={params.affiliate_id ?? ''}>
-                <option value="">All affiliates</option>
-                {affiliateOptions.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {affiliateOptions.length ? (
+              <label className={styles.box}>
+                <span>Affiliate</span>
+                <select name="affiliate_id" defaultValue={params.affiliate_id ?? ''}>
+                  <option value="">All affiliates</option>
+                  {affiliateOptions.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <label className={styles.box}>
+                <span>Affiliate ID</span>
+                <input name="affiliate_id" defaultValue={params.affiliate_id ?? ''} placeholder="UUID" />
+              </label>
+            )}
             <label>
               <span className="afx-visually-hidden">Rows per page</span>
               <select name="pageSize" defaultValue={String(pageSize)} className={ui.pageSize}>

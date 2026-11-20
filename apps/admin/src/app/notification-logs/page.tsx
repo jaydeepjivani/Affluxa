@@ -232,17 +232,24 @@ export function NotificationLogsScreen({
               <span>Search</span>
               <input type="search" name="q" defaultValue={params.q ?? ''} placeholder="Affiliate, event, phone, error" />
             </label>
-            <label className={styles.box}>
-              <span>Affiliate</span>
-              <select name="affiliate_id" defaultValue={params.affiliate_id ?? ''}>
-                <option value="">All</option>
-                {affiliateOptions.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {affiliateOptions.length ? (
+              <label className={styles.box}>
+                <span>Affiliate</span>
+                <select name="affiliate_id" defaultValue={params.affiliate_id ?? ''}>
+                  <option value="">All</option>
+                  {affiliateOptions.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <label className={styles.box}>
+                <span>Affiliate ID</span>
+                <input name="affiliate_id" defaultValue={params.affiliate_id ?? ''} placeholder="UUID" />
+              </label>
+            )}
             <label className={styles.box}>
               <span>Phone</span>
               <input name="phone" className={styles.short} inputMode="numeric" defaultValue={params.phone ?? ''} placeholder="5678" aria-describedby="nl-phone-hint" />

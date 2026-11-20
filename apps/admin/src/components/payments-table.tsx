@@ -36,6 +36,17 @@ function BatchButton({ status, label, disabled }: { status: string; label: strin
   );
 }
 
+/** Clears the batch selection once a batch submission finishes. */
+function BatchSettle({ onDone }: { onDone: () => void }) {
+  const { pending } = useFormStatus();
+  const was = useRef(false);
+  useEffect(() => {
+    if (was.current && !pending) onDone();
+    was.current = pending;
+  }, [pending, onDone]);
+  return null;
+}
+
 function when(iso: string, timezone: string): string {
   try {
     return new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: timezone }).format(new Date(iso));
@@ -87,6 +98,12 @@ export function PaymentsTable({
     });
   }
   const close = useCallback(() => dialogRef.current?.close(), []);
+  const resetBatch = useCallback(() => {
+    setSelected([]);
+    setReference('');
+    setDate('');
+    setBatchError(null);
+  }, []);
 
   function onBatch(event: FormEvent<HTMLFormElement>) {
     const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
@@ -100,6 +117,7 @@ export function PaymentsTable({
     <>
       {selected.length ? (
         <form action={batchAction} onSubmit={onBatch} className={styles.batch} aria-label="Batch payment update">
+          <BatchSettle onDone={resetBatch} />
           {selected.map((id) => (
             <input key={id} type="hidden" name="invoice_ids" value={id} />
           ))}
@@ -136,7 +154,7 @@ export function PaymentsTable({
             </span>
           ) : (
             <span className={ui.sub} style={{ flexBasis: '100%' }}>
-              Rows that can&apos;t move to the chosen status are skipped and reported.
+              Leave reference or date blank to keep each invoice&apos;s own. Rows that can&apos;t move to the chosen status are skipped and reported.
             </span>
           )}
         </form>

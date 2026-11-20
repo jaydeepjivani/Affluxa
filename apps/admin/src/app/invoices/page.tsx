@@ -169,11 +169,13 @@ export function InvoicesListScreen({
               <b>{count('awaiting_upload')}</b>
               <small>{money(counted.filter((r) => r.invoice_status === 'awaiting_upload'))}</small>
             </Link>
-            <Link href={statusHref('uploaded')} className={`${ui.kpi} ${styles.kpiLink}`}>
+            <div className={ui.kpi}>
               <span>To review</span>
               <b>{(count('uploaded') ?? 0) + (count('under_review') ?? 0)}</b>
-              <small>{money(counted.filter((r) => r.invoice_status === 'uploaded' || r.invoice_status === 'under_review'))}</small>
-            </Link>
+              <small>
+                {count('uploaded')} uploaded · {count('under_review')} under review
+              </small>
+            </div>
             <Link href={statusHref('approved')} className={`${ui.kpi} ${styles.kpiLink}`}>
               <span>Approved, unpaid</span>
               <b>{count('approved')}</b>
@@ -213,17 +215,24 @@ export function InvoicesListScreen({
               <span>Search</span>
               <input type="search" name="q" defaultValue={params.q ?? ''} placeholder="Affiliate or INV- reference" />
             </label>
-            <label className={styles.box}>
-              <span>Affiliate</span>
-              <select name="affiliate_id" defaultValue={params.affiliate_id ?? ''}>
-                <option value="">All</option>
-                {affiliateOptions.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {affiliateOptions.length ? (
+              <label className={styles.box}>
+                <span>Affiliate</span>
+                <select name="affiliate_id" defaultValue={params.affiliate_id ?? ''}>
+                  <option value="">All</option>
+                  {affiliateOptions.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <label className={styles.box}>
+                <span>Affiliate ID</span>
+                <input name="affiliate_id" defaultValue={params.affiliate_id ?? ''} placeholder="UUID" />
+              </label>
+            )}
             <label>
               <span className="afx-visually-hidden">Rows per page</span>
               <select name="pageSize" defaultValue={String(pageSize)} className={ui.pageSize}>

@@ -69,6 +69,17 @@ describe('invoices list', () => {
     expect(list({}, [])).toContain('No invoices');
     expect(list({ period: '2025-01' }, [inv()])).toContain('No invoices match these filters');
   });
+
+  it('falls back to a typed affiliate ID filter when names are unavailable', () => {
+    const html = renderToStaticMarkup(
+      createElement(InvoicesListScreen, {
+        user, brand: 'AFFLUXA', timezone: 'UTC', now, params: {}, result: { ok: true, value: [inv()] }, countRows: [inv()], affiliates: [], timezones: [],
+        actions: { generate: noop, preview: async () => ({ ok: true as const, rows: [] }) },
+      }),
+    );
+    expect(html).toContain('<span>Affiliate ID</span>');
+    expect(html).toContain('placeholder="UUID" name="affiliate_id"');
+  });
 });
 
 describe('invoice detail', () => {

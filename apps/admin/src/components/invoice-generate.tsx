@@ -1,10 +1,11 @@
 'use client';
 
-import { useRef, useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition, type RefObject } from 'react';
 import { useFormStatus } from 'react-dom';
 import ui from '@/app/clear-ui.module.css';
 import styles from '@/app/invoices/finance.module.css';
 import { formatMoney } from '@/lib/format';
+import { keepControlledValues } from '@/lib/forms/keep-controlled-values';
 import { statusLabel } from '@/lib/finance/finance-view';
 
 type Ref = { id: string; name: string };
@@ -12,6 +13,17 @@ type PreviewRow = { affiliate_id: string; event_count: number; gross_amount: num
 type PreviewInput = { year: number; month: number; timezone: string; currency: string; affiliate_ids?: string[]; force_regenerate: boolean };
 
 const REGENERATABLE = ['draft', 'awaiting_upload'];
+
+/** Closes the dialog once the generate submission finishes, so the result banner is visible. */
+function CloseOnSettle({ dialogRef }: { dialogRef: RefObject<HTMLDialogElement | null> }) {
+  const { pending } = useFormStatus();
+  const was = useRef(false);
+  useEffect(() => {
+    if (was.current && !pending) dialogRef.current?.close();
+    was.current = pending;
+  }, [pending, dialogRef]);
+  return null;
+}
 
 function GenerateButton({ disabled }: { disabled: boolean }) {
   const { pending } = useFormStatus();
@@ -80,7 +92,9 @@ export function InvoiceGenerate({
   }
 
   const result = (row: PreviewRow) =>
-    row.existing_invoice_status
+    row.event_count === 0
+      ? { text: 'Skip · no ledger events', cls: styles.resSkip }
+      : row.existing_invoice_status
       ? force && REGENERATABLE.includes(row.existing_invoice_status)
         ? { text: 'Regenerate', cls: styles.resRegen }
         : { text: `Skip · ${statusLabel(row.existing_invoice_status)}`, cls: styles.resSkip }
@@ -101,7 +115,8 @@ export function InvoiceGenerate({
           if (event.target === event.currentTarget) dialogRef.current?.close();
         }}
       >
-        <form action={action} className={ui.drawerInner}>
+        <form action={action} onReset={keepControlledValues} className={ui.drawerInner}>
+          <CloseOnSettle dialogRef={dialogRef} />
           <div className={ui.drawerHead}>
             <div className={ui.drawerTitle}>
               <h2 id="gen-title">Generate monthly invoices</h2>
@@ -268,7 +283,7 @@ export function InvoiceGenerate({
                 <p className={ui.note}>Check what will be created or skipped before generating. Nothing is saved.</p>
               ) : !preview.ok ? (
                 <p className={ui.fieldError}>{preview.error}</p>
-              ) : preview.rows.length === 0 ? (
+              ) : preview.rows.every((row) => row.event_count === 0) ? (
                 <p className={ui.note}>No ledger events for this period — nothing to generate.</p>
               ) : (
                 <table className={styles.previewTable}>
