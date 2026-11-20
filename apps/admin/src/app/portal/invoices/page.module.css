@@ -1,0 +1,316 @@
+/* /portal/invoices — page-specific bits. Shared primitives: clear-ui.module.css. */
+
+.action {
+  border-left: 4px solid var(--p-warn);
+}
+
+.actionBad {
+  border-left-color: var(--p-bad);
+}
+
+.actionGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.amount {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.amount b {
+  font-size: 28px;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.billTo {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--p-bg);
+  border: 1px solid var(--p-line);
+  min-width: 0;
+}
+
+.billHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.reason,
+.callout {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.reason {
+  background: var(--p-badsoft);
+}
+
+.reason b {
+  color: var(--p-bad);
+}
+
+.callout {
+  background: var(--p-bg);
+}
+
+/* Upload */
+.drop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 22px 16px;
+  border-radius: 14px;
+  border: 1.5px dashed var(--p-line-strong);
+  background: var(--p-bg);
+  text-align: center;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.drop:focus-within {
+  border-color: var(--p-acc);
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+.dropActive {
+  border-color: var(--p-acc);
+  background: var(--p-soft);
+}
+
+.dropBad {
+  border-color: var(--p-bad);
+}
+
+.dropIcon {
+  font-size: 20px;
+  color: var(--p-acc);
+}
+
+.fileInput {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.picked {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--p-line);
+  background: var(--p-bg);
+}
+
+.pickedText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fileBadge {
+  display: grid;
+  place-items: center;
+  height: 40px;
+  border-radius: 8px;
+  background: var(--p-badsoft);
+  color: var(--p-bad);
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+/* List */
+.colPeriod {
+  width: 26%;
+}
+
+.colRef {
+  width: 30%;
+}
+
+.colAmount {
+  width: 20%;
+}
+
+.cellStack {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.periodLink {
+  font-weight: 700;
+  color: var(--p-ink);
+  text-decoration: none;
+}
+
+.periodLink:hover {
+  color: var(--p-acc);
+}
+
+.cardActive {
+  border-color: var(--p-acc) !important;
+  background: var(--p-soft) !important;
+}
+
+/* Detail */
+.stepper {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--p-mute);
+}
+
+.step::before {
+  content: '';
+  height: 5px;
+  border-radius: 999px;
+  background: var(--p-line-strong);
+}
+
+.stepDone {
+  color: var(--p-ink);
+}
+
+.stepDone::before {
+  background: var(--p-ok);
+}
+
+.stepCurrent {
+  color: var(--p-acc);
+}
+
+.stepCurrent::before {
+  background: var(--p-acc);
+}
+
+.stepBad {
+  color: var(--p-bad);
+}
+
+.stepBad::before {
+  background: var(--p-bad);
+}
+
+.statusBox {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--p-soft);
+  font-size: 13.5px;
+}
+
+.statusOk {
+  background: color-mix(in oklch, var(--p-ok) 12%, var(--p-card));
+}
+
+.statusBad {
+  background: var(--p-badsoft);
+}
+
+.statusWarn {
+  background: color-mix(in oklch, var(--p-warn) 14%, var(--p-card));
+}
+
+.subTitle {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.docs,
+.hist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.doc {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 2px 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--p-line);
+  font-size: 13px;
+}
+
+.docText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.histRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--p-line);
+  font-size: 13px;
+}
+
+.histRow > span:nth-child(n + 3) {
+  grid-column: 2;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .actionGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stepper {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .amount b {
+    font-size: 24px;
+  }
+}
+
+.kpis3.kpis3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 560px) {
+  .kpis3.kpis3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
