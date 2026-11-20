@@ -16,14 +16,7 @@ import ui from '@/app/clear-ui.module.css';
 import styles from '@/app/campaigns/campaigns.module.css';
 import { campaignPayloadFromForm } from '@/lib/campaigns/campaign-payload';
 import { PAYOUT_MODEL_HINT, parseRegionsPreview } from '@/lib/campaigns/campaign-view';
-
-function toLocalInput(value: string | null): string {
-  if (!value) return '';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
+import { keepControlledValues } from '@/lib/forms/keep-controlled-values';
 
 type Values = {
   name: string;
@@ -92,9 +85,12 @@ export function CampaignForm({
   cancelHref,
   footerNote,
   showSummary,
+  localDates = { starts_at: '', ends_at: '' },
 }: {
   action: (formData: FormData) => Promise<void>;
   campaign?: CampaignRecord;
+  /** starts_at / ends_at pre-formatted on the server with toServerLocalInput. */
+  localDates?: { starts_at: string; ends_at: string };
   submitLabel: string;
   /** Create form: a Cancel link instead of Discard. */
   cancelHref?: string;
@@ -151,7 +147,7 @@ export function CampaignForm({
   ];
 
   const form = (
-    <form action={action} onSubmit={onSubmit} className={ui.col}>
+    <form action={action} onSubmit={onSubmit} onReset={keepControlledValues} className={ui.col}>
       <LeaveGuard enabled={editing && dirty} />
       {campaign ? <input type="hidden" name="id" value={campaign.id} /> : null}
 
@@ -309,21 +305,20 @@ export function CampaignForm({
             </span>
           </label>
           <div key={`starts-${resetKey}`} className={styles.picker}>
-            <DateTimePicker label="Starts at" name="starts_at" defaultValue={toLocalInput(campaign?.starts_at ?? null)} />
+            <DateTimePicker label="Starts at" name="starts_at" defaultValue={localDates.starts_at} />
           </div>
           <div key={`ends-${resetKey}`} className={styles.picker}>
-            <DateTimePicker label="Ends at" name="ends_at" defaultValue={toLocalInput(campaign?.ends_at ?? null)} />
+            <DateTimePicker label="Ends at" name="ends_at" defaultValue={localDates.ends_at} />
           </div>
           <label className={`${ui.field} ${ui.span2}`} htmlFor="cmp-notes">
             <span className={ui.fieldLabel}>
               Availability notes
-              <span className={ui.fieldHint}>{values.availability_notes.length.toLocaleString('en-GB')} / 5,000</span>
+              <span className={ui.fieldHint}>{values.availability_notes.replace(/\r?\n/g, '\r\n').length.toLocaleString('en-GB')} / 5,000</span>
             </span>
             <textarea
               id="cmp-notes"
               name="availability_notes"
               rows={3}
-              maxLength={5000}
               value={values.availability_notes}
               onChange={set('availability_notes')}
               placeholder="Eligibility, exclusions, hours…"

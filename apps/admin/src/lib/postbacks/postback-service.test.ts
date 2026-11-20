@@ -75,5 +75,12 @@ describe('M03.6/M03.7 postback service', () => {
 
     const logs = await listPostbackLogs({ q: 'evt_sold_1' });
     expect(logs.ok && logs.value.length).toBeGreaterThanOrEqual(2);
+
+    const forConfig = await listPostbackLogs({ postback_config_id: created.value.id });
+    expect(forConfig.ok && forConfig.value.every((log) => log.postback_config_id === created.value.id)).toBe(true);
+    expect(forConfig.ok && forConfig.value.length).toBeGreaterThanOrEqual(2);
+    const other = await listPostbackLogs({ postback_config_id: '99999999-9999-4999-8999-999999999999' });
+    expect(other.ok && other.value.length).toBe(0);
+    expect((await listPostbackLogs({ postback_config_id: 'nope' })).ok).toBe(false);
   });
 });

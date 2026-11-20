@@ -149,6 +149,7 @@ export async function dbUpsertPostbackConfig(
 
 export async function dbListPostbackLogs(filter?: {
   affiliate_id?: string;
+  postback_config_id?: string;
   outcome?: string;
   q?: string;
 }): Promise<PostbackLog[] | null> {
@@ -159,6 +160,7 @@ export async function dbListPostbackLogs(filter?: {
       .order('created_at', { ascending: false })
       .limit(500);
     if (filter?.affiliate_id) query = query.eq('affiliate_id', filter.affiliate_id);
+    if (filter?.postback_config_id) query = query.eq('postback_config_id', filter.postback_config_id);
     if (filter?.outcome) query = query.eq('outcome', filter.outcome);
     const { data, error } = await query;
     if (error || !data) return null;

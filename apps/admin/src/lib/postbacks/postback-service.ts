@@ -193,15 +193,21 @@ export async function updatePostbackConfig(
 
 export async function listPostbackLogs(options?: {
   affiliate_id?: string;
+  /** Optional: only attempts for one config (must be a UUID). */
+  postback_config_id?: string;
   q?: string;
   outcome?: string;
 }): Promise<ServiceResult<PostbackLog[]>> {
   if (options?.affiliate_id && !UUID_RE.test(options.affiliate_id)) {
     return { ok: false, error: 'affiliate_id must be a valid UUID.', status: 400 };
   }
+  if (options?.postback_config_id && !UUID_RE.test(options.postback_config_id)) {
+    return { ok: false, error: 'postback_config_id must be a valid UUID.', status: 400 };
+  }
   if (hasServiceRoleConfigured()) {
     const fromDb = await dbListPostbackLogs({
       affiliate_id: options?.affiliate_id,
+      postback_config_id: options?.postback_config_id,
       outcome: options?.outcome,
       q: options?.q,
     });
@@ -212,6 +218,9 @@ export async function listPostbackLogs(options?: {
   );
   if (options?.affiliate_id) {
     rows = rows.filter((row) => row.affiliate_id === options.affiliate_id);
+  }
+  if (options?.postback_config_id) {
+    rows = rows.filter((row) => row.postback_config_id === options.postback_config_id);
   }
   if (options?.outcome) {
     rows = rows.filter((row) => row.outcome === options.outcome);

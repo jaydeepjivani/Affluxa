@@ -14,6 +14,19 @@ export const PAYOUT_MODEL_HINT: Record<string, string> = {
   fixed: 'fixed fee per period',
 };
 
+/**
+ * `YYYY-MM-DDTHH:mm` in the *server's* local time — the same zone the action's
+ * Date.parse reads it back in. Must run on the server (never in the browser),
+ * otherwise saving would shift the time by the browser's UTC offset.
+ */
+export function toServerLocalInput(value: string | null): string {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 /** Statuses reachable from `from`, excluding staying put. */
 export function nextStatuses(from: CampaignStatus): CampaignStatus[] {
   return CAMPAIGN_STATUSES.filter((to) => to !== from && canTransitionCampaignStatus(from, to));

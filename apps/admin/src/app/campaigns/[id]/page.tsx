@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { CAMPAIGN_STATUSES, roleHasPermission, type AppRole } from '@affluxa/shared';
 import { requirePermission } from '@/lib/auth/authorize';
 import { getCampaign } from '@/lib/campaigns/campaign-service';
-import { capsLabel, nextStatuses, payoutLabel, runWindow, toneClassName } from '@/lib/campaigns/campaign-view';
+import { capsLabel, nextStatuses, payoutLabel, runWindow, toneClassName, toServerLocalInput } from '@/lib/campaigns/campaign-view';
 import { listAssignments } from '@/lib/affiliate-campaigns/assignment-service';
 import { listProfiles } from '@/lib/campaign-parameters/parameter-service';
 import { listLandingPages } from '@/lib/landing-pages/landing-page-service';
@@ -193,6 +193,7 @@ export function CampaignDetailScreen({
               action={updateCampaignAction}
               campaign={campaign}
               submitLabel="Save changes"
+              localDates={{ starts_at: toServerLocalInput(campaign.starts_at), ends_at: toServerLocalInput(campaign.ends_at) }}
               footerNote={`Last change ${formatAffiliateDate(campaign.updated_at, timezone)}`}
             />
             {activity ? (

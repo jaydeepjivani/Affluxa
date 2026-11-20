@@ -1,0 +1,68 @@
+import type { LeadDetail, LeadProjection, LeadTracking } from '@affluxa/shared';
+
+/** Pure helpers for the lead screens (admin only). */
+
+export const LEAD_STATUS_TONE: Record<string, string> = {
+  sold: 'tone-active',
+  accepted: 'tone-draft',
+  corrected: 'tone-draft',
+  created: 'tone-archived',
+  filtered: 'tone-paused',
+  rejected: 'tone-bad',
+};
+
+export function leadPayoutLabel(lead: Pick<LeadProjection, 'payout' | 'currency'>): string {
+  return lead.payout == null ? '—' : `${lead.payout} ${lead.currency ?? ''}`.trim();
+}
+
+export function regionLabel(lead: Pick<LeadProjection, 'region' | 'country'>, separator = ', '): string {
+  return [lead.region, lead.country].filter(Boolean).join(separator) || '—';
+}
+
+const TRACKING_KEYS: Array<[keyof LeadTracking, string]> = [
+  ['click_id', 'click'],
+  ['rotator_id', 'rotator'],
+  ['destination_id', 'dest'],
+  ['landing_page_id', 'lp'],
+  ['subid', 'subid'],
+  ['subid1', 'subid1'],
+  ['subid2', 'subid2'],
+  ['subid3', 'subid3'],
+];
+
+/** Tracking values present on the lead, as short key/value pairs. */
+export function trackingEntries(tracking: LeadTracking): Array<{ key: string; label: string; value: string }> {
+  return TRACKING_KEYS.filter(([key]) => tracking[key]).map(([key, label]) => ({ key, label, value: String(tracking[key]) }));
+}
+
+export type TimelineEntry = { id: string; kind: 'status' | 'payout' | 'filter'; title: string; detail: string; eventId: string; occurredAt: string };
+
+/** Status, payout and filter history merged newest first. */
+export function leadTimeline(lead: Pick<LeadDetail, 'status_history' | 'payout_history' | 'filter_logs'>): TimelineEntry[] {
+  return [
+    ...lead.status_history.map((row) => ({
+      id: `s-${row.id}`,
+      kind: 'status' as const,
+      title: `Status → ${row.to_status}`,
+      detail: row.from_status ? `from ${row.from_status}` : 'initial status',
+      eventId: row.event_id,
+      occurredAt: row.occurred_at,
+    })),
+    ...lead.payout_history.map((row) => ({
+      id: `p-${row.id}`,
+      kind: 'payout' as const,
+      title: `Payout ${row.payout}${row.currency ? ` ${row.currency}` : ''}`,
+      detail: 'payout updated',
+      eventId: row.event_id,
+      occurredAt: row.occurred_at,
+    })),
+    ...lead.filter_logs.map((row) => ({
+      id: `f-${row.id}`,
+      kind: 'filter' as const,
+      title: 'Filtered',
+      detail: row.filter_reason,
+      eventId: row.event_id,
+      occurredAt: row.occurred_at,
+    })),
+  ].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+}

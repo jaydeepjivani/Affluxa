@@ -7,6 +7,7 @@ import {
   dispatchPostback,
 } from '@/lib/postbacks/postback-service';
 import type { PostbackEvent } from '@affluxa/shared';
+import { postbackPayloadFromForm } from '@/lib/postbacks/postback-payload';
 
 export async function createPostbackAction(formData: FormData) {
   let profile;
@@ -16,19 +17,8 @@ export async function createPostbackAction(formData: FormData) {
     redirect('/login');
   }
 
-  const fireRaw = String(formData.get('fire_on') ?? '');
   const result = await createPostbackConfig(
-    {
-      affiliate_id: String(formData.get('affiliate_id') ?? ''),
-      campaign_id: String(formData.get('campaign_id') ?? '') || null,
-      name: String(formData.get('name') ?? ''),
-      status: String(formData.get('status') ?? 'active'),
-      url_template: String(formData.get('url_template') ?? ''),
-      fire_on: fireRaw,
-      http_method: String(formData.get('http_method') ?? 'GET'),
-      secret_header_name: String(formData.get('secret_header_name') ?? '') || null,
-      secret_value: String(formData.get('secret_value') ?? '') || null,
-    },
+    postbackPayloadFromForm(formData),
     profile.id,
   );
 

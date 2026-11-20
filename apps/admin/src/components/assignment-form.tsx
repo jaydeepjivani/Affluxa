@@ -14,6 +14,7 @@ import {
   type AffiliateRef,
   type CampaignRef,
 } from '@/lib/affiliate-campaigns/assignment-view';
+import { keepControlledValues } from '@/lib/forms/keep-controlled-values';
 
 const MODELS = ['CPL', 'CPA', 'RevShare', 'fixed'] as const;
 
@@ -143,7 +144,7 @@ export function AssignmentForm({
 
   return (
     <div className={ui.split}>
-      <form action={action} onSubmit={onSubmit} className={ui.col}>
+      <form action={action} onSubmit={onSubmit} onReset={keepControlledValues} className={ui.col}>
         <section className={ui.card} aria-labelledby="asg-who">
           <div className={ui.cardHead}>
             <h2 className={ui.cardTitle} id="asg-who">
@@ -288,7 +289,7 @@ export function AssignmentForm({
           </label>
           <label className={ui.field} htmlFor="asg-notes">
             Notes
-            <textarea id="asg-notes" name="notes" rows={3} value={values.notes} onChange={set('notes')} maxLength={2000} className={`${ui.input} ${ui.textarea}`} />
+            <textarea id="asg-notes" name="notes" rows={3} value={values.notes} onChange={set('notes')} className={`${ui.input} ${ui.textarea}`} />
           </label>
           <div className={ui.formFoot}>
             <SaveButton updating={Boolean(existing)} />

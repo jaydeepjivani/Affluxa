@@ -47,7 +47,7 @@
   gap: 6px;
 }
 
-a.profileItem {
+ul.profileList a.profileItem {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 2px 10px;
@@ -58,11 +58,11 @@ a.profileItem {
   text-decoration: none;
 }
 
-a.profileItem:hover {
+ul.profileList a.profileItem:hover {
   background: var(--p-bg);
 }
 
-a.profileItem[aria-current='true'] {
+ul.profileList a.profileItem[aria-current='true'] {
   border-color: var(--p-acc);
   background: var(--p-soft);
 }
