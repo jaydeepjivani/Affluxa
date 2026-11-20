@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { canReview, canUpdatePayment, invoiceSteps, nextPaymentStatuses, periodLabel, recentMonths, sumByCurrency } from './finance-view';
-import { deliveredRate, explainReason, quickRanges } from '../whatsapp/notification-log-view';
+import { acceptedRate, explainReason, quickRanges } from '../whatsapp/notification-log-view';
 
 describe('finance view helpers', () => {
   it('offers only valid payment transitions', () => {
@@ -26,8 +26,8 @@ describe('finance view helpers', () => {
   it('explains notification outcomes', () => {
     expect(explainReason('admin_suspended')).toContain('admin suspension');
     expect(explainReason('timeout')).toBeNull();
-    expect(deliveredRate(['delivered', 'failed', 'skipped'])).toBe(0.5);
-    expect(deliveredRate(['skipped'])).toBeNull();
+    expect(acceptedRate(['accepted', 'failed', 'skipped'])).toBe(0.5);
+    expect(acceptedRate(['skipped'])).toBeNull();
     expect(quickRanges('2026-11-20T10:00:00.000Z')[0]).toEqual({ label: '24h', from: '2026-11-19T10:00' });
   });
 });

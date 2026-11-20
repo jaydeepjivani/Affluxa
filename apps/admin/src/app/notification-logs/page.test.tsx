@@ -37,7 +37,7 @@ describe('notification logs', () => {
     expect(html).toContain('lead.sold');
     expect(html).toContain('provider timeout');
     expect(html).toContain('***5678');
-    expect(html).toContain('Delivered rate');
+    expect(html).toContain('Accepted by provider');
     expect(html).toContain('50.0%');
     for (const name of ['q', 'affiliate_id', 'phone', 'event_type', 'from', 'to', 'pageSize']) expect(html).toContain(`name="${name}"`);
     expect(html).toContain('href="/notification-logs?status=dead_letter"');

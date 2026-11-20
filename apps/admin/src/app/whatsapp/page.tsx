@@ -301,7 +301,7 @@ export function WhatsAppScreen({
           </div>
         )}
       </section>
-      <TemplateForm action={actions.template} />
+      <TemplateForm key={`tpl-${templates.length}`} action={actions.template} />
     </div>
   );
 
@@ -356,7 +356,7 @@ export function WhatsAppScreen({
           </ol>
         </section>
       </div>
-      <RuleForm action={actions.rule} templates={templates.map(({ id, name, status }) => ({ id, name, status }))} campaigns={campaigns} />
+      <RuleForm key={`rule-${rules.length}`} action={actions.rule} templates={templates.map(({ id, name, status }) => ({ id, name, status }))} campaigns={campaigns} />
     </div>
   );
 
@@ -406,6 +406,7 @@ export function WhatsAppScreen({
         ) : null}
 
         <WhatsAppTabs
+          key={`${initialTab}:${query.saved ?? ''}:${query.worker ?? ''}:${query.tested ?? ''}`}
           initial={initialTab}
           health={health}
           tabs={[

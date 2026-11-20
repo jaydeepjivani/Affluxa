@@ -295,7 +295,11 @@ export function RuleForm({ action, templates, campaigns }: { action: Action; tem
           <legend className={styles.sectionTitle} style={{ padding: 0, marginBottom: 8 }}>
             CAMPAIGNS · NONE SELECTED = ALL CAMPAIGNS
           </legend>
-          <input type="hidden" name="campaign_ids" value={picked.join(',')} />
+          <input
+            type="hidden"
+            name="campaign_ids"
+            value={[...picked, ...campaignText.split(',').map((id) => id.trim()).filter(Boolean)].join(',')}
+          />
           <div className={styles.toggles}>
             {campaigns.map((c) => {
               const on = picked.includes(c.id);
@@ -307,6 +311,12 @@ export function RuleForm({ action, templates, campaigns }: { action: Action; tem
               );
             })}
           </div>
+          <label className={ui.field} htmlFor="wa-rule-extra">
+            <span className={ui.fieldLabel}>
+              Other campaign IDs <span className={ui.fieldHint}>· optional, comma-separated, for campaigns not listed</span>
+            </span>
+            <input id="wa-rule-extra" value={campaignText} onChange={(e) => setCampaignText(e.target.value)} className={`${ui.input} ${ui.inputMono}`} />
+          </label>
         </fieldset>
       ) : (
         <label className={ui.field} htmlFor="wa-rule-campaigns">

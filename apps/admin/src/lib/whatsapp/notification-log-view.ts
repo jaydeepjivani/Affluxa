@@ -70,9 +70,13 @@ export function prettyJson(value: unknown): string {
   }
 }
 
-/** Share of provider-reached messages (sent/accepted or later) that were delivered or read. */
-export function deliveredRate(outcomes: string[]): number | null {
-  const reached = outcomes.filter((o) => ['accepted', 'sent', 'delivered', 'read', 'failed', 'dead_letter'].includes(o));
-  if (!reached.length) return null;
-  return reached.filter((o) => o === 'delivered' || o === 'read').length / reached.length;
+/**
+ * Share of send attempts the provider accepted. Logs are written per worker attempt
+ * (accepted / failed / dead_letter / skipped); later delivery callbacks update the queue,
+ * not the logs, so this is an acceptance rate, not a delivery rate.
+ */
+export function acceptedRate(outcomes: string[]): number | null {
+  const sent = outcomes.filter((o) => ['accepted', 'sent', 'delivered', 'read', 'failed', 'dead_letter'].includes(o));
+  if (!sent.length) return null;
+  return sent.filter((o) => o !== 'failed' && o !== 'dead_letter').length / sent.length;
 }

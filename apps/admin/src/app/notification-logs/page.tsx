@@ -8,7 +8,7 @@ import { loadAssignmentRefs } from '@/lib/affiliate-campaigns/assignment-refs';
 import { formatAffiliateDate, formatAffiliateDateTime, loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { matchesQuery, paginateRows, tableHrefFactory } from '@/lib/table-query';
 import { formatRate } from '@/lib/format';
-import { LOG_OUTCOMES, deliveredRate, outcomeLabel, prettyJson, quickRanges } from '@/lib/whatsapp/notification-log-view';
+import { LOG_OUTCOMES, acceptedRate, outcomeLabel, prettyJson, quickRanges } from '@/lib/whatsapp/notification-log-view';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
 import { NotificationLogsTable, type LogRow, type RelatedAttempt } from '@/components/notification-logs-table';
 import ui from '../clear-ui.module.css';
@@ -127,7 +127,7 @@ export function NotificationLogsScreen({
   const nameOf = (id: string | null) => (id ? affiliateName.get(id) ?? `${id.slice(0, 8)}…` : '—');
   const counted = countLogs ? countLogs.filter(inSearch) : null;
   const count = (outcome: string) => (counted ? (outcome ? counted.filter((r) => r.outcome === outcome).length : counted.length) : null);
-  const rate = counted ? deliveredRate(counted.map((r) => r.outcome)) : null;
+  const rate = counted ? acceptedRate(counted.map((r) => r.outcome)) : null;
 
   const rows: LogRow[] = page.items.map((log) => ({
     id: log.id,
@@ -148,7 +148,7 @@ export function NotificationLogsScreen({
   }));
   const related: Record<string, RelatedAttempt[]> = {};
   const pageQueues = new Set(page.items.map((log) => log.queue_id).filter(Boolean));
-  for (const log of [...logs].sort((a, b) => a.attempt - b.attempt || a.created_at.localeCompare(b.created_at))) {
+  for (const log of [...(countLogs ?? logs)].sort((a, b) => a.attempt - b.attempt || a.created_at.localeCompare(b.created_at))) {
     if (!log.queue_id || !pageQueues.has(log.queue_id)) continue;
     (related[log.queue_id] ??= []).push({
       id: log.id,
@@ -189,10 +189,10 @@ export function NotificationLogsScreen({
               <b>{counted.length}</b>
               <small>{hasFilters ? 'Matching filters' : 'Latest 200'}</small>
             </Link>
-            <Link href={tabHref('delivered')} className={`${ui.kpi} ${styles.kpiLink}`}>
-              <span>Delivered rate</span>
+            <Link href={tabHref('accepted')} className={`${ui.kpi} ${styles.kpiLink}`}>
+              <span>Accepted by provider</span>
               <b>{formatRate(rate)}</b>
-              <small>Delivered or read / sent</small>
+              <small>Of send attempts (excl. skipped)</small>
             </Link>
             <Link href={tabHref('failed')} className={`${ui.kpi} ${styles.kpiLink}`}>
               <span>Failed</span>
