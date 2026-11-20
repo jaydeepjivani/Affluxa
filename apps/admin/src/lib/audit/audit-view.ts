@@ -42,10 +42,24 @@ export function resourceLink(resourceType: string, resourceId: string | null): {
   return { label: page.label, href };
 }
 
-/** "UTC ISO minus h hours", shaped like a datetime-local value (YYYY-MM-DDTHH:mm). */
+const IST_OFFSET_MS = 5.5 * 3600_000;
+const LOCAL_INPUT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+
+/**
+ * The page shows times in IST (Asia/Calcutta, no DST), so a datetime-local value is read as
+ * IST and converted to a UTC ISO bound. `to` covers its whole minute. Other formats pass
+ * through unchanged.
+ */
+export function istInputToIso(value: string | undefined, bound: 'from' | 'to'): string | undefined {
+  if (!value || !LOCAL_INPUT.test(value)) return value;
+  const ms = Date.parse(`${value}:00Z`) - IST_OFFSET_MS + (bound === 'to' ? 59_999 : 0);
+  return Number.isNaN(ms) ? value : new Date(ms).toISOString();
+}
+
+/** "Now minus h hours" in IST, shaped like a datetime-local value (YYYY-MM-DDTHH:mm). */
 export function auditQuickRanges(nowIso: string): Array<{ label: string; from: string }> {
   const now = Date.parse(nowIso);
-  const ago = (hours: number) => new Date(now - hours * 3600_000).toISOString().slice(0, 16);
+  const ago = (hours: number) => new Date(now - hours * 3600_000 + IST_OFFSET_MS).toISOString().slice(0, 16);
   return [
     { label: '24h', from: ago(24) },
     { label: '7 days', from: ago(24 * 7) },

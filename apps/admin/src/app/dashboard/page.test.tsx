@@ -43,7 +43,7 @@ describe('dashboard', () => {
     expect(html).toContain('Sell rate 30.0%');
     expect(html).toContain('Where sent leads ended up');
     expect(html).toContain('Still open');
-    expect(html).toContain('2 invoices not paid yet');
+    expect(html).toContain('2 invoices not marked paid');
     expect(html).toContain('href="/notification-logs?status=dead_letter"');
     expect(html).toContain('Northwind Media');
     expect(html).toContain('Solar NL');
@@ -81,6 +81,8 @@ describe('reports', () => {
     expect(html).toContain('80.0%');
     expect(html).toContain('Log attempts');
     expect(html).toContain('1500.00');
+    expect(html).toContain('Failed payments are not included.');
+    expect(html).not.toContain('Outstanding');
     expect(html).toContain(`Metric catalog (${catalog.metrics.length} definitions)`);
     expect(html).toContain('Not enabled');
     expect(screen({}, { period: 'weekly' })).toContain('report_type=finance&amp;period=weekly');
@@ -120,6 +122,10 @@ describe('audit logs', () => {
     expect(html).toContain('invoice.payment.update');
     expect(html).toContain('Mira Verbeek');
     expect(html).toContain('href="/audit-logs?correlation_id=req_1"');
+    // IDs that don't come from metadata.correlation_id aren't linked (the filter can't match them).
+    const fromRequestId = screen({}, page([{ ...event, metadata: { request_id: 'req_9' }, correlation_id: 'req_9' }]));
+    expect(fromRequestId).toContain('req_9');
+    expect(fromRequestId).not.toContain('correlation_id=req_9');
     expect(html).toContain('pending → <b>paid</b>');
     expect(html).toContain('[REDACTED]');
     for (const name of ['q', 'action', 'resource_type', 'actor_id', 'correlation_id', 'from', 'to', 'pageSize']) expect(html).toContain(`name="${name}"`);

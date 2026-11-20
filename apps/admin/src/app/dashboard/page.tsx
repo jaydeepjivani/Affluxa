@@ -6,7 +6,7 @@ import { getAdminDashboardSummary } from '@/lib/analytics/analytics-service';
 import { loadAssignmentRefs } from '@/lib/affiliate-campaigns/assignment-refs';
 import { loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { firstName, formatCount, formatDate, formatMoney, formatRate, greetingFor } from '@/lib/format';
-import { attentionItems, leadFunnel } from '@/lib/analytics/dashboard-view';
+import { attentionItems, fillTrendDays, leadFunnel } from '@/lib/analytics/dashboard-view';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
 import { DashboardTrend, type TotalCard, type TrendPoint } from '@/components/dashboard-trend';
 import ui from '../clear-ui.module.css';
@@ -175,7 +175,7 @@ function DashboardBody({
     { key: 'sold', label: 'Sold', value: formatCount(totals.sold), hint: `Sell rate ${formatRate(totals.sell_rate)}` },
     { key: 'filtered', label: 'Filtered', value: formatCount(totals.filtered), hint: 'Rejected by filters' },
   ];
-  const points: TrendPoint[] = summary.trends.slice(-14).map((point) => ({
+  const points: TrendPoint[] = fillTrendDays(summary.trends, 14).map((point) => ({
     date: point.date,
     label: formatDate(point.date, 'UTC') ?? point.date,
     values: { payout: point.payout, sent: point.sent, accepted: point.accepted, sold: point.sold },

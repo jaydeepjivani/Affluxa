@@ -26,7 +26,9 @@ const PERIODS = [
 
 const WA_PARTS = [
   { key: 'delivered', label: 'Delivered', detail: 'Confirmed by the provider', color: 'var(--p-ok)' },
-  { key: 'accepted', label: 'Accepted', detail: 'Provider accepted, not yet delivered', color: 'var(--p-acc)' },
+  { key: 'sent', label: 'Sent', detail: 'Sent by the provider, delivery not confirmed', color: 'color-mix(in oklch, var(--p-ok) 45%, var(--p-card))' },
+  { key: 'accepted', label: 'Accepted', detail: 'Provider accepted, not yet sent', color: 'var(--p-acc)' },
+  { key: 'processing', label: 'Processing', detail: 'Picked up by the worker', color: 'color-mix(in oklch, var(--p-acc) 40%, var(--p-card))' },
   { key: 'queued', label: 'Queued', detail: 'Waiting for the worker', color: 'var(--p-line-strong)' },
   { key: 'failed', label: 'Failed', detail: 'Retried with backoff', color: 'var(--p-warn)' },
   { key: 'dead_letter', label: 'Dead letter', detail: 'Gave up after max attempts', color: 'var(--p-bad)' },
@@ -222,10 +224,7 @@ export function ReportsScreen({
             </li>
           ))}
         </ul>
-        <p className={ui.note}>
-          Queued {formatCount(whatsapp.value.queued)} · processing {formatCount(whatsapp.value.processing)} · sent {formatCount(whatsapp.value.sent)} · log attempts{' '}
-          {formatCount(whatsapp.value.log_attempts)}.
-        </p>
+        <p className={ui.note}>API accepted ≠ delivered. Log attempts ({formatCount(whatsapp.value.log_attempts)}) count every send try, including retries.</p>
       </section>
     </>
   );
@@ -261,12 +260,12 @@ export function ReportsScreen({
         <div className={ui.kpi}>
           <span>Pending payment</span>
           <b>{formatCount(finance.value.pending_payment_count)}</b>
-          <small>Approved, not yet paid</small>
+          <small>Payment pending or processing</small>
         </div>
         <div className={ui.kpi}>
-          <span>Outstanding</span>
-          <b>{formatMoney(Math.max(0, finance.value.invoice_amount_sum - finance.value.paid_amount), finance.value.currency)}</b>
-          <small>Invoiced − paid</small>
+          <span>Rejected</span>
+          <b>{formatCount(finance.value.by_status.rejected ?? 0)}</b>
+          <small>Waiting for a corrected upload</small>
         </div>
       </div>
       <section className={ui.card} aria-labelledby="rep-fin">
@@ -316,7 +315,7 @@ export function ReportsScreen({
           <b>Currency.</b> {catalog.currency_note}
         </p>
         <p>
-          <b>Pending payment</b> counts approved invoices whose payment is pending, processing or failed.
+          <b>Pending payment</b> counts invoices whose payment is pending or processing, plus approved invoices with no payment recorded yet. Failed payments are not included.
         </p>
       </div>
     </>

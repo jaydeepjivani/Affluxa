@@ -116,6 +116,8 @@ export function AuditLogsTable({ rows }: { rows: AuditRow[] }) {
                     <Link href={row.correlationHref} className={`${styles.corr} ${ui.ellipsis}`} title="Show every event in this chain" onClick={(event) => event.stopPropagation()}>
                       {row.correlationId}
                     </Link>
+                  ) : row.correlationId ? (
+                    <span className={`${ui.mono} ${ui.sub} ${ui.ellipsis}`}>{row.correlationId}</span>
                   ) : (
                     <span className={ui.muted}>—</span>
                   )}

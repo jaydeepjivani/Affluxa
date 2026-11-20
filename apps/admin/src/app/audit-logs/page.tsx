@@ -6,7 +6,7 @@ import { getAuditGovernanceNotes, listAuditLogs } from '@/lib/audit/audit-servic
 import { loadActorNames, type ActorName } from '@/lib/audit/actor-names';
 import { loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { tableHrefFactory } from '@/lib/table-query';
-import { AUDIT_DOMAINS, AUDIT_RESOURCE_TYPES, auditQuickRanges, countRedacted, formatMetadata, istParts, resourceLink } from '@/lib/audit/audit-view';
+import { AUDIT_DOMAINS, AUDIT_RESOURCE_TYPES, auditQuickRanges, countRedacted, formatMetadata, istInputToIso, istParts, resourceLink } from '@/lib/audit/audit-view';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
 import { AuditLogsTable, type AuditRow } from '@/components/audit-logs-table';
 import ui from '../clear-ui.module.css';
@@ -60,8 +60,9 @@ export default async function AuditLogsPage({
       action: params.action,
       actor_id: params.actor_id,
       correlation_id: params.correlation_id,
-      from: params.from,
-      to: params.to,
+      // from/to come from IST datetime inputs; convert to UTC bounds.
+      from: istInputToIso(params.from, 'from'),
+      to: istInputToIso(params.to, 'to'),
       page: params.page,
       pageSize: params.pageSize,
     }),
@@ -133,7 +134,12 @@ export function AuditLogsScreen({
           actorName: actor?.name ?? null,
           actorRole: actor?.role ?? null,
           correlationId: item.correlation_id,
-          correlationHref: item.correlation_id ? href({ correlation_id: item.correlation_id }) : null,
+          // The correlation filter matches metadata.correlation_id (correlationId in memory mode),
+          // so only link IDs that came from there; the chain link drops the other filters.
+          correlationHref:
+            item.correlation_id && item.metadata.correlation_id === item.correlation_id
+              ? `/audit-logs?correlation_id=${encodeURIComponent(item.correlation_id)}`
+              : null,
           before: item.before_summary,
           after: item.after_summary,
           metadata: formatMetadata(item.metadata),
@@ -295,7 +301,7 @@ export function AuditLogsScreen({
 
           {params.correlation_id ? (
             <p className={styles.chain}>
-              <b>Correlation chain</b> · every event recorded with <span className={ui.mono}>{params.correlation_id}</span>, newest first.
+              <b>Correlation chain</b> · events whose metadata.correlation_id is <span className={ui.mono}>{params.correlation_id}</span>, newest first.
             </p>
           ) : null}
 
@@ -333,7 +339,7 @@ export function AuditLogsScreen({
             </>
           )}
         </section>
-        <p className={ui.note}>Times in IST (Asia/Calcutta). Click a correlation ID to see every event in that chain.</p>
+        <p className={ui.note}>Times and the From / To filters are in IST (Asia/Calcutta). Click a correlation ID to see every event in that chain.</p>
       </div>
     </ClearAdminShell>
   );
