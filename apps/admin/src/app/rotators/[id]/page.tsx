@@ -150,13 +150,16 @@ export function RotatorDetailScreen({
   const statsById = new Map((stats?.destinations ?? []).map((row) => [row.destination_id, row]));
   const pageById = new Map(landingPages.map((page) => [page.id, page]));
   const campaignById = new Map(campaigns.map((c) => [c.id, c]));
-  const scoped = rotator.campaign_ids.length ? landingPages.filter((page) => rotator.campaign_ids.includes(page.campaign_id)) : landingPages;
-  const pageOptions: LandingOption[] = scoped.map((page) => ({
+  const inScope = (page: PageRef) => !rotator.campaign_ids.length || rotator.campaign_ids.includes(page.campaign_id);
+  const scoped = landingPages.filter(inScope);
+  // All landing pages are offered (the server accepts any); the rotator's campaigns come first.
+  const pageOptions: LandingOption[] = [...scoped, ...landingPages.filter((page) => !inScope(page))].map((page) => ({
     id: page.id,
     label: page.label,
     destination_url: page.destination_url,
     campaignName: campaignById.get(page.campaign_id)?.name,
     assignable: page.assignable,
+    inScope: inScope(page),
   }));
 
   const rows: DestinationRow[] = rotator.destinations.map((dest) => ({
@@ -327,7 +330,7 @@ export function RotatorDetailScreen({
               )}
             </section>
 
-            <RotatorRoutingPreview destinations={rows} />
+            <RotatorRoutingPreview destinations={rows} rotatorStatus={rotator.status} capsKnown={Boolean(stats)} />
           </div>
 
           <div className={ui.col}>

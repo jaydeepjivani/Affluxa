@@ -26,7 +26,7 @@ export type DestinationRow = {
   actualShare: number | null;
 };
 
-export type LandingOption = { id: string; label: string; destination_url: string; campaignName?: string; assignable: boolean };
+export type LandingOption = { id: string; label: string; destination_url: string; campaignName?: string; assignable: boolean; inScope?: boolean };
 
 const SWATCHES = ['oklch(0.55 0.2 275)', 'oklch(0.62 0.15 200)', 'oklch(0.66 0.15 150)', 'oklch(0.72 0.14 80)', 'oklch(0.62 0.18 25)', 'oklch(0.58 0.16 320)'];
 export const swatch = (index: number) => SWATCHES[index % SWATCHES.length];
@@ -153,6 +153,7 @@ export function RotatorDestinations({
   const [editing, setEditing] = useState<string | 'new' | null>(null);
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [error, setError] = useState<string | null>(null);
+  const [pageOther, setPageOther] = useState(false);
   const urlRef = useRef<HTMLInputElement>(null);
   const urlFocused = useRef(false);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -189,6 +190,7 @@ export function RotatorDestinations({
         : EMPTY_DRAFT,
     );
     setError(null);
+    setPageOther(false);
     requestAnimationFrame(() => panelRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
   }
 
@@ -379,10 +381,16 @@ export function RotatorDestinations({
                 {pageOptions.length ? (
                   <select
                     id="rd-lp"
-                    name="landing_page_id"
+                    name={pageOther ? undefined : 'landing_page_id'}
                     required
-                    value={draft.landing_page_id}
+                    value={pageOther ? '__other' : draft.landing_page_id}
                     onChange={(e) => {
+                      if (e.target.value === '__other') {
+                        setPageOther(true);
+                        set({ landing_page_id: '' });
+                        return;
+                      }
+                      setPageOther(false);
                       const page = pageOptions.find((p) => p.id === e.target.value);
                       set({
                         landing_page_id: e.target.value,
@@ -395,25 +403,42 @@ export function RotatorDestinations({
                     <option value="" disabled>
                       Select landing page
                     </option>
-                    {pageOptions.map((page) => (
-                      <option key={page.id} value={page.id}>
-                        {page.label}
-                        {page.campaignName ? ` · ${page.campaignName}` : ''}
-                        {page.assignable ? '' : ' (not assignable)'}
-                      </option>
-                    ))}
+                    {[
+                      { label: 'This rotator’s campaigns', pages: pageOptions.filter((p) => p.inScope !== false) },
+                      { label: 'Other campaigns', pages: pageOptions.filter((p) => p.inScope === false) },
+                    ]
+                      .filter((group) => group.pages.length)
+                      .map((group, index, groups) => {
+                        const options = group.pages.map((page) => (
+                          <option key={page.id} value={page.id}>
+                            {page.label}
+                            {page.campaignName ? ` · ${page.campaignName}` : ''}
+                            {page.assignable ? '' : ' (not assignable)'}
+                          </option>
+                        ));
+                        return groups.length > 1 ? (
+                          <optgroup key={group.label} label={group.label}>
+                            {options}
+                          </optgroup>
+                        ) : (
+                          options
+                        );
+                      })}
+                    <option value="__other">Other landing page (enter ID)…</option>
                   </select>
-                ) : (
+                ) : null}
+                {!pageOptions.length || pageOther ? (
                   <input
-                    id="rd-lp"
+                    id={pageOptions.length ? 'rd-lp-id' : 'rd-lp'}
                     name="landing_page_id"
                     required
+                    aria-label={pageOptions.length ? 'Landing page ID' : undefined}
                     value={draft.landing_page_id}
                     onChange={(e) => set({ landing_page_id: e.target.value })}
                     placeholder="Landing page ID (UUID)"
                     className={`${ui.input} ${ui.inputMono}`}
                   />
-                )}
+                ) : null}
                 {pickedPage && !pickedPage.assignable ? (
                   <span className={ui.fieldError}>This landing page isn’t approved/healthy, so it shouldn’t receive traffic.</span>
                 ) : pageOptions.length ? (

@@ -73,6 +73,7 @@ describe('new rotator', () => {
     expect(html).toContain('checked="" value="draft"');
     expect(html).toContain('Solar NL');
     expect(html).toContain('Create rotator');
+    expect(html).toContain('Add a campaign by ID');
     const typed = renderToStaticMarkup(createElement(NewRotatorScreen, { user, brand: 'AFFLUXA', campaigns: [], timezones: [], action: noop }));
     expect(typed).toContain('Campaign IDs (comma-separated UUIDs)');
   });
@@ -127,6 +128,7 @@ describe('rotator detail', () => {
     for (const name of ['id', 'name', 'slug', 'status', 'timezone', 'campaign_ids', 'notes']) expect(html).toContain(`name="${name}"`);
     expect(html).toContain(`href="/campaigns/${CMP}"`);
     expect(html).toContain('name="destination_id"');
+    expect(html).toContain('Not listed? Campaign UUID');
   });
 
   it('keeps banners and states', () => {

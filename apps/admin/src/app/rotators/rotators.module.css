@@ -396,6 +396,17 @@
   min-width: 480px;
 }
 
+.addById {
+  display: flex;
+  gap: 8px;
+  max-width: 420px;
+}
+
+.addById input {
+  flex: 1;
+  min-width: 0;
+}
+
 /* Controls + simulator */
 .controls {
   display: flex;

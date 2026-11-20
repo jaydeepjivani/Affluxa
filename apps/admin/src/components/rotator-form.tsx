@@ -64,6 +64,7 @@ export function RotatorForm({
   const [values, setValues] = useState<RotatorFormValues>(initial);
   const [campaignText, setCampaignText] = useState(initial.campaign_ids.join(','));
   const [error, setError] = useState<string | null>(null);
+  const [extraId, setExtraId] = useState('');
   const dirty = mode === 'edit' && !same(values, initial);
   const set = (patch: Partial<RotatorFormValues>) => {
     setValues((current) => ({ ...current, ...patch }));
@@ -96,6 +97,13 @@ export function RotatorForm({
       return false;
     }
   })();
+
+  function addExtra() {
+    const id = extraId.trim();
+    if (!id) return;
+    if (!values.campaign_ids.includes(id)) set({ campaign_ids: [...values.campaign_ids, id] });
+    setExtraId('');
+  }
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     const parsed = validateRotatorWrite(rotatorPayloadFromForm(new FormData(event.currentTarget)));
@@ -214,6 +222,24 @@ export function RotatorForm({
               );
             })}
           </div>
+          <span className={styles.addById}>
+            <input
+              aria-label="Add a campaign by ID"
+              value={extraId}
+              onChange={(e) => setExtraId(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  addExtra();
+                }
+              }}
+              placeholder="Not listed? Campaign UUID"
+              className={`${ui.input} ${ui.inputMono}`}
+            />
+            <button type="button" className={`${ui.btn} ${ui.btnSm}`} onClick={addExtra} disabled={!extraId.trim()}>
+              Add
+            </button>
+          </span>
           <span className={ui.fieldHint}>Landing pages of these campaigns can be added as destinations.</span>
         </fieldset>
       ) : (

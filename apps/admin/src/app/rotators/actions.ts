@@ -5,6 +5,7 @@ import { requirePermission } from '@/lib/auth/authorize';
 import {
   createRotator,
   setRotatorStatus,
+  updateDestination,
   updateRotator,
   upsertDestination,
 } from '@/lib/rotators/rotator-service';
@@ -70,7 +71,7 @@ export async function updateDestinationAction(formData: FormData) {
   const profile = await requirePermission('rotators.manage');
   const rotatorId = formString(formData, 'rotator_id');
   const destinationId = formString(formData, 'destination_id');
-  const result = await upsertDestination(destinationPayloadFromForm(formData), profile.id, destinationId);
+  const result = await updateDestination(destinationId, destinationPayloadFromForm(formData), profile.id);
   if (!result.ok) {
     redirect(`/rotators/${rotatorId}?error=${encodeURIComponent(result.error)}`);
   }
