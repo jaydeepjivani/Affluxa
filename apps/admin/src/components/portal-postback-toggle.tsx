@@ -9,7 +9,7 @@ export function PortalPostbackToggleButton({ active, name }: { active: boolean; 
   return (
     <button
       type="submit"
-      className={`${active ? ui.btnDangerOutline : ui.btn} ${ui.btnSm}`}
+      className={`${ui.btn} ${active ? ui.btnDangerOutline : ''} ${ui.btnSm}`}
       disabled={pending}
       aria-label={`${active ? 'Pause' : 'Resume'} ${name}`}
     >

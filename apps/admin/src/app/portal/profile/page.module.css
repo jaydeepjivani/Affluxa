@@ -91,3 +91,10 @@
   font-size: 13px;
   color: var(--p-mute);
 }
+
+/* Keeps the Show/Hide toggle from making its label row taller than the Confirm field's. */
+.labelToggle {
+  min-height: 0;
+  margin-block: -8px;
+  padding-block: 4px;
+}

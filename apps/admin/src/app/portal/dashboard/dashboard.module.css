@@ -226,6 +226,14 @@
   font-variant-numeric: tabular-nums;
 }
 
+.mPayout {
+  flex: none;
+  margin-left: auto;
+  font-weight: 700;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
 @media (max-width: 1180px) {
   .hero {
     grid-template-columns: minmax(0, 1fr);
@@ -237,6 +245,21 @@
 }
 
 @media (max-width: 760px) {
+  .breakdownTabs {
+    width: 100%;
+    margin-left: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .breakdownTabs.breakdownTabs > a {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding-inline: 8px;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
   .periodBox {
     align-items: flex-start;
     width: 100%;

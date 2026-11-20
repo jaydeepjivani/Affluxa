@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { requireAffiliatePermission } from '@/lib/auth/affiliate-session';
+import { requirePortalAction } from '@/lib/affiliate-portal/portal-action-auth';
 import { changeAffiliatePassword, updateAffiliateProfile } from '@/lib/affiliate-portal/portal-service';
 
 /**
@@ -11,7 +11,9 @@ import { changeAffiliatePassword, updateAffiliateProfile } from '@/lib/affiliate
  * the shared validator rejects any read-only field.
  */
 export async function updateDisplayNameAction(formData: FormData) {
-  const profile = await requireAffiliatePermission('affiliate.profile.update_self');
+  const profile = await requirePortalAction('affiliate.profile.update_self', '/portal/profile', (message) =>
+    `/portal/profile?form=profile&error=${encodeURIComponent(message)}`,
+  );
   const result = await updateAffiliateProfile(profile, { display_name: String(formData.get('display_name') ?? '') });
   if (!result.ok) {
     redirect(`/portal/profile?form=profile&error=${encodeURIComponent(result.error)}`);
@@ -26,7 +28,9 @@ export async function updateDisplayNameAction(formData: FormData) {
  * echoed back; only the service's error message travels in the URL.
  */
 export async function changePasswordAction(formData: FormData) {
-  await requireAffiliatePermission('affiliate.profile.update_self');
+  await requirePortalAction('affiliate.profile.update_self', '/portal/profile', (message) =>
+    `/portal/profile?form=password&error=${encodeURIComponent(message)}#password`,
+  );
   const result = await changeAffiliatePassword({
     current_password: String(formData.get('current_password') ?? ''),
     new_password: String(formData.get('new_password') ?? ''),

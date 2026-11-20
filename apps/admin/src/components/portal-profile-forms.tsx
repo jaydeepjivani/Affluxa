@@ -142,7 +142,7 @@ export function PortalPasswordForm({ action }: { action: Action }) {
         <div className={ui.field}>
           <span className={ui.fieldLabel}>
             <label htmlFor="pw-new">New password</label>
-            <button type="button" className={`${ui.btnGhost} ${ui.btnSm} ${ui.pushRight}`} onClick={() => setShow((value) => !value)} aria-pressed={show}>
+            <button type="button" className={`${ui.btnGhost} ${ui.btnSm} ${ui.pushRight} ${styles.labelToggle}`} onClick={() => setShow((value) => !value)} aria-pressed={show}>
               {show ? 'Hide' : 'Show'}
             </button>
           </span>

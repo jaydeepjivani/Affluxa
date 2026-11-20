@@ -144,3 +144,17 @@ export function fileSize(bytes: number): string {
 export function baseFilename(name: string): string {
   return name.split(/[\\/]/).pop()?.trim() ?? '';
 }
+
+/** "1 Oct – 31 Oct 2026" for a YYYY-MM-DD period (falls back to the raw values). */
+export function periodRange(start: string, end: string): string {
+  const parse = (v: string) => {
+    const d = new Date(`${v}T12:00:00Z`);
+    return Number.isNaN(d.getTime()) ? null : d;
+  };
+  const a = parse(start);
+  const b = parse(end);
+  if (!a || !b) return `${start} → ${end}`;
+  const day = (d: Date, withYear: boolean) =>
+    new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', ...(withYear ? { year: 'numeric' } : {}), timeZone: 'UTC' }).format(d);
+  return `${day(a, a.getUTCFullYear() !== b.getUTCFullYear())} – ${day(b, true)}`;
+}

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { requireAffiliatePermission } from '@/lib/auth/affiliate-session';
+import { requirePortalAction } from '@/lib/affiliate-portal/portal-action-auth';
 import { uploadAffiliateInvoiceDocument } from '@/lib/affiliate-portal/portal-service';
 
 function back(invoiceId: string, query: string): string {
@@ -18,8 +18,10 @@ function back(invoiceId: string, query: string): string {
  * storage path.
  */
 export async function uploadInvoiceDocumentAction(formData: FormData) {
-  const profile = await requireAffiliatePermission('affiliate.invoices.upload');
   const invoice_id = String(formData.get('invoice_id') ?? '');
+  const profile = await requirePortalAction('affiliate.invoices.upload', '/portal/invoices', (message) =>
+    back(invoice_id, `error=${encodeURIComponent(message)}`),
+  );
   const body = {
     invoice_id,
     filename: String(formData.get('filename') ?? ''),

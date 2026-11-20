@@ -87,3 +87,8 @@ a.row:hover b {
   font-weight: 700;
   color: var(--p-mute);
 }
+
+/* The status box is a link; keep its text in body colour. */
+.state > span {
+  color: var(--p-ink);
+}

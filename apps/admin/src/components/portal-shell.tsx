@@ -9,7 +9,7 @@ export const PORTAL_NAV = [
   { href: '/portal/links', label: 'Links', icon: '⛓' },
   { href: '/portal/postbacks', label: 'Postbacks', icon: '⇄' },
   { href: '/portal/invoices', label: 'Invoices', icon: '▤' },
-  { href: '/portal/notifications', label: 'Notifications', icon: '◔' },
+  { href: '/portal/notifications', label: 'Notifications', icon: '✉' },
   { href: '/portal/profile', label: 'Profile', icon: '◉' },
 ] as const;
 

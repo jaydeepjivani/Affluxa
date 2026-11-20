@@ -21,9 +21,34 @@ export function homeFor(kind: HomeRole): string {
  */
 export function safeNextFor(kind: HomeRole, next: string | null | undefined): string {
   const home = homeFor(kind);
-  if (!next || !next.startsWith('/') || next.startsWith('//')) return home;
-  if (next === '/login' || next.startsWith('/login?') || next.startsWith('/reset-password')) return home;
-  const inPortal = next === '/portal' || next.startsWith('/portal/') || next.startsWith('/portal?');
-  if (kind === 'affiliate') return inPortal ? next : home;
-  return inPortal ? home : next;
+  const path = normaliseSameSitePath(next);
+  if (!path) return home;
+  if (path === '/login' || path.startsWith('/login?') || path.startsWith('/reset-password')) return home;
+  const inPortal = path === '/portal' || path.startsWith('/portal/') || path.startsWith('/portal?');
+  if (kind === 'affiliate') return inPortal ? path : home;
+  return inPortal ? home : path;
+}
+
+/**
+ * Resolve `next` the way a browser would and keep it only if it stays on this site.
+ * Rejects backslashes and control characters outright (browsers treat `\` as `/` and drop
+ * tabs, so `/\evil.example` would otherwise leave the site), then normalises `..` segments.
+ */
+export function normaliseSameSitePath(next: string | null | undefined): string | null {
+  if (!next || !next.startsWith('/') || /[\\\u0000-\u001f\u007f]/.test(next)) return null;
+  let decoded = next;
+  try {
+    decoded = decodeURIComponent(next);
+  } catch {
+    return null;
+  }
+  if (decoded.startsWith('//') || /[\\\u0000-\u001f\u007f]/.test(decoded)) return null;
+  try {
+    const base = 'http://same.site';
+    const url = new URL(next, base);
+    if (url.origin !== base) return null;
+    return `${url.pathname}${url.search}`;
+  } catch {
+    return null;
+  }
 }

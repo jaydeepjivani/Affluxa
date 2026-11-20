@@ -15,6 +15,7 @@ import {
   portalInvoiceSteps,
   sortInvoices,
 } from '@/lib/affiliate-portal/invoices-view';
+import { periodRange } from '@/lib/affiliate-portal/invoices-view';
 import { INVOICE_STATUS_TONE, PAYMENT_STATUS_TONE, periodLabel, statusLabel, sumByCurrency } from '@/lib/finance/finance-view';
 import { formatAffiliateDate, formatAffiliateDateTime } from '@/lib/affiliates/affiliate-view';
 import { formatMoney } from '@/lib/format';
@@ -290,7 +291,7 @@ function ActionCard({ invoice, upload }: { invoice: AffiliateInvoiceSummary; upl
             <b>{amount}</b>
             <span className={ui.sub}>
               {invoice.ledger_event_count != null ? `${invoice.ledger_event_count} settlement event(s) · ` : ''}
-              {invoice.period_start} → {invoice.period_end}
+              {periodRange(invoice.period_start, invoice.period_end)}
             </span>
           </div>
           <div className={styles.billTo}>
@@ -307,7 +308,7 @@ function ActionCard({ invoice, upload }: { invoice: AffiliateInvoiceSummary; upl
               </dd>
               <dt>Period</dt>
               <dd>
-                {invoice.period_start} → {invoice.period_end}
+                {periodRange(invoice.period_start, invoice.period_end)}
               </dd>
             </dl>
           </div>
@@ -344,7 +345,7 @@ function InvoiceDetail({
           : '';
   const fields: Array<{ label: string; value: string; mono?: boolean }> = [
     { label: 'Reference', value: reference(invoice), mono: true },
-    { label: 'Period', value: `${invoice.period_start} → ${invoice.period_end}` },
+    { label: 'Period', value: periodRange(invoice.period_start, invoice.period_end) },
     { label: 'Amount', value: amount },
     {
       label: 'Approved amount',

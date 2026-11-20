@@ -86,8 +86,13 @@ export function PortalHelpScreen({ shell, timezone, contact }: { shell: PortalSh
                 <ul>
                   {TRACKING_MACRO_GUIDANCE.map((line) => (
                     <li key={line}>
-                      <code>{line.split(' — ')[0]}</code>
-                      {line.includes(' — ') ? ` — ${line.split(' — ').slice(1).join(' — ')}` : ''}
+                      {line.includes(' — ') ? (
+                        <>
+                          <code>{line.split(' — ')[0]}</code> — {line.split(' — ').slice(1).join(' — ')}
+                        </>
+                      ) : (
+                        line
+                      )}
                     </li>
                   ))}
                 </ul>

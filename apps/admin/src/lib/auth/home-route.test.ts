@@ -21,5 +21,11 @@ describe('shared login routing', () => {
     expect(safeNextFor('admin', 'https://evil.example')).toBe('/dashboard');
     expect(safeNextFor('affiliate', '/login')).toBe('/portal/dashboard');
     expect(safeNextFor('admin', '')).toBe('/dashboard');
+    expect(safeNextFor('admin', '/\\evil.example')).toBe('/dashboard');
+    expect(safeNextFor('admin', '/\t/evil.example')).toBe('/dashboard');
+    expect(safeNextFor('admin', '/%5Cevil.example')).toBe('/dashboard');
+    expect(safeNextFor('admin', '/%2F%2Fevil.example')).toBe('/dashboard');
+    expect(safeNextFor('affiliate', '/portal/../leads')).toBe('/portal/dashboard');
+    expect(safeNextFor('admin', '/leads?status=new')).toBe('/leads?status=new');
   });
 });

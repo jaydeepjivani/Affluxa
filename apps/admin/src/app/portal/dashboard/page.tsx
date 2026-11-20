@@ -304,7 +304,7 @@ function DashboardBody({
               <h2 className={ui.cardTitle} id="pd-breakdown">
                 Breakdown
               </h2>
-              <nav aria-label="Breakdown" className={`${ui.tabs} ${ui.pushRight}`}>
+              <nav aria-label="Breakdown" className={`${ui.tabs} ${ui.pushRight} ${styles.breakdownTabs}`}>
                 {PORTAL_BREAKDOWNS.map((option) => (
                   <a
                     key={option.value}
@@ -377,7 +377,7 @@ function DashboardBody({
                           <b className={ui.ellipsis}>{row.label}</b>
                           {row.sub ? <span className={`${ui.sub} ${ui.mono}`}>{row.sub}</span> : null}
                         </span>
-                        <b>{money(row.payout)}</b>
+                        <span className={styles.mPayout}>{money(row.payout)}</span>
                       </div>
                       <span className={ui.sub}>
                         {formatCount(row.sent)} sent · {formatCount(row.accepted)} accepted · {formatCount(row.sold)} sold · {formatCount(row.filtered)} filtered
