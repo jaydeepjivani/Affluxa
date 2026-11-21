@@ -1,0 +1,401 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  padding: clamp(1.5rem, 3vw, 2.5rem);
+  background:
+    radial-gradient(120% 90% at 100% 0%, color-mix(in oklab, var(--amber) 28%, transparent), transparent 55%),
+    radial-gradient(90% 80% at 0% 100%, color-mix(in oklab, var(--coral) 22%, transparent), transparent 50%),
+    linear-gradient(145deg, var(--surface) 0%, var(--surface-sunk) 100%);
+  border: 1px solid var(--line);
+}
+
+.hero::after {
+  content: '';
+  position: absolute;
+  inset: auto -10% -40% 40%;
+  height: 70%;
+  background: radial-gradient(circle at center, color-mix(in oklab, var(--coral) 18%, transparent), transparent 70%);
+  pointer-events: none;
+}
+
+.heroInner {
+  position: relative;
+  z-index: 1;
+  max-width: 42rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--coral-strong);
+}
+
+.heroTitle {
+  margin: 0;
+  font-family: var(--font-display-stack);
+  font-size: clamp(1.85rem, 3.2vw, 2.6rem);
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.heroLede {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 1.05rem;
+  max-width: 38rem;
+}
+
+.workflow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+  gap: var(--space-3);
+}
+
+.workflowCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.workflowCard:hover {
+  border-color: color-mix(in oklab, var(--coral) 45%, var(--line));
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+}
+
+.workflowN {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 999px;
+  background: var(--coral-soft);
+  color: var(--coral-strong);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.workflowTitle {
+  margin: 0;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--ink);
+}
+
+.workflowDetail {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+  line-height: 1.4;
+}
+
+.sectionHead {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: var(--space-4);
+}
+
+.sectionHead h2 {
+  margin: 0;
+  font-family: var(--font-display-stack);
+  font-size: 1.35rem;
+  letter-spacing: -0.01em;
+}
+
+.sectionHead p {
+  margin: 0;
+  color: var(--ink-muted);
+}
+
+.guideGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--space-3);
+}
+
+.guideCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  text-decoration: none;
+  color: inherit;
+  min-height: 8.5rem;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.guideCard:hover {
+  border-color: color-mix(in oklab, var(--plum) 35%, var(--line));
+  transform: translateY(-1px);
+}
+
+.guideCardMeta {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-subtle);
+}
+
+.guideCardTitle {
+  margin: 0;
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+
+.guideCardSummary {
+  margin: 0;
+  flex: 1;
+  font-size: 0.88rem;
+  color: var(--ink-muted);
+  line-height: 1.45;
+}
+
+.guideCardCta {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--coral-strong);
+}
+
+.detailLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+}
+
+@media (min-width: 1100px) {
+  .detailLayout {
+    grid-template-columns: minmax(0, 1fr) 17rem;
+    align-items: start;
+  }
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.panel {
+  padding: var(--space-5);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.panel h2 {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-display-stack);
+  font-size: 1.25rem;
+}
+
+.panelLede {
+  margin: 0 0 var(--space-4);
+  color: var(--ink-muted);
+}
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  counter-reset: help-step;
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+  counter-increment: help-step;
+}
+
+.steps li::before {
+  content: counter(help-step);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  background: var(--plum);
+  color: var(--on-plum);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.stepTitle {
+  margin: 0 0 0.25rem;
+  font-weight: 700;
+}
+
+.stepDetail {
+  margin: 0;
+  color: var(--ink-muted);
+  line-height: 1.5;
+}
+
+.linkList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.linkList a {
+  display: block;
+  padding: 0.75rem 0.85rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-sunk);
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 0.15s ease;
+}
+
+.linkList a:hover {
+  border-color: color-mix(in oklab, var(--coral) 40%, var(--line));
+}
+
+.linkList strong {
+  display: block;
+  color: var(--ink);
+  margin-bottom: 0.15rem;
+}
+
+.linkList span {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+}
+
+.tips {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--ink-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.sideSticky {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+@media (min-width: 1100px) {
+  .sideSticky {
+    position: sticky;
+    top: var(--space-4);
+  }
+}
+
+.metaCard {
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--plum);
+  color: var(--on-plum);
+}
+
+.metaCard h2 {
+  margin: 0 0 0.75rem;
+  font-size: 0.95rem;
+  font-family: var(--font-sans-stack);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--on-plum-muted);
+}
+
+.metaRow {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin-bottom: 0.75rem;
+}
+
+.metaRow:last-child {
+  margin-bottom: 0;
+}
+
+.metaRow span {
+  font-size: 0.75rem;
+  color: var(--on-plum-muted);
+}
+
+.metaRow strong {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.toc {
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.toc h2 {
+  margin: 0 0 var(--space-3);
+  font-size: 0.95rem;
+}
+
+.toc ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.toc a {
+  text-decoration: none;
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+}
+
+.toc a:hover {
+  color: var(--coral-strong);
+}
