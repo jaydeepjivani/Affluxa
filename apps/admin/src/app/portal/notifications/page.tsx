@@ -8,11 +8,10 @@ import {
 } from '@/lib/affiliate-portal/portal-service';
 import { formatAffiliateDateTime } from '@/lib/affiliates/affiliate-view';
 import { firstName, greetingFor } from '@/lib/format';
-import { OUTCOME_TONE } from '@/lib/whatsapp/notification-log-view';
 import { portalErrorText } from '@/lib/affiliate-portal/postbacks-view';
 import {
-  DELIVERY_LIMIT,
   NOTIFICATIONS_COPY,
+  RECENT_PREVIEW,
   notificationSavedMessage,
   toPortalDeliveryRows,
   toPortalNotificationView,
@@ -21,6 +20,7 @@ import {
 } from '@/lib/affiliate-portal/notifications-view';
 import { PortalShell } from '@/components/portal-shell';
 import { PortalNotificationForm } from '@/components/portal-notification-form';
+import { PortalDeliveryPreview } from '@/components/portal-delivery-table';
 import ui from '../../clear-ui.module.css';
 import styles from './portal-notifications.module.css';
 import { updatePortalNotificationsAction } from './actions';
@@ -30,6 +30,7 @@ export type PortalNotificationsParams = { saved?: string; error?: string };
 type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
 const PATH = '/portal/notifications';
+const LOGS_PATH = '/portal/notifications/logs';
 
 export default async function PortalNotificationsPage({ searchParams }: { searchParams: Promise<PortalNotificationsParams> }) {
   const ctx = await requirePortalPage('affiliate.notifications.manage_self', PATH);
@@ -75,12 +76,58 @@ export function PortalNotificationsScreen({
   shell: { user: { name: string; email?: string | null }; company: { name: string; detail?: string }; brand: string; greeting: string };
   params: PortalNotificationsParams;
   settings: Result<PortalNotificationView>;
-  /** Already formatted, newest first, capped at DELIVERY_LIMIT. */
+  /** Already formatted, newest first, capped at DELIVERY_LIMIT (the preview shows the first RECENT_PREVIEW). */
   deliveries: Result<PortalDeliveryRow[]>;
 }) {
   const brand = shell.brand || 'Affluxa';
   const saved = notificationSavedMessage(params.saved, settings.ok ? settings.value : null, brand);
   const error = params.error ? portalErrorText(params.error) : null;
+
+  const recent = (
+    <section className={ui.card} aria-labelledby="pn-recent">
+      <div className={styles.recentHead}>
+        <h2 className={ui.cardTitle} id="pn-recent">
+          Recent notification logs
+        </h2>
+        <span className={ui.cardNote}>Latest {RECENT_PREVIEW}</span>
+        <Link href={LOGS_PATH} className={`${ui.cardLink} ${styles.viewAll}`}>
+          View all notification logs →
+        </Link>
+      </div>
+      {!deliveries.ok ? (
+        <div className={ui.errorBox} role="alert">
+          <b>Notification logs unavailable</b>
+          <p>Your preferences are fine — only the logs couldn’t be loaded.</p>
+        </div>
+      ) : deliveries.value.length === 0 ? (
+        <div className={ui.emptySm}>
+          <b>No messages yet.</b>
+          <p>WhatsApp messages sent to you show up here.</p>
+        </div>
+      ) : (
+        <PortalDeliveryPreview rows={deliveries.value.slice(0, RECENT_PREVIEW)} />
+      )}
+      <p className={ui.note}>Only a short, redacted summary of each message is kept — never customer details.</p>
+    </section>
+  );
+
+  const other = (
+    <section className={ui.card} aria-labelledby="pn-other">
+      <h2 className={ui.cardTitle} id="pn-other">
+        Other notifications
+      </h2>
+      <div className={styles.links}>
+        <Link href="/portal/postbacks" className={styles.linkCard}>
+          <b>Postbacks</b>
+          <span>Server-to-server, to your own tracker →</span>
+        </Link>
+        <Link href="/portal/settings" className={styles.linkCard}>
+          <b>Account settings</b>
+          <span>Region, format and security →</span>
+        </Link>
+      </div>
+    </section>
+  );
 
   return (
     <PortalShell activeHref={PATH} user={shell.user} company={shell.company} brand={shell.brand} greeting={shell.greeting}>
@@ -89,6 +136,11 @@ export function PortalNotificationsScreen({
           <div className={ui.headerText}>
             <h1 className={ui.title}>{NOTIFICATIONS_COPY.title}</h1>
             <p className={ui.lede}>{NOTIFICATIONS_COPY.description}</p>
+          </div>
+          <div className={ui.headerActions}>
+            <Link href={LOGS_PATH} className={ui.btn}>
+              Notification logs
+            </Link>
           </div>
         </header>
 
@@ -103,14 +155,20 @@ export function PortalNotificationsScreen({
         ) : null}
 
         {!settings.ok ? (
-          <div className={ui.errorBox} role="alert">
-            <b>We couldn’t load your notification settings</b>
-            <p>Nothing changed — your current preferences still apply. Try again in a moment.</p>
-            <p className={ui.sub}>{portalErrorText(settings.error)}</p>
-            <Link href={PATH} className={ui.btn} style={{ alignSelf: 'flex-start' }}>
-              Retry
-            </Link>
-          </div>
+          <>
+            <div className={ui.errorBox} role="alert">
+              <b>We couldn’t load your notification settings</b>
+              <p>Nothing changed — your current preferences still apply. Try again in a moment.</p>
+              <p className={ui.sub}>{portalErrorText(settings.error)}</p>
+              <Link href={PATH} className={ui.btn} style={{ alignSelf: 'flex-start' }}>
+                Retry
+              </Link>
+            </div>
+            <div className={ui.split}>
+              <div className={ui.col}>{recent}</div>
+              <div className={ui.col}>{other}</div>
+            </div>
+          </>
         ) : (
           <PortalNotificationForm
             key={settings.value.updated_at}
@@ -118,58 +176,10 @@ export function PortalNotificationsScreen({
             saved={settings.value}
             brand={brand}
             serverError={error}
+            main={recent}
+            aside={other}
           />
         )}
-
-        <section className={ui.card} aria-labelledby="pn-history">
-          <div className={ui.cardHead}>
-            <h2 className={ui.cardTitle} id="pn-history">
-              Delivery history
-            </h2>
-            <span className={ui.cardNote}>Latest {DELIVERY_LIMIT}</span>
-          </div>
-          {!deliveries.ok ? (
-            <div className={ui.errorBox} role="alert">
-              <b>Delivery history unavailable</b>
-              <p>Your preferences are fine — only the history couldn’t be loaded.</p>
-            </div>
-          ) : deliveries.value.length === 0 ? (
-            <div className={ui.emptySm}>
-              <b>No messages yet.</b>
-              <p>WhatsApp messages sent to you show up here.</p>
-            </div>
-          ) : (
-            <ul className={styles.deliveries}>
-              {deliveries.value.map((row) => (
-                <li key={row.id} className={styles.delivery}>
-                  <span className={styles.deliveryMain}>
-                    <b>{row.eventLabel}</b>
-                    {row.preview ? <span className={`${ui.sub} ${styles.preview}`}>{row.preview}</span> : null}
-                    <span className={ui.sub}>{row.when}</span>
-                  </span>
-                  <span className={`${ui.pill} ${ui[OUTCOME_TONE[row.outcome] ?? 'tone-archived']}`}>{row.outcomeLabel}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className={ui.note}>Only a short, redacted summary of each message is kept — never customer details.</p>
-        </section>
-
-        <section className={ui.card} aria-labelledby="pn-other">
-          <h2 className={ui.cardTitle} id="pn-other">
-            Other notifications
-          </h2>
-          <div className={styles.links}>
-            <Link href="/portal/postbacks" className={styles.linkCard}>
-              <b>Postbacks</b>
-              <span>Server-to-server, to your own tracker →</span>
-            </Link>
-            <Link href="/portal/settings" className={styles.linkCard}>
-              <b>Account settings</b>
-              <span>Region, format and security →</span>
-            </Link>
-          </div>
-        </section>
       </div>
     </PortalShell>
   );

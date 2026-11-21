@@ -8,7 +8,7 @@ import { loadAssignmentRefs } from '@/lib/affiliate-campaigns/assignment-refs';
 import { formatAffiliateDate, formatAffiliateDateTime, loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { matchesQuery, paginateRows, tableHrefFactory } from '@/lib/table-query';
 import { formatRate } from '@/lib/format';
-import { LOG_OUTCOMES, acceptedRate, outcomeLabel, prettyJson, quickRanges } from '@/lib/whatsapp/notification-log-view';
+import { LOG_OUTCOMES, LOG_SEARCH_KEYS, acceptedRate, outcomeLabel, prettyJson, quickRanges } from '@/lib/whatsapp/notification-log-view';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
 import { NotificationLogsTable, type LogRow, type RelatedAttempt } from '@/components/notification-logs-table';
 import ui from '../clear-ui.module.css';
@@ -30,7 +30,6 @@ type SearchParams = Promise<Params>;
 type Ref = { id: string; name: string };
 
 const PAGE_SIZES = [10, 25, 50, 100];
-const SEARCH_KEYS = ['affiliate_id', 'event_type', 'outcome', 'phone_redacted', 'error_message'];
 
 /** Request time on the server (passed down so the screen stays pure). */
 function requestTime(): string {
@@ -63,7 +62,8 @@ export default async function NotificationLogsPage({
     limit: 200,
   };
   const [logs, unfiltered, refs, locale] = await Promise.all([
-    listNotificationLogs({ ...filters, status: params.status }),
+    // A failed read shows an error state instead of crashing the page; sends keep running.
+    listNotificationLogs({ ...filters, status: params.status }).catch(() => null),
     // Same filters without the outcome, only for the tab counts and KPIs.
     params.status ? listNotificationLogs(filters).catch(() => null) : null,
     loadAssignmentRefs().catch(() => null),
@@ -77,8 +77,8 @@ export default async function NotificationLogsPage({
       timezone={locale.timezone}
       now={requestTime()}
       params={params}
-      logs={logs.value}
-      countLogs={params.status ? unfiltered?.value ?? null : logs.value}
+      logs={logs ? logs.value : null}
+      countLogs={!logs ? null : params.status ? unfiltered?.value ?? null : logs.value}
       affiliates={refs ? refs.affiliates.map(({ id, name }) => ({ id, name })) : []}
     />
   );
@@ -99,13 +99,14 @@ export function NotificationLogsScreen({
   timezone: string;
   now: string;
   params: Params;
-  logs: NotificationLog[];
+  /** null when the logs couldn't be loaded. */
+  logs: NotificationLog[] | null;
   /** Logs for the same filters without the outcome (tab counts, KPIs); null hides them. */
   countLogs: NotificationLog[] | null;
   affiliates: Ref[];
 }) {
-  const inSearch = (row: NotificationLog) => matchesQuery(row as unknown as Record<string, unknown>, params.q, SEARCH_KEYS);
-  const filtered = logs.filter(inSearch);
+  const inSearch = (row: NotificationLog) => matchesQuery(row as unknown as Record<string, unknown>, params.q, LOG_SEARCH_KEYS);
+  const filtered = (logs ?? []).filter(inSearch);
   const page = paginateRows(filtered, { page: params.page, pageSize: params.pageSize });
   const query = {
     q: params.q,
@@ -148,7 +149,7 @@ export function NotificationLogsScreen({
   }));
   const related: Record<string, RelatedAttempt[]> = {};
   const pageQueues = new Set(page.items.map((log) => log.queue_id).filter(Boolean));
-  for (const log of [...(countLogs ?? logs)].sort((a, b) => a.attempt - b.attempt || a.created_at.localeCompare(b.created_at))) {
+  for (const log of [...(countLogs ?? logs ?? [])].sort((a, b) => a.attempt - b.attempt || a.created_at.localeCompare(b.created_at))) {
     if (!log.queue_id || !pageQueues.has(log.queue_id)) continue;
     (related[log.queue_id] ??= []).push({
       id: log.id,
@@ -160,12 +161,14 @@ export function NotificationLogsScreen({
   }
 
   const hasFilters = Boolean(params.q?.trim() || params.affiliate_id || params.phone || params.event_type || params.status || params.from || params.to);
-  const eventTypes = [...new Set([...(countLogs ?? logs).map((l) => l.event_type), ...(params.event_type ? [params.event_type] : [])])];
+  const eventTypes = [...new Set([...(countLogs ?? logs ?? []).map((l) => l.event_type), ...(params.event_type ? [params.event_type] : [])])];
   const affiliateOptions =
     params.affiliate_id && !affiliateName.has(params.affiliate_id) ? [{ id: params.affiliate_id, name: `${params.affiliate_id.slice(0, 8)}…` }, ...affiliates] : affiliates;
   const pageSize = page.pageSize;
   const pageSizes = PAGE_SIZES.includes(pageSize) ? PAGE_SIZES : [...PAGE_SIZES, pageSize].sort((a, b) => a - b);
   const tabHref = (status: string) => buildTableHref('/notification-logs', withoutStatus, { status: status || undefined });
+  const { pageSize: _omitPageSize, ...exportQuery } = query;
+  void _omitPageSize;
 
   return (
     <ClearAdminShell brand={brand} activeHref="/notification-logs" user={user} crumbs={[{ label: 'Messaging' }, { label: 'Notification Logs' }]}>
@@ -179,6 +182,16 @@ export function NotificationLogsScreen({
             <Link href="/whatsapp" className={ui.btn}>
               WhatsApp setup
             </Link>
+            {logs && filtered.length ? (
+              <a
+                href={buildTableHref('/api/notification-logs/export', exportQuery)}
+                className={ui.btn}
+                download="notification-logs.csv"
+                title={`${filtered.length} rows, current filters · no phones or payloads`}
+              >
+                Export CSV
+              </a>
+            ) : null}
           </div>
         </header>
 
@@ -296,7 +309,15 @@ export function NotificationLogsScreen({
             Last digits of the phone number
           </span>
 
-          {page.items.length === 0 ? (
+          {!logs ? (
+            <div className={ui.errorBox} role="alert">
+              <b>Unable to load notification logs</b>
+              <p>Sends keep running; only the log view failed.</p>
+              <Link href={buildTableHref('/notification-logs', query)} className={ui.btn} style={{ alignSelf: 'flex-start' }}>
+                Retry
+              </Link>
+            </div>
+          ) : page.items.length === 0 ? (
             hasFilters ? (
               <div className={ui.empty}>
                 <b>No logs match these filters</b>

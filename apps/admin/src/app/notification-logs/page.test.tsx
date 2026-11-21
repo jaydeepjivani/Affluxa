@@ -28,7 +28,7 @@ const failed = log({ id: 'log-2', attempt: 2, outcome: 'failed', error_message: 
 const noop = async () => {};
 
 describe('notification logs', () => {
-  const screen = (params: Record<string, string>, logs: NotificationLog[], countLogs: NotificationLog[] | null = logs) =>
+  const screen = (params: Record<string, string>, logs: NotificationLog[] | null, countLogs: NotificationLog[] | null = logs) =>
     renderToStaticMarkup(createElement(NotificationLogsScreen, { user, brand: 'AFFLUXA', timezone: 'UTC', now, params, logs, countLogs, affiliates: [{ id: AFF, name: 'Northwind Media' }] }));
 
   it('renders logs with names, outcomes, KPIs and all filters', () => {
@@ -48,6 +48,20 @@ describe('notification logs', () => {
     expect(screen({ status: 'failed' }, [failed], [log(), failed])).toContain('name="status" value="failed"');
     expect(screen({}, [])).toContain('No notification logs');
     expect(screen({ phone: '0000' }, [])).toContain('No logs match these filters');
+  });
+
+  it('links the CSV export with the current filters', () => {
+    const html = screen({ status: 'failed', phone: '5678', pageSize: '25' }, [failed], [log(), failed]);
+    expect(html).toContain('href="/api/notification-logs/export?phone=5678&amp;status=failed"');
+    expect(screen({}, [])).not.toContain('Export CSV');
+  });
+
+  it('shows a load error instead of the table', () => {
+    const html = screen({}, null, null);
+    expect(html).toContain('Unable to load notification logs');
+    expect(html).toContain('Sends keep running; only the log view failed.');
+    expect(html).not.toContain('Export CSV');
+    expect(html).not.toContain('Accepted by provider');
   });
 });
 

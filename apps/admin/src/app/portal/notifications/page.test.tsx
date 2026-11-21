@@ -92,15 +92,21 @@ describe('PortalNotificationsScreen', () => {
     expect(html).not.toContain('chargeback');
   });
 
-  it('renders delivery history and its empty / error states', () => {
+  it('renders the recent notification logs preview and its empty / error states', () => {
     const html = render();
+    expect(html).toContain('Recent notification logs');
+    expect(html).toContain('href="/portal/notifications/logs"');
+    expect(html).toContain('View all notification logs');
     expect(html).toContain('Lead sold · €27.00');
     expect(html).toContain('Payout changed');
     expect(html).toContain('Delivered');
     expect(html).toContain('Failed');
     expect(html).toContain('at 2026-11-19');
     expect(render({}, base, { deliveries: { ok: true, value: [] } })).toContain('No messages yet.');
-    expect(render({}, base, { deliveries: { ok: false, error: 'x' } })).toContain('Delivery history unavailable');
+    expect(render({}, base, { deliveries: { ok: false, error: 'x' } })).toContain('Notification logs unavailable');
+    expect(html).toContain('Other notifications');
+    expect(html).toContain('href="/portal/postbacks"');
+    expect(html).toContain('href="/portal/settings"');
   });
 
   it('shows saved and error banners', () => {
@@ -117,5 +123,16 @@ describe('PortalNotificationsScreen', () => {
     const html = render({}, null);
     expect(html).toContain('We couldn’t load your notification settings');
     expect(html).not.toContain('name="whatsapp_number"');
+    expect(html).toContain('Retry');
+    // The logs preview and the other links still render.
+    expect(html).toContain('Lead sold · €27.00');
+    expect(html).toContain('Other notifications');
+  });
+
+  it('shows only the latest five in the preview', () => {
+    const many = Array.from({ length: 8 }, (_, i) => ({ ...deliveries[0], id: `m${i}`, preview: `Preview ${i}` }));
+    const html = render({}, base, { deliveries: { ok: true, value: many } });
+    expect(html).toContain('Preview 4');
+    expect(html).not.toContain('Preview 5');
   });
 });

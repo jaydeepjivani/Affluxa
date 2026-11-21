@@ -166,3 +166,50 @@ export function toPortalDeliveryRows(
       when: formatWhen(row.created_at),
     }));
 }
+
+/** Rows shown in the "Recent notification logs" preview on /portal/notifications. */
+export const RECENT_PREVIEW = 5;
+
+/** Result tabs on /portal/notifications/logs, in the design's order. */
+export const DELIVERY_OUTCOME_TABS: Array<{ value: '' | AffiliateNotificationDeliverySummary['outcome']; label: string }> = [
+  { value: '', label: 'All' },
+  { value: 'delivered', label: 'Delivered' },
+  { value: 'sent', label: 'Sent' },
+  { value: 'queued', label: 'Queued' },
+  { value: 'failed', label: 'Failed' },
+  { value: 'skipped', label: 'Not sent' },
+];
+
+export type PortalLogsParams = { outcome?: string; event?: string; q?: string };
+export type PortalLogsFilters = { outcome: string; event: string; q: string };
+
+/** URL params → filters; unknown outcomes are ignored, free text is trimmed and capped. */
+export function parseLogsParams(params: PortalLogsParams): PortalLogsFilters {
+  const outcome = DELIVERY_OUTCOME_TABS.some((tab) => tab.value && tab.value === params.outcome) ? (params.outcome as string) : '';
+  return {
+    outcome,
+    event: (params.event ?? '').trim().slice(0, 64),
+    q: (params.q ?? '').trim().slice(0, 100),
+  };
+}
+
+/** Event + search filter (the result tabs count over this set). Search covers the event and the redacted preview. */
+export function filterPortalDeliveries(rows: PortalDeliveryRow[], filters: Pick<PortalLogsFilters, 'event' | 'q'>): PortalDeliveryRow[] {
+  const needle = filters.q.toLowerCase();
+  return rows.filter(
+    (row) =>
+      (!filters.event || row.event_type === filters.event) &&
+      (!needle || [row.preview ?? '', row.eventLabel, row.event_type].some((text) => text.toLowerCase().includes(needle))),
+  );
+}
+
+/** Known events plus any others present in the rows (and the selected one). */
+export function deliveryEventOptions(rows: PortalDeliveryRow[], selected = ''): Array<{ value: string; label: string }> {
+  const events = new Set([...Object.keys(EVENT_LABEL), ...rows.map((row) => row.event_type), ...(selected ? [selected] : [])]);
+  return [...events].map((value) => ({ value, label: notificationEventLabel(value) }));
+}
+
+export function deliveryCounts(rows: PortalDeliveryRow[]): { total: number; delivered: number; failed: number; skipped: number } {
+  const count = (outcome: string) => rows.filter((row) => row.outcome === outcome).length;
+  return { total: rows.length, delivered: count('delivered'), failed: count('failed'), skipped: count('skipped') };
+}
