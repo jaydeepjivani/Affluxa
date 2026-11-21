@@ -4,7 +4,7 @@ import { Fragment, useState } from 'react';
 import ui from '@/app/clear-ui.module.css';
 import styles from '@/app/portal/postbacks/portal-postbacks.module.css';
 import { OUTCOME_TONE } from '@/lib/postbacks/postback-view';
-import type { PortalPostbackLogRow } from '@/lib/affiliate-portal/postbacks-view';
+import { httpTone, type PortalPostbackLogRow } from '@/lib/affiliate-portal/postbacks-view';
 
 function Detail({ row }: { row: PortalPostbackLogRow }) {
   return (
@@ -15,7 +15,9 @@ function Detail({ row }: { row: PortalPostbackLogRow }) {
         {row.request_url_redacted}
       </dd>
       <dt>What happened</dt>
-      <dd className={row.outcome === 'failed' ? styles.bad : undefined}>{row.explain}</dd>
+      <dd>
+        <b className={row.outcome === 'failed' ? styles.bad : row.outcome === 'success' ? styles.ok : undefined}>{row.explain}</b>
+      </dd>
       <dt>Your server replied</dt>
       <dd className={styles.url}>
         {row.response_status != null ? `HTTP ${row.response_status}` : 'No response'}
@@ -46,20 +48,22 @@ export function PortalPostbackLogs({ rows }: { rows: PortalPostbackLogRow[] }) {
     <>
       <div className={ui.tableWrap}>
         <table className={ui.table}>
-          <caption className="afx-visually-hidden">Delivery history</caption>
+          <caption className="afx-visually-hidden">Delivery logs</caption>
           <colgroup>
             <col style={{ width: '112px' }} />
-            <col style={{ width: '24%' }} />
+            <col style={{ width: '17%' }} />
+            <col style={{ width: '15%' }} />
             <col style={{ width: '72px' }} />
-            <col style={{ width: '64px' }} />
+            <col style={{ width: '60px' }} />
             <col style={{ width: '72px' }} />
-            <col className={ui.colContact} style={{ width: '30%' }} />
-            <col style={{ width: '16%' }} />
+            <col className={ui.colContact} style={{ width: '28%' }} />
+            <col style={{ width: '140px' }} />
           </colgroup>
           <thead>
             <tr>
               <th scope="col">Result</th>
               <th scope="col">Event</th>
+              <th scope="col">Endpoint</th>
               <th scope="col">Attempt</th>
               <th scope="col">HTTP</th>
               <th scope="col">Time</th>
@@ -95,12 +99,19 @@ export function PortalPostbackLogs({ rows }: { rows: PortalPostbackLogRow[] }) {
                         }}
                       >
                         <b className={ui.ellipsis}>{row.eventLabel}</b>
-                        <span className={`${ui.sub} ${ui.ellipsis}`}>{row.configName}</span>
+                        <span className={`${ui.sub} ${ui.ellipsis} ${ui.mono}`}>{row.event_type}</span>
                       </button>
                     </td>
-                    <td>#{row.attempt}</td>
-                    <td className={ui.mono}>{row.response_status ?? '—'}</td>
-                    <td>{row.latency}</td>
+                    <td>
+                      <span className={ui.ellipsis} title={row.configName}>
+                        {row.configName}
+                      </span>
+                    </td>
+                    <td className={ui.mono}>#{row.attempt}</td>
+                    <td className={ui.mono}>
+                      <b className={styles[httpTone(row.response_status)]}>{row.response_status ?? '—'}</b>
+                    </td>
+                    <td className={ui.mono}>{row.latency}</td>
                     <td className={ui.colContact}>
                       <span className={`${ui.ellipsis} ${ui.mono} ${ui.sub}`} title={row.request_url_redacted}>
                         {row.request_url_redacted}
@@ -110,7 +121,7 @@ export function PortalPostbackLogs({ rows }: { rows: PortalPostbackLogRow[] }) {
                   </tr>
                   {expanded ? (
                     <tr className={styles.detailRow} id={`ppl-${row.id}`}>
-                      <td colSpan={7}>
+                      <td colSpan={8}>
                         <Detail row={row} />
                       </td>
                     </tr>
@@ -122,7 +133,7 @@ export function PortalPostbackLogs({ rows }: { rows: PortalPostbackLogRow[] }) {
         </table>
       </div>
 
-      <ul className={ui.cards} aria-label="Delivery history">
+      <ul className={ui.cards} aria-label="Delivery logs">
         {rows.map((row) => {
           const expanded = open.has(row.id);
           return (

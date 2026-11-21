@@ -212,3 +212,51 @@
   color: var(--p-mute);
   font-size: 13px;
 }
+
+/* Recent notification logs preview */
+.recentHead {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.recentHead .viewAll {
+  margin-left: auto;
+}
+
+/* /portal/notifications/logs */
+.logTable tbody tr {
+  cursor: default;
+}
+
+.eventCell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.logFilters {
+  flex-wrap: wrap;
+}
+
+.eventSelect {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 760px) {
+  .logFilters > * {
+    flex: 1 1 100%;
+  }
+
+  .logFilters > button,
+  .logFilters > a {
+    flex: 0 0 auto;
+  }
+
+  .eventSelect {
+    font-size: 16px;
+  }
+}

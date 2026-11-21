@@ -8,7 +8,44 @@ import {
 } from '@affluxa/shared';
 import { SAMPLE_CONTEXT, successRate } from '@/lib/postbacks/postback-view';
 
-/** Pure helpers for /portal/postbacks (safe for client components). */
+/** Pure helpers for /portal/postbacks, /new, /[id] and /logs (safe for client components). */
+
+export const POSTBACKS_PATH = '/portal/postbacks';
+export const POSTBACKS_NEW_PATH = `${POSTBACKS_PATH}/new`;
+export const POSTBACKS_LOGS_PATH = `${POSTBACKS_PATH}/logs`;
+
+/** Configure screen for one of the affiliate's own endpoints. */
+export function postbackEditPath(id: string): string {
+  return `${POSTBACKS_PATH}/${encodeURIComponent(id)}`;
+}
+
+/** Delivery logs, optionally pre-filtered to one endpoint. */
+export function postbackLogsPath(configId?: string | null): string {
+  return configId ? `${POSTBACKS_LOGS_PATH}?config=${encodeURIComponent(configId)}` : POSTBACKS_LOGS_PATH;
+}
+
+/**
+ * Old single-page URLs → the split screens: ?new=1 → /new, ?edit=<id> → /<id> (errors carried
+ * over), ?outcome= / ?page= (the old history card) → /logs. Null when the URL is already current.
+ */
+export function legacyPostbacksRedirect(params: {
+  new?: string;
+  edit?: string;
+  error?: string;
+  outcome?: string;
+  page?: string;
+}): string | null {
+  const withError = (path: string) => (params.error ? `${path}?${new URLSearchParams({ error: params.error })}` : path);
+  if (params.edit) return withError(postbackEditPath(params.edit));
+  if (params.new) return withError(POSTBACKS_NEW_PATH);
+  if (params.outcome || params.page) {
+    const query = new URLSearchParams();
+    if (params.outcome) query.set('outcome', params.outcome);
+    if (params.page) query.set('page', params.page);
+    return `${POSTBACKS_LOGS_PATH}?${query}`;
+  }
+  return null;
+}
 
 /** Same copy as the Expo app (apps/affiliate/src/screens/PostbacksScreen.ts). */
 export const POSTBACKS_COPY = {
@@ -55,6 +92,60 @@ export const PORTAL_OUTCOME_TABS = [
   { value: 'failed', label: 'Failed' },
   { value: 'skipped', label: 'Not sent' },
 ] as const;
+
+export const PORTAL_LOG_PAGE_SIZES = [10, 25, 50, 100] as const;
+export const PORTAL_LOG_PAGE_SIZE = 25;
+
+export type PortalLogFilters = {
+  /** postback_config_id */
+  config?: string;
+  /** event_type */
+  event?: string;
+  q?: string;
+};
+
+/**
+ * Endpoint / event / search filters for the delivery logs (outcome is a separate tab).
+ * Search covers what the affiliate sees: event ID, event type, redacted URL and HTTP code —
+ * never the lead reference.
+ */
+export function filterPortalLogs<T extends Pick<PostbackLog, 'postback_config_id' | 'event_type' | 'event_id' | 'request_url_redacted' | 'response_status'>>(
+  logs: readonly T[],
+  filters: PortalLogFilters,
+): T[] {
+  const needle = (filters.q ?? '').trim().toLowerCase();
+  return logs.filter(
+    (log) =>
+      (!filters.config || log.postback_config_id === filters.config) &&
+      (!filters.event || log.event_type === filters.event) &&
+      (!needle ||
+        [log.event_id, log.event_type, log.request_url_redacted, log.response_status == null ? '' : String(log.response_status)].some((value) =>
+          value.toLowerCase().includes(needle),
+        )),
+  );
+}
+
+/** Summary row above the logs table, for the current endpoint / event / search scope. */
+export function portalLogKpis(logs: Pick<PostbackLog, 'outcome'>[]) {
+  return {
+    attempts: logs.length,
+    delivered: logs.filter((log) => log.outcome === 'success').length,
+    failed: logs.filter((log) => log.outcome === 'failed').length,
+    notSent: logs.filter((log) => matchesOutcome(log, 'skipped')).length,
+  };
+}
+
+/** "86% delivered" for an endpoint card (sent requests only), or null with nothing sent. */
+export function endpointDeliveryRate(logs: Pick<PostbackLog, 'outcome'>[]): string | null {
+  const rate = successRate(logs);
+  return rate === '—' ? null : `${rate} delivered`;
+}
+
+/** Colour key for an HTTP status: 2xx ok, any other code bad, no response muted. */
+export function httpTone(status: number | null): 'ok' | 'bad' | 'mutedText' {
+  if (status == null) return 'mutedText';
+  return status >= 200 && status < 300 ? 'ok' : 'bad';
+}
 
 export function eventLabel(event: string): string {
   return PORTAL_EVENTS.find((row) => row.event === event)?.label ?? event;

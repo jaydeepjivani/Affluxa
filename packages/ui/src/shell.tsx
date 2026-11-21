@@ -1,5 +1,13 @@
 import type { ReactNode } from 'react';
-import { ADMIN_NAV_GROUPS, AFFILIATE_NAV, isNavItemActive } from './nav';
+import {
+  ADMIN_MOBILE_TABS,
+  ADMIN_NAV_GROUPS,
+  AFFILIATE_NAV,
+  NAV_ICONS,
+  activeNavGroup,
+  isNavItemActive,
+  type NavIconName,
+} from './nav';
 import { Mark } from './primitives';
 
 export type ShellUser = {
@@ -28,9 +36,18 @@ function Brand({ brand, logoUrl, href }: { brand: string; logoUrl?: string | nul
   );
 }
 
+export function NavIcon({ name, className = 'afx-nav-icon' }: { name: NavIconName; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true" focusable="false">
+      <path d={NAV_ICONS[name]} />
+    </svg>
+  );
+}
+
 /**
- * Admin layout: plum sidebar with grouped navigation, a topbar for page-level
- * actions (sign out, theme, etc.) and the content column.
+ * Admin layout ("focused sidebar"): seven groups with line icons where only the group holding
+ * the current page starts open (one open at a time), Help + the signed-in user in a small
+ * footer, and on phones/tablets a bottom tab bar with a "More" sheet listing every page.
  * Pass `activeHref` (the current pathname) to highlight the current page.
  */
 export function AdminShell({
@@ -40,6 +57,8 @@ export function AdminShell({
   user,
   topbar,
   topbarActions,
+  accountAction,
+  helpHref,
   children,
 }: {
   brand?: string;
@@ -48,47 +67,76 @@ export function AdminShell({
   user?: ShellUser;
   /** Left side of the topbar, e.g. a breadcrumb or page context. */
   topbar?: ReactNode;
-  /** Right side of the topbar, e.g. the sign-out form. */
+  /** Right side of the topbar, e.g. the theme toggle. */
   topbarActions?: ReactNode;
+  /** Shown beside the user in the sidebar footer and in the phone "More" sheet, e.g. a sign-out form. */
+  accountAction?: ReactNode;
+  /** Help & Guides link in the footer, when the app has one. */
+  helpHref?: string;
   children: ReactNode;
 }) {
   const showTopbar = Boolean(topbar || topbarActions);
+  const openGroup = activeNavGroup(activeHref);
+  const helpActive = helpHref ? isNavItemActive(helpHref, activeHref) : false;
+  const onTab = ADMIN_MOBILE_TABS.some((tab) => isNavItemActive(tab.href, activeHref));
   return (
     <div className="afx-admin">
       <aside className="afx-sidebar" aria-label="Admin navigation">
         <Brand brand={brand} logoUrl={logoUrl} href="/dashboard" />
         <nav className="afx-sidenav">
-          {ADMIN_NAV_GROUPS.map((group) => (
-            <div className="afx-sidenav-group" key={group.label}>
-              <span className="afx-sidenav-heading">{group.label}</span>
-              <ul>
-                {group.items.map((item) => {
-                  const active = isNavItemActive(item.href, activeHref);
-                  return (
-                    <li key={item.href}>
-                      <a
-                        href={item.href}
-                        className={active ? 'afx-sidenav-link is-active' : 'afx-sidenav-link'}
-                        aria-current={active ? 'page' : undefined}
-                      >
-                        {item.label}
-                      </a>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
+          {ADMIN_NAV_GROUPS.map((group) => {
+            const current = openGroup?.id === group.id;
+            return (
+              <details className="afx-sidenav-group" name="afx-admin-nav" open={current} key={group.id}>
+                <summary className={current ? 'afx-sidenav-heading is-current' : 'afx-sidenav-heading'}>
+                  <NavIcon name={group.id} />
+                  <span className="afx-sidenav-label">{group.label}</span>
+                  <NavIcon name="chevron" className="afx-sidenav-chevron" />
+                </summary>
+                <ul>
+                  {group.items.map((item) => {
+                    const active = isNavItemActive(item.href, activeHref);
+                    return (
+                      <li key={item.href}>
+                        <a
+                          href={item.href}
+                          className={active ? 'afx-sidenav-link is-active' : 'afx-sidenav-link'}
+                          aria-current={active ? 'page' : undefined}
+                        >
+                          {item.label}
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </details>
+            );
+          })}
         </nav>
-        {user ? (
+        {user || helpHref ? (
           <div className="afx-sidebar-foot">
-            <span className="afx-avatar" aria-hidden="true">
-              {initials(user.name)}
-            </span>
-            <div>
-              <strong>{user.name}</strong>
-              {user.detail ? <small>{user.detail}</small> : null}
-            </div>
+            {helpHref ? (
+              <a
+                href={helpHref}
+                className={helpActive ? 'afx-sidenav-help is-active' : 'afx-sidenav-help'}
+                aria-current={helpActive ? 'page' : undefined}
+              >
+                <NavIcon name="help" />
+                Help &amp; Guides
+              </a>
+            ) : null}
+            {user ? (
+              <div className="afx-sidebar-user">
+                <span className="afx-avatar" aria-hidden="true">
+                  {initials(user.name)}
+                </span>
+                <div>
+                  <strong>{user.name}</strong>
+                  {user.detail ? <small>{user.detail}</small> : null}
+                </div>
+                {accountAction ? <span className="afx-sidebar-account">{accountAction}</span> : null}
+              </div>
+            ) : null}
           </div>
         ) : null}
       </aside>
@@ -101,6 +149,56 @@ export function AdminShell({
         ) : null}
         <main className="afx-content">{children}</main>
       </div>
+      <nav className="afx-tabbar" aria-label="Admin navigation (mobile)">
+        {ADMIN_MOBILE_TABS.map((tab) => {
+          const active = isNavItemActive(tab.href, activeHref);
+          return (
+            <a key={tab.href} href={tab.href} className="afx-tabbar-link" aria-current={active ? 'page' : undefined}>
+              <NavIcon name={tab.icon} />
+              {tab.label}
+            </a>
+          );
+        })}
+        <details className="afx-more" key={activeHref ?? ''}>
+          <summary className={onTab ? 'afx-tabbar-link' : 'afx-tabbar-link is-current'}>
+            <NavIcon name="more" />
+            More
+          </summary>
+          <div className="afx-more-sheet" role="dialog" aria-label="All pages">
+            <b className="afx-more-title">All pages</b>
+            <div className="afx-more-groups">
+              {ADMIN_NAV_GROUPS.map((group) => (
+                <div key={group.id} className="afx-more-group">
+                  <span className="afx-more-heading">
+                    <NavIcon name={group.id} />
+                    {group.label}
+                  </span>
+                  {group.items.map((item) => {
+                    const active = isNavItemActive(item.href, activeHref);
+                    return (
+                      <a key={item.href} href={item.href} aria-current={active ? 'page' : undefined}>
+                        {item.label}
+                      </a>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+            {user || helpHref || accountAction ? (
+              <div className="afx-more-foot">
+                {user ? (
+                  <span className="afx-more-user">
+                    <b>{user.name}</b>
+                    {user.detail ? <small> · {user.detail}</small> : null}
+                  </span>
+                ) : null}
+                {helpHref ? <a href={helpHref}>Help</a> : null}
+                {accountAction}
+              </div>
+            ) : null}
+          </div>
+        </details>
+      </nav>
     </div>
   );
 }

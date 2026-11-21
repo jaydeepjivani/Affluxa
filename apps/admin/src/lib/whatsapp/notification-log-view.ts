@@ -80,3 +80,51 @@ export function acceptedRate(outcomes: string[]): number | null {
   if (!sent.length) return null;
   return sent.filter((o) => o !== 'failed' && o !== 'dead_letter').length / sent.length;
 }
+
+/** Search keys the page and the CSV export both match `q` against. */
+export const LOG_SEARCH_KEYS = ['affiliate_id', 'event_type', 'outcome', 'phone_redacted', 'error_message'];
+
+/**
+ * CSV export columns: the identifiers and outcome already shown in the table. Phones and
+ * request/response payloads stay out of the file (they're only viewable, redacted, on screen).
+ */
+export const LOG_EXPORT_COLUMNS = [
+  { key: 'created_at', header: 'created_at' },
+  { key: 'affiliate_id', header: 'affiliate_id' },
+  { key: 'affiliate_name', header: 'affiliate_name' },
+  { key: 'event_type', header: 'event_type' },
+  { key: 'event_id', header: 'event_id' },
+  { key: 'template_id', header: 'template_id' },
+  { key: 'queue_id', header: 'queue_id' },
+  { key: 'attempt', header: 'attempt' },
+  { key: 'outcome', header: 'outcome' },
+  { key: 'error_message', header: 'error_message' },
+];
+
+export function toLogExportRows(
+  logs: Array<{
+    created_at: string;
+    affiliate_id: string | null;
+    event_type: string;
+    event_id: string | null;
+    template_id: string | null;
+    queue_id: string | null;
+    attempt: number;
+    outcome: string;
+    error_message: string | null;
+  }>,
+  affiliateName: (id: string) => string | undefined,
+): Array<Record<string, unknown>> {
+  return logs.map((log) => ({
+    created_at: log.created_at,
+    affiliate_id: log.affiliate_id,
+    affiliate_name: log.affiliate_id ? affiliateName(log.affiliate_id) ?? '' : '',
+    event_type: log.event_type,
+    event_id: log.event_id,
+    template_id: log.template_id,
+    queue_id: log.queue_id,
+    attempt: log.attempt,
+    outcome: log.outcome,
+    error_message: log.error_message,
+  }));
+}

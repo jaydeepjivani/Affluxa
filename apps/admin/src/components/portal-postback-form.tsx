@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useFormStatus } from 'react-dom';
 import { POSTBACK_MACROS, renderPostbackUrl, validatePostbackConfigWrite } from '@affluxa/shared';
 import ui from '@/app/clear-ui.module.css';
@@ -38,7 +38,7 @@ function SaveButton({ label }: { label: string }) {
 }
 
 /**
- * Add / edit one of the affiliate's own postback endpoints. Posts the API routes' fields
+ * Configure screen body: add / edit one of the affiliate's own postback endpoints. Posts the API routes' fields
  * (fire_on comma-separated) — never affiliate_id. `affiliateId` is only used for the
  * client-side check with the server's validator and the preview.
  */
@@ -48,6 +48,7 @@ export function PortalPostbackForm({
   campaigns,
   affiliateId,
   serverError,
+  aside,
 }: {
   action: (formData: FormData) => Promise<void>;
   initial: PortalPostbackFormValues;
@@ -55,6 +56,8 @@ export function PortalPostbackForm({
   campaigns: Array<{ id: string; name: string }>;
   affiliateId: string;
   serverError?: string | null;
+  /** Server-rendered extra card under the preview (recent attempts while editing). */
+  aside?: ReactNode;
 }) {
   const editing = Boolean(initial.id);
   const [name, setName] = useState(initial.name);
@@ -104,19 +107,19 @@ export function PortalPostbackForm({
       action={action}
       onSubmit={onSubmit}
       onReset={keepControlledValues}
-      className={`${ui.card} ${styles.formCard}`}
+      className={styles.configure}
       aria-labelledby="ppb-form-title"
     >
-      <div className={ui.cardHead}>
-        <h2 className={ui.cardTitle} id="ppb-form-title">
-          {editing ? `Edit “${initial.name}”` : 'Add endpoint'}
-        </h2>
-        <span className={ui.cardNote}>* required</span>
-      </div>
-      {initial.id ? <input type="hidden" name="id" value={initial.id} /> : null}
+      <section className={`${ui.card} ${styles.formCard}`}>
+        <div className={ui.cardHead}>
+          <h2 className={styles.formTitle} id="ppb-form-title">
+            Endpoint
+          </h2>
+          <span className={ui.cardNote}>* required</span>
+        </div>
+        {initial.id ? <input type="hidden" name="id" value={initial.id} /> : null}
 
-      <div className={ui.split}>
-        <div className={ui.col}>
+        <div className={ui.grid2}>
           <label className={ui.field} htmlFor="ppb-name">
             <span className={ui.fieldLabel}>
               Name *<span className={ui.fieldHint}>{name.length} / 200</span>
@@ -166,7 +169,7 @@ export function PortalPostbackForm({
             </span>
           </label>
 
-          <label className={ui.field} htmlFor="ppb-url">
+          <label className={`${ui.field} ${ui.span2}`} htmlFor="ppb-url">
             <span className={ui.fieldLabel}>
               Endpoint URL (https) *<span className={ui.fieldHint}>{template.length} / 2048</span>
             </span>
@@ -175,7 +178,7 @@ export function PortalPostbackForm({
               ref={urlRef}
               name="url_template"
               required
-              rows={2}
+              rows={3}
               spellCheck={false}
               value={template}
               onFocus={() => {
@@ -190,7 +193,10 @@ export function PortalPostbackForm({
               aria-describedby="ppb-url-hint"
               className={`${ui.input} ${ui.textarea} ${ui.inputMono}`}
             />
-            <span id="ppb-url-hint" className={checks && !checks.valid ? ui.fieldError : ui.fieldHint}>
+            <span
+              id="ppb-url-hint"
+              className={checks && !checks.valid ? ui.fieldError : checks?.unknownMacros.length ? styles.fieldWarn : ui.fieldHint}
+            >
               {checks && !checks.valid
                 ? checks.error
                 : checks?.unknownMacros.length
@@ -198,168 +204,173 @@ export function PortalPostbackForm({
                   : 'Macros are filled in per event; the host must be fixed.'}
             </span>
           </label>
+        </div>
 
-          <div className={styles.fieldset}>
-            <span className={styles.legend}>Macros · click to add</span>
-            <span className={ui.chips}>
-              {POSTBACK_MACROS.map((macro) => (
+        <div className={styles.fieldset}>
+          <span className={styles.legend}>Macros · click to add</span>
+          <span className={styles.macroChips}>
+            {POSTBACK_MACROS.map((macro) => (
+              <button
+                key={macro}
+                type="button"
+                className={styles.macroChip}
+                aria-pressed={template.includes(macro)}
+                title={MACRO_HELP[macro]}
+                onClick={() => insertMacro(macro)}
+              >
+                {macro}
+              </button>
+            ))}
+          </span>
+        </div>
+
+        <fieldset className={styles.fieldset}>
+          <legend className={styles.legend}>Fire on *</legend>
+          <input type="hidden" name="fire_on" value={orderedEvents(fireOn).join(',')} />
+          <div className={styles.toggles}>
+            {PORTAL_EVENTS.map(({ event, label, detail }) => {
+              const on = fireOn.includes(event);
+              return (
                 <button
-                  key={macro}
+                  key={event}
                   type="button"
-                  className={`${ui.chip} ${ui.chipAcc}`}
-                  title={MACRO_HELP[macro]}
-                  onClick={() => insertMacro(macro)}
+                  className={styles.toggle}
+                  aria-pressed={on}
+                  onClick={() => {
+                    setFireOn((current) => (on ? current.filter((e) => e !== event) : [...current, event]));
+                    clear();
+                  }}
                 >
-                  {macro}
+                  <b>
+                    <span aria-hidden="true">{on ? '✓' : '+'}</span> {label}
+                  </b>
+                  <span className={styles.toggleHint}>{detail}</span>
                 </button>
-              ))}
-            </span>
+              );
+            })}
           </div>
+          {fireOn.length === 0 ? <span className={ui.fieldError}>Choose at least one event.</span> : null}
+        </fieldset>
 
+        <div className={styles.optionsRow}>
           <fieldset className={styles.fieldset}>
-            <legend className={styles.legend}>Fire on *</legend>
-            <input type="hidden" name="fire_on" value={orderedEvents(fireOn).join(',')} />
-            <div className={styles.toggles}>
-              {PORTAL_EVENTS.map(({ event, label, detail }) => {
-                const on = fireOn.includes(event);
-                return (
-                  <button
-                    key={event}
-                    type="button"
-                    className={styles.toggle}
-                    aria-pressed={on}
-                    title={detail}
-                    onClick={() => {
-                      setFireOn((current) => (on ? current.filter((e) => e !== event) : [...current, event]));
-                      clear();
-                    }}
-                  >
-                    <span aria-hidden="true">{on ? '✓' : '+'}</span>
-                    {label}
-                  </button>
-                );
-              })}
+            <legend className={styles.legend}>Method</legend>
+            <div className={styles.segmented}>
+              {['GET', 'POST'].map((value) => (
+                <label key={value}>
+                  <input type="radio" name="http_method" value={value} checked={method === value} onChange={() => setMethod(value)} />
+                  {value}
+                </label>
+              ))}
             </div>
-            {fireOn.length === 0 ? <span className={ui.fieldError}>Choose at least one event.</span> : null}
           </fieldset>
-
-          <div className={ui.grid2}>
-            <fieldset className={styles.fieldset}>
-              <legend className={styles.legend}>Method</legend>
-              <div className={styles.segmented}>
-                {['GET', 'POST'].map((value) => (
-                  <label key={value}>
-                    <input type="radio" name="http_method" value={value} checked={method === value} onChange={() => setMethod(value)} />
-                    {value}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <fieldset className={styles.fieldset}>
-              <legend className={styles.legend}>Status</legend>
-              <div className={styles.segmented}>
-                {[
-                  ['active', 'Active'],
-                  ['disabled', 'Paused'],
-                ].map(([value, label]) => (
-                  <label key={value}>
-                    <input type="radio" name="status" value={value} checked={status === value} onChange={() => setStatus(value)} />
-                    {label}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <label className={ui.field} htmlFor="ppb-secret-header">
-              <span className={ui.fieldLabel}>
+          <fieldset className={styles.fieldset}>
+            <legend className={styles.legend}>Status</legend>
+            <div className={styles.segmented}>
+              {[
+                ['active', 'Active'],
+                ['disabled', 'Paused'],
+              ].map(([value, label]) => (
+                <label key={value}>
+                  <input type="radio" name="status" value={value} checked={status === value} onChange={() => setStatus(value)} />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <label className={ui.field} htmlFor="ppb-secret-header">
+            <span className={ui.fieldLabel}>
+              <span>
                 Secret header name <span className={ui.fieldHint}>· optional</span>
               </span>
-              <input
-                id="ppb-secret-header"
-                name="secret_header_name"
-                maxLength={100}
-                value={secretHeader}
-                onChange={(e) => {
-                  setSecretHeader(e.target.value);
-                  clear();
-                }}
-                placeholder="X-Signature"
-                className={`${ui.input} ${ui.inputMono}`}
-              />
-            </label>
-            <label className={ui.field} htmlFor="ppb-secret-value">
-              Secret value
-              <input
-                id="ppb-secret-value"
-                name="secret_value"
-                type="password"
-                maxLength={500}
-                autoComplete="new-password"
-                value={secretValue}
-                onChange={(e) => setSecretValue(e.target.value)}
-                placeholder={initial.has_secret ? 'Secret set · leave blank to keep' : ''}
-                className={ui.input}
-              />
-              <span className={ui.fieldHint}>We store it and never show it again</span>
-            </label>
-          </div>
+            </span>
+            <input
+              id="ppb-secret-header"
+              name="secret_header_name"
+              maxLength={100}
+              value={secretHeader}
+              onChange={(e) => {
+                setSecretHeader(e.target.value);
+                clear();
+              }}
+              placeholder="X-Signature"
+              className={`${ui.input} ${ui.inputMono}`}
+            />
+          </label>
+          <label className={ui.field} htmlFor="ppb-secret-value">
+            Secret value
+            <input
+              id="ppb-secret-value"
+              name="secret_value"
+              type="password"
+              maxLength={500}
+              autoComplete="new-password"
+              value={secretValue}
+              onChange={(e) => setSecretValue(e.target.value)}
+              placeholder={initial.has_secret ? 'Secret set · leave blank to keep' : ''}
+              className={ui.input}
+            />
+            <span className={ui.fieldHint}>We store it and never show it again</span>
+          </label>
         </div>
 
-        <div className={ui.col}>
-          <section className={styles.panel} aria-labelledby="ppb-safety">
-            <h3 className={styles.panelTitle} id="ppb-safety">
-              URL safety
-            </h3>
-            {checks ? (
-              <ul className={styles.checks}>
-                {checks.checks.map((check) => (
-                  <li key={check.text} className={check.ok ? styles.checkOk : styles.checkBad}>
-                    <b aria-hidden="true">{check.ok ? '✓' : '✕'}</b>
-                    <span>{check.text}</span>
-                  </li>
+        {error ? (
+          <p className={`${ui.banner} ${ui.bannerBad}`} role="alert">
+            <b>Couldn’t save.</b>
+            <span>{error}</span>
+          </p>
+        ) : null}
+        <div className={`${ui.formFoot} ${styles.formFoot}`}>
+          <SaveButton label={editing ? 'Save changes' : 'Add endpoint'} />
+          <Link href="/portal/postbacks" className={ui.btn}>
+            Cancel
+          </Link>
+          {editing ? <span className={`${ui.note} ${ui.pushRight}`}>Changes apply to new events</span> : null}
+        </div>
+      </section>
+
+      <div className={ui.col}>
+        <section className={ui.card} aria-labelledby="ppb-safety">
+          <h2 className={ui.cardTitle} id="ppb-safety">
+            URL safety
+          </h2>
+          {checks ? (
+            <ul className={styles.checks}>
+              {checks.checks.map((check) => (
+                <li key={check.text} className={check.ok ? styles.checkOk : styles.checkBad}>
+                  <b aria-hidden="true">{check.ok ? '✓' : '✕'}</b>
+                  <span>{check.text}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className={ui.note}>Enter an endpoint URL to check it.</p>
+          )}
+        </section>
+        <section className={ui.card} aria-labelledby="ppb-preview">
+          <h2 className={ui.cardTitle} id="ppb-preview">
+            Example · a sold lead from your click
+          </h2>
+          {preview ? (
+            <>
+              <p className={`${styles.preview} ${styles.previewAcc}`}>
+                <span className={styles.method}>{method}</span>
+                {preview}
+              </p>
+              <p className={styles.template}>
+                {templateParts(template.trim()).map((part, index) => (
+                  <span key={index} className={part.macro ? (part.known ? styles.macro : styles.macroBad) : undefined}>
+                    {part.text}
+                  </span>
                 ))}
-              </ul>
-            ) : (
-              <p className={ui.note}>Enter an endpoint URL to check it.</p>
-            )}
-          </section>
-          <section className={styles.panel} aria-labelledby="ppb-preview">
-            <h3 className={styles.panelTitle} id="ppb-preview">
-              Example · a sold lead from your click
-            </h3>
-            {preview ? (
-              <>
-                <p className={styles.preview}>
-                  <span className={styles.method}>{method}</span>
-                  {preview}
-                </p>
-                <p className={styles.template}>
-                  {templateParts(template.trim()).map((part, index) => (
-                    <span key={index} className={part.macro ? (part.known ? styles.macro : styles.macroBad) : undefined}>
-                      {part.text}
-                    </span>
-                  ))}
-                </p>
-              </>
-            ) : (
-              <p className={ui.note}>A valid https URL shows the request here, filled with sample values.</p>
-            )}
-            {secretHeader.trim() ? <span className={ui.mono}>{secretHeader.trim()}: ••••••</span> : null}
-          </section>
-        </div>
-      </div>
-
-      {error ? (
-        <p className={`${ui.banner} ${ui.bannerBad}`} role="alert">
-          <b>Couldn’t save.</b>
-          <span>{error}</span>
-        </p>
-      ) : null}
-      <div className={ui.formFoot}>
-        <SaveButton label={editing ? 'Save changes' : 'Add endpoint'} />
-        <Link href="/portal/postbacks" className={ui.btn}>
-          Cancel
-        </Link>
-        {editing ? <span className={`${ui.note} ${ui.pushRight}`}>Changes apply to new events</span> : null}
+              </p>
+              {secretHeader.trim() ? <span className={`${ui.mono} ${ui.muted}`}>{secretHeader.trim()}: ••••••</span> : null}
+            </>
+          ) : (
+            <p className={ui.note}>A valid https URL shows the request here, filled with sample values.</p>
+          )}
+        </section>
+        {aside}
       </div>
     </form>
   );

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Fragment, type ReactNode } from 'react';
-import { AdminShell } from '@affluxa/ui';
+import { AdminShell, NavIcon } from '@affluxa/ui';
 import { signOut } from '@/app/auth/actions';
 import styles from '@/app/clear-shell.module.css';
 import { ClearTheme, ClearThemeToggle } from './clear-theme';
@@ -8,9 +8,10 @@ import { ClearTheme, ClearThemeToggle } from './clear-theme';
 export type Crumb = { label: string; href?: string };
 
 /**
- * AdminShell in the "Clear+" style: scoped tokens, light/dark toggle,
- * breadcrumb topbar and sign out. Navigation, grouping and responsiveness
- * still come from the shared AdminShell.
+ * AdminShell in the "Clear+" style: scoped tokens, light/dark toggle and a
+ * breadcrumb topbar. Navigation (focused sidebar, phone tab bar + "More"
+ * sheet), grouping and responsiveness come from the shared AdminShell; sign
+ * out sits beside the user in the sidebar footer and in the "More" sheet.
  */
 export function ClearAdminShell({
   activeHref,
@@ -50,15 +51,14 @@ export function ClearAdminShell({
             })}
           </nav>
         }
-        topbarActions={
-          <>
-            <ClearThemeToggle />
-            <form action={signOut}>
-              <button type="submit" className={styles.signOut}>
-                Sign out
-              </button>
-            </form>
-          </>
+        topbarActions={<ClearThemeToggle />}
+        accountAction={
+          <form action={signOut}>
+            <button type="submit" className={styles.signOutIcon} title="Sign out">
+              <NavIcon name="signOut" />
+              <span className={styles.signOutLabel}>Sign out</span>
+            </button>
+          </form>
         }
       >
         {children}

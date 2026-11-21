@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { validateAffiliateNotificationWrite, type AffiliateNotificationSettings } from '@affluxa/shared';
 import {
+  deliveryCounts,
+  deliveryEventOptions,
+  filterPortalDeliveries,
+  parseLogsParams,
   deliveryChecklist,
   effectiveStatus,
   notificationSavedMessage,
@@ -79,5 +83,28 @@ describe('notifications-view', () => {
     expect(rows).toEqual([
       { id: 'b', event_type: 'custom', eventLabel: 'custom', outcome: 'skipped', outcomeLabel: 'Not sent', preview: 'p', when: '2026-11-02T00:00:00Z' },
     ]);
+  });
+
+  it('parses the logs URL params', () => {
+    expect(parseLogsParams({ outcome: 'failed', event: ' lead.sold ', q: '  884 ' })).toEqual({ outcome: 'failed', event: 'lead.sold', q: '884' });
+    expect(parseLogsParams({ outcome: 'dead_letter' }).outcome).toBe('');
+    expect(parseLogsParams({ q: 'x'.repeat(500) }).q).toHaveLength(100);
+  });
+
+  it('filters, counts and lists events', () => {
+    const rows = toPortalDeliveryRows(
+      [
+        { id: 'a', affiliate_id: 'x', event_type: 'lead.sold', outcome: 'delivered', created_at: '2026-11-01T00:00:00Z', redacted_preview: 'Lead CI4-1 sold' },
+        { id: 'b', affiliate_id: 'x', event_type: 'custom.event', outcome: 'failed', created_at: '2026-11-02T00:00:00Z', redacted_preview: null },
+      ],
+      (iso) => iso,
+    );
+    expect(filterPortalDeliveries(rows, { event: 'lead.sold', q: '' }).map((r) => r.id)).toEqual(['a']);
+    expect(filterPortalDeliveries(rows, { event: '', q: 'ci4-1' }).map((r) => r.id)).toEqual(['a']);
+    expect(filterPortalDeliveries(rows, { event: '', q: 'custom' }).map((r) => r.id)).toEqual(['b']);
+    expect(deliveryCounts(rows)).toEqual({ total: 2, delivered: 1, failed: 1, skipped: 0 });
+    const options = deliveryEventOptions(rows);
+    expect(options).toContainEqual({ value: 'lead.sold', label: 'Lead sold' });
+    expect(options).toContainEqual({ value: 'custom.event', label: 'custom.event' });
   });
 });
