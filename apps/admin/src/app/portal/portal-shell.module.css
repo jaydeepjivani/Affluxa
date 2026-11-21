@@ -8,7 +8,7 @@
 
 .layout {
   display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
+  grid-template-columns: 236px minmax(0, 1fr);
   min-height: 100vh;
 }
 
@@ -24,7 +24,7 @@
   overflow-y: auto;
 }
 
-.brand {
+.shell .brand {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -81,93 +81,122 @@
   gap: 2px;
 }
 
-.navSecondary {
+.shell .navItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  color: var(--p-ink);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.shell .navItem:hover {
+  background: var(--p-card);
+}
+
+.shell .navItem[aria-current='page'] {
+  background: var(--p-soft);
+  color: var(--p-acc);
+  font-weight: 700;
+}
+
+.shell .navItem:focus-visible,
+.shell .tab:focus-visible,
+.signOut:focus-visible,
+.shell .sheetLinks a:focus-visible {
+  outline: 2px solid var(--p-acc);
+  outline-offset: 1px;
+}
+
+/* Settings, Help and the signed-in user, pinned to the bottom of the sidebar. */
+.foot {
   margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   padding-top: 12px;
   border-top: 1px solid var(--p-line);
 }
 
-.navItem {
+.user {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 9px 12px;
-  border-radius: 10px;
-  color: var(--p-ink);
-  font-size: 14px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.navItem:hover {
-  background: var(--p-card);
-}
-
-.navItem[aria-current='page'] {
-  background: var(--p-soft);
-  color: var(--p-acc);
-}
-
-.icon {
-  width: 18px;
-  text-align: center;
-  opacity: 0.8;
-}
-
-.user {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 8px 10px;
-  align-items: center;
-  padding: 12px 8px 0;
-  border-top: 1px solid var(--p-line);
+  padding: 6px 8px;
 }
 
 .avatar {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  flex: none;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
-  background: var(--p-ink);
-  color: var(--p-bg);
-  font-size: 13px;
+  background: var(--p-soft);
+  color: var(--p-acc);
+  font-size: 12px;
   font-weight: 800;
 }
 
 .userText {
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-width: 0;
+  line-height: 1.25;
 }
 
 .userText b {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13.5px;
+  font-size: 13px;
 }
 
 .userText small {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--p-mute);
 }
 
-.user form {
-  grid-column: 1 / -1;
+/* Icon-only in the sidebar; a text button in the phone sheet. */
+.signOut {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--p-mute);
+  cursor: pointer;
 }
 
-.signOut {
-  width: 100%;
-  padding: 7px 10px;
-  border-radius: 9px;
-  border: 1px solid var(--p-line-strong);
+.signOut:hover {
   background: var(--p-card);
   color: var(--p-ink);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
+}
+
+.signOut svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.signOutLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .main {
@@ -202,67 +231,160 @@
   gap: 8px;
 }
 
-.more {
-  position: relative;
-  display: none;
-}
-
-.more summary {
-  list-style: none;
-  padding: 7px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--p-line-strong);
-  background: var(--p-card);
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.more summary::-webkit-details-marker {
-  display: none;
-}
-
-.moreMenu {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 6px);
-  display: flex;
-  flex-direction: column;
-  min-width: 190px;
-  padding: 6px;
-  border-radius: 12px;
-  border: 1px solid var(--p-line);
-  background: var(--p-card);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
-}
-
-.moreMenu a,
-.moreMenu button {
-  padding: 9px 12px;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-  color: var(--p-ink);
-  font: inherit;
-  font-size: 14px;
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.moreMenu a[aria-current='page'] {
-  background: var(--p-soft);
-  color: var(--p-acc);
-}
-
+/* Content spans the full width beside the sidebar. */
 .content {
   width: 100%;
-  max-width: 1240px;
   padding: 28px 40px 48px;
 }
 
 .tabbar {
   display: none;
+}
+
+.shell .tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 52px;
+  padding: 4px 2px;
+  border-radius: 10px;
+  color: var(--p-mute);
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+  list-style: none;
+  cursor: pointer;
+}
+
+.shell .tab::-webkit-details-marker {
+  display: none;
+}
+
+.shell .tab svg {
+  width: 22px;
+  height: 22px;
+}
+
+.shell .tab[aria-current='page'],
+.shell .tab[data-current='true'],
+.more[open] > .tab {
+  color: var(--p-acc);
+}
+
+.more > summary {
+  position: relative;
+}
+
+/* Tapping outside the sheet hits this backdrop, which belongs to the summary, so it closes. */
+.more[open] > summary::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: rgba(0, 0, 0, 0.32);
+  cursor: default;
+}
+
+.sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(64px + env(safe-area-inset-bottom));
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: calc(100dvh - 120px);
+  overflow-y: auto;
+  padding: 18px 18px 14px;
+  border-radius: 24px 24px 0 0;
+  background: var(--p-card);
+  color: var(--p-ink);
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.18);
+}
+
+.sheetCompany {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sheetCompany b {
+  font-size: 16px;
+}
+
+.sheetCompany small {
+  font-size: 12px;
+  color: var(--p-mute);
+}
+
+.sheetLinks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 10px;
+}
+
+.shell .sheetLinks a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 8px;
+  border-radius: 10px;
+  color: var(--p-ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.shell .sheetLinks a[aria-current='page'] {
+  background: var(--p-soft);
+  color: var(--p-acc);
+}
+
+.sheetFoot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--p-line);
+}
+
+.sheetFoot .signOut {
+  width: auto;
+  height: auto;
+  display: inline-flex;
+  gap: 6px;
+  padding: 6px 8px;
+  color: var(--p-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.sheetFoot .signOutLabel {
+  position: static;
+  width: auto;
+  height: auto;
+  clip-path: none;
+}
+
+/* NavIcon from @affluxa/ui (line icons). */
+.shell :global(.afx-nav-icon) {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.shell .tab :global(.afx-nav-icon) {
+  width: 22px;
+  height: 22px;
 }
 
 @media (max-width: 900px) {
@@ -278,12 +400,8 @@
     padding: 12px 16px;
   }
 
-  .more {
-    display: block;
-  }
-
   .content {
-    padding: 20px 16px 96px;
+    padding: 20px 16px calc(96px + env(safe-area-inset-bottom));
   }
 
   .tabbar {
@@ -291,31 +409,10 @@
     inset: auto 0 0 0;
     z-index: 10;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
     padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--p-line);
     background: var(--p-card);
-  }
-
-  .tabbar a {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    padding: 6px 4px;
-    border-radius: 10px;
-    font-size: 11.5px;
-    font-weight: 700;
-    color: var(--p-mute);
-    text-decoration: none;
-  }
-
-  .tabbar a span {
-    font-size: 16px;
-  }
-
-  .tabbar a[aria-current='page'] {
-    color: var(--p-acc);
-    background: var(--p-soft);
   }
 }

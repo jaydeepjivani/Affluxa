@@ -1,22 +1,25 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { NavIcon, type NavIconName } from '@affluxa/ui';
 import { signOut } from '@/app/auth/actions';
 import styles from '@/app/portal/portal-shell.module.css';
 import { ClearTheme, ClearThemeToggle } from './clear-theme';
 
-export const PORTAL_NAV = [
-  { href: '/portal/dashboard', label: 'Dashboard', icon: '◧' },
-  { href: '/portal/links', label: 'Links', icon: '⛓' },
-  { href: '/portal/postbacks', label: 'Postbacks', icon: '⇄' },
-  { href: '/portal/invoices', label: 'Invoices', icon: '▤' },
-  { href: '/portal/notifications', label: 'Notifications', icon: '✉' },
-  { href: '/portal/profile', label: 'Profile', icon: '◉' },
-] as const;
+type PortalNavItem = { href: string; label: string; icon: NavIconName };
 
-export const PORTAL_SECONDARY = [
-  { href: '/portal/settings', label: 'Settings', icon: '⚙' },
-  { href: '/portal/help', label: 'Help', icon: '?' },
-] as const;
+export const PORTAL_NAV: readonly PortalNavItem[] = [
+  { href: '/portal/dashboard', label: 'Dashboard', icon: 'overview' },
+  { href: '/portal/links', label: 'Links', icon: 'link' },
+  { href: '/portal/postbacks', label: 'Postbacks', icon: 'postbacks' },
+  { href: '/portal/invoices', label: 'Invoices', icon: 'invoice' },
+  { href: '/portal/notifications', label: 'Notifications', icon: 'bell' },
+  { href: '/portal/profile', label: 'Profile', icon: 'user' },
+];
+
+export const PORTAL_SECONDARY: readonly PortalNavItem[] = [
+  { href: '/portal/settings', label: 'Settings', icon: 'settings' },
+  { href: '/portal/help', label: 'Help & Guides', icon: 'help' },
+];
 
 /** Bottom tabs on phones (the rest is in the "More" menu). */
 const MOBILE_TABS = ['/portal/dashboard', '/portal/links', '/portal/postbacks', '/portal/invoices'];
@@ -33,8 +36,10 @@ function initials(name: string): string {
 }
 
 /**
- * Affiliate portal layout ("Clear+" tokens): sidebar with company + navigation on desktop,
- * bottom tabs + a More menu on phones. No lead pages exist in the portal.
+ * Affiliate portal layout ("Clear+" tokens), in the same style as the admin console's focused
+ * sidebar: line icons, company card, Settings + Help and the signed-in user in a small footer.
+ * Phones get a bottom tab bar whose "More" tab opens a sheet with every page. No lead pages
+ * exist in the portal.
  */
 export function PortalShell({
   activeHref,
@@ -53,7 +58,16 @@ export function PortalShell({
   children: ReactNode;
 }) {
   const isActive = (href: string) => activeHref === href || activeHref.startsWith(`${href}/`);
-  const all = [...PORTAL_NAV, ...PORTAL_SECONDARY];
+  const current = (href: string) => (isActive(href) ? 'page' : undefined);
+  const onTab = MOBILE_TABS.some(isActive);
+  const signOutButton = (
+    <form action={signOut}>
+      <button type="submit" className={styles.signOut} title="Sign out">
+        <NavIcon name="signOut" />
+        <span className={styles.signOutLabel}>Sign out</span>
+      </button>
+    </form>
+  );
   return (
     <ClearTheme className={styles.shell}>
       <div className={styles.layout}>
@@ -71,37 +85,31 @@ export function PortalShell({
           </div>
           <nav className={styles.nav}>
             {PORTAL_NAV.map((item) => (
-              <Link key={item.href} href={item.href} className={styles.navItem} aria-current={isActive(item.href) ? 'page' : undefined}>
-                <span aria-hidden="true" className={styles.icon}>
-                  {item.icon}
-                </span>
+              <Link key={item.href} href={item.href} className={styles.navItem} aria-current={current(item.href)}>
+                <NavIcon name={item.icon} />
                 {item.label}
               </Link>
             ))}
           </nav>
-          <nav className={`${styles.nav} ${styles.navSecondary}`} aria-label="Account">
-            {PORTAL_SECONDARY.map((item) => (
-              <Link key={item.href} href={item.href} className={styles.navItem} aria-current={isActive(item.href) ? 'page' : undefined}>
-                <span aria-hidden="true" className={styles.icon}>
-                  {item.icon}
-                </span>
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-          <div className={styles.user}>
-            <span className={styles.avatar} aria-hidden="true">
-              {initials(user.name)}
-            </span>
-            <span className={styles.userText}>
-              <b>{user.name}</b>
-              <small>affiliate</small>
-            </span>
-            <form action={signOut}>
-              <button type="submit" className={styles.signOut}>
-                Sign out
-              </button>
-            </form>
+          <div className={styles.foot}>
+            <nav className={styles.nav} aria-label="Account">
+              {PORTAL_SECONDARY.map((item) => (
+                <Link key={item.href} href={item.href} className={styles.navItem} aria-current={current(item.href)}>
+                  <NavIcon name={item.icon} />
+                  {item.label}
+                </Link>
+              ))}
+            </nav>
+            <div className={styles.user}>
+              <span className={styles.avatar} aria-hidden="true">
+                {initials(user.name)}
+              </span>
+              <span className={styles.userText}>
+                <b>{user.name}</b>
+                <small>Partner</small>
+              </span>
+              {signOutButton}
+            </div>
           </div>
         </aside>
 
@@ -110,21 +118,6 @@ export function PortalShell({
             <span className={styles.greeting}>{greeting ?? company.name}</span>
             <span className={styles.topActions}>
               <ClearThemeToggle />
-              <details className={styles.more}>
-                <summary>More</summary>
-                <div className={styles.moreMenu}>
-                  {all
-                    .filter((item) => !MOBILE_TABS.includes(item.href))
-                    .map((item) => (
-                      <Link key={item.href} href={item.href} aria-current={isActive(item.href) ? 'page' : undefined}>
-                        {item.label}
-                      </Link>
-                    ))}
-                  <form action={signOut}>
-                    <button type="submit">Sign out</button>
-                  </form>
-                </div>
-              </details>
             </span>
           </header>
           <main className={styles.content}>{children}</main>
@@ -132,11 +125,39 @@ export function PortalShell({
 
         <nav className={styles.tabbar} aria-label="Partner navigation (mobile)">
           {PORTAL_NAV.filter((item) => MOBILE_TABS.includes(item.href)).map((item) => (
-            <Link key={item.href} href={item.href} aria-current={isActive(item.href) ? 'page' : undefined}>
-              <span aria-hidden="true">{item.icon}</span>
+            <Link key={item.href} href={item.href} className={styles.tab} aria-current={current(item.href)}>
+              <NavIcon name={item.icon} />
               {item.label}
             </Link>
           ))}
+          {/* Keyed by page so the sheet closes after navigating. */}
+          <details className={styles.more} key={activeHref}>
+            <summary className={styles.tab} data-current={onTab ? undefined : 'true'}>
+              <NavIcon name="more" />
+              More
+            </summary>
+            <div className={styles.sheet} role="dialog" aria-label="All pages">
+              <div className={styles.sheetCompany}>
+                <b>{company.name}</b>
+                {company.detail ? <small>{company.detail}</small> : null}
+              </div>
+              <div className={styles.sheetLinks}>
+                {[...PORTAL_NAV, ...PORTAL_SECONDARY].map((item) => (
+                  <Link key={item.href} href={item.href} aria-current={current(item.href)}>
+                    <NavIcon name={item.icon} />
+                    {item.label}
+                  </Link>
+                ))}
+              </div>
+              <div className={styles.sheetFoot}>
+                <span className={styles.userText}>
+                  <b>{user.name}</b>
+                  <small>Partner</small>
+                </span>
+                {signOutButton}
+              </div>
+            </div>
+          </details>
         </nav>
       </div>
     </ClearTheme>

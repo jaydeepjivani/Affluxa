@@ -3,7 +3,7 @@
  * rendered through ClearAdminShell (components/clear-admin-shell.tsx) change.
  */
 .shell :global(.afx-admin) {
-  grid-template-columns: 256px minmax(0, 1fr);
+  grid-template-columns: 236px minmax(0, 1fr);
   background: var(--p-bg);
 }
 
@@ -38,48 +38,101 @@
   fill: var(--p-ink);
 }
 
-.shell :global(.afx-sidenav) {
-  gap: 12px;
-}
-
 .shell :global(.afx-sidenav-heading) {
-  padding: 0 10px 4px;
-  margin: 0;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--p-mute);
+  color: var(--p-ink);
+  border-radius: 10px;
 }
 
-.shell :global(.afx-sidenav ul) {
-  gap: 1px;
+.shell :global(.afx-sidenav-heading:hover),
+.shell :global(.afx-sidenav-help:hover),
+.shell :global(.afx-sidenav-link:hover) {
+  background: var(--p-card);
+}
+
+/* The current group: accent text; tinted only while it's collapsed. */
+.shell :global(.afx-sidenav-heading.is-current) {
+  color: var(--p-acc);
+}
+
+.shell :global(.afx-sidenav-group:not([open]) > .afx-sidenav-heading.is-current) {
+  background: var(--p-soft);
+}
+
+.shell :global(.afx-sidenav-heading:focus-visible),
+.shell :global(.afx-sidenav-link:focus-visible),
+.shell :global(.afx-sidenav-help:focus-visible),
+.shell :global(.afx-tabbar-link:focus-visible) {
+  outline-color: var(--p-acc);
 }
 
 .shell :global(.afx-sidenav-link) {
-  padding: 6px 10px;
-  border-radius: 8px;
+  border-left-color: var(--p-line);
   color: var(--p-ink);
-  font-weight: 500;
-}
-
-.shell :global(.afx-sidenav-link:hover) {
-  background: var(--p-card);
 }
 
 .shell :global(.afx-sidenav-link.is-active) {
   background: var(--p-soft);
   color: var(--p-acc);
-  font-weight: 700;
+  border-left-color: var(--p-acc);
   box-shadow: none;
 }
 
 .shell :global(.afx-sidebar-foot) {
-  background: transparent;
-  border-top: 1px solid var(--p-line);
-  border-radius: 0;
-  padding: 12px 10px 0;
+  border-top-color: var(--p-line);
 }
 
-.shell :global(.afx-sidebar-foot small) {
+.shell :global(.afx-sidenav-help) {
+  color: var(--p-ink);
+  border-radius: 10px;
+}
+
+.shell :global(.afx-sidenav-help.is-active) {
+  background: var(--p-soft);
+  color: var(--p-acc);
+}
+
+.shell :global(.afx-sidebar-user small) {
+  color: var(--p-mute);
+}
+
+.shell :global(.afx-tabbar) {
+  background: var(--p-card);
+  border-top-color: var(--p-line);
+}
+
+.shell :global(.afx-tabbar-link) {
+  color: var(--p-mute);
+}
+
+.shell :global(.afx-tabbar-link[aria-current='page']),
+.shell :global(.afx-tabbar-link.is-current),
+.shell :global(.afx-more[open] > .afx-tabbar-link) {
+  color: var(--p-acc);
+}
+
+.shell :global(.afx-more-sheet) {
+  background: var(--p-card);
+  color: var(--p-ink);
+}
+
+.shell :global(.afx-more-heading) {
+  color: var(--p-mute);
+}
+
+.shell :global(.afx-more-group a) {
+  color: var(--p-ink);
+}
+
+.shell :global(.afx-more-group a[aria-current='page']),
+.shell :global(.afx-more-foot > a) {
+  color: var(--p-acc);
+}
+
+.shell :global(.afx-more-foot) {
+  border-top-color: var(--p-line);
+}
+
+.shell :global(.afx-more-user small) {
   color: var(--p-mute);
 }
 
@@ -121,23 +174,64 @@
   margin: 0 4px;
 }
 
-.signOut {
-  display: inline-flex;
-  align-items: center;
-  min-height: 36px;
-  padding: 0 12px;
-  border-radius: 10px;
-  border: 1px solid var(--p-line);
-  background: var(--p-card);
-  color: var(--p-ink);
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
+/* Icon-only sign out beside the user in the sidebar footer. */
+.signOutIcon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--p-mute);
   cursor: pointer;
 }
 
-.signOut:hover {
-  border-color: var(--p-line-strong);
+.signOutIcon:hover {
+  background: var(--p-card);
+  color: var(--p-ink);
+}
+
+.signOutIcon:focus-visible {
+  outline: 2px solid var(--p-acc);
+  outline-offset: 1px;
+}
+
+.signOutIcon svg {
+  width: 17px;
+  height: 17px;
+}
+
+.signOutLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* In the phone "More" sheet the same button reads as a text link. */
+.shell :global(.afx-more-foot) .signOutIcon {
+  display: inline-flex;
+  width: auto;
+  height: auto;
+  gap: 6px;
+  color: var(--p-ink);
+  font: inherit;
+  font-weight: 700;
+}
+
+.shell :global(.afx-more-foot) .signOutIcon:hover {
+  background: none;
+}
+
+.shell :global(.afx-more-foot) .signOutLabel {
+  position: static;
+  width: auto;
+  height: auto;
+  clip-path: none;
 }
 
 @media (max-width: 960px) {
@@ -145,18 +239,12 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .shell :global(.afx-sidebar) {
-    border-right: 0;
-    border-bottom: 1px solid var(--p-line);
-    padding: 16px;
-  }
-
   .shell :global(.afx-topbar) {
     padding: 10px 16px;
   }
 
   .shell :global(.afx-content) {
-    padding: 18px 16px 40px;
+    padding: 18px 16px calc(96px + env(safe-area-inset-bottom));
     gap: 14px;
   }
 }

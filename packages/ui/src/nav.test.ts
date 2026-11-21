@@ -24,3 +24,20 @@ describe('grouped admin navigation', () => {
     expect(isNavItemActive('/dashboard', undefined)).toBe(false);
   });
 });
+
+describe('focused sidebar', () => {
+  it('opens the group holding the current page (nested routes too)', async () => {
+    const { activeNavGroup } = await import('./nav');
+    expect(activeNavGroup('/leads/abc')?.id).toBe('traffic');
+    expect(activeNavGroup('/notification-logs')?.id).toBe('messaging');
+    expect(activeNavGroup('/help')).toBeNull();
+    expect(activeNavGroup(undefined)).toBeNull();
+  });
+
+  it('gives every group an icon and only uses real pages for phone tabs', async () => {
+    const { ADMIN_MOBILE_TABS, ADMIN_NAV_GROUPS, NAV_ICONS } = await import('./nav');
+    for (const group of ADMIN_NAV_GROUPS) expect(NAV_ICONS[group.id]).toBeTruthy();
+    for (const tab of ADMIN_MOBILE_TABS) expect(ADMIN_NAV.some((item) => item.href === tab.href)).toBe(true);
+    expect(ADMIN_MOBILE_TABS).toHaveLength(4);
+  });
+});
