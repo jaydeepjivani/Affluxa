@@ -1,0 +1,94 @@
+/* /portal/settings — page-specific bits. Shared primitives: clear-ui.module.css. */
+
+.state {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--p-bg);
+  color: var(--p-ink);
+  text-decoration: none;
+  font-size: 13.5px;
+}
+
+.state b {
+  color: var(--p-mute);
+}
+
+.stateOk {
+  background: color-mix(in oklch, var(--p-ok) 12%, var(--p-card));
+}
+
+.stateOk b {
+  color: var(--p-ok);
+}
+
+.stateWarn {
+  background: color-mix(in oklch, var(--p-warn) 13%, var(--p-card));
+}
+
+.stateWarn b {
+  color: var(--p-warn);
+}
+
+.stateBad {
+  background: var(--p-badsoft);
+}
+
+.stateBad b {
+  color: var(--p-bad);
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 11px 0;
+  border-top: 1px solid var(--p-line);
+  font-size: 13.5px;
+  color: var(--p-ink);
+  text-decoration: none;
+}
+
+.row:first-child {
+  border-top: 0;
+}
+
+a.row:hover b {
+  color: var(--p-acc);
+}
+
+.rowText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rowText span {
+  font-size: 12.5px;
+  color: var(--p-mute);
+  overflow-wrap: anywhere;
+}
+
+.lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--p-mute);
+}
+
+/* The status box is a link; keep its text in body colour. */
+.state > span {
+  color: var(--p-ink);
+}

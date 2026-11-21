@@ -85,10 +85,13 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  if (user && pathname === '/login') {
-    const dashboard = request.nextUrl.clone();
-    dashboard.pathname = '/dashboard';
-    return NextResponse.redirect(dashboard);
+  // Signed-in users skip the login form; `/` sends each role to its own home.
+  // With ?error= the page is shown (e.g. an affiliate opening an admin page) so it can't loop.
+  if (user && pathname === '/login' && !request.nextUrl.searchParams.has('error')) {
+    const home = request.nextUrl.clone();
+    home.pathname = '/';
+    home.search = '';
+    return NextResponse.redirect(home);
   }
 
   return response;

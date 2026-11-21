@@ -1,0 +1,275 @@
+/* /portal/dashboard — page-specific bits. Shared primitives: clear-ui.module.css. */
+
+.periodBox {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.periods {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--p-bg);
+  border: 1px solid var(--p-line);
+}
+
+.periods a {
+  padding: 7px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--p-mute);
+  text-decoration: none;
+}
+
+.periods a[aria-current='page'] {
+  background: var(--p-card);
+  color: var(--p-ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.heroMain {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--p-soft);
+  min-width: 0;
+}
+
+.heroLabel {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--p-mute);
+}
+
+.heroAmount {
+  font-size: 34px;
+  letter-spacing: -0.03em;
+  color: var(--p-acc);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.kpiRow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--p-line);
+  min-width: 0;
+}
+
+.kpi span {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--p-mute);
+}
+
+.kpi b {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi small {
+  font-size: 12px;
+  color: var(--p-mute);
+}
+
+.funnel {
+  display: flex;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--p-bg);
+}
+
+.funnel > span {
+  height: 100%;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  color: var(--p-mute);
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend b {
+  color: var(--p-ink);
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.tableScroll {
+  overflow-x: auto;
+}
+
+.board {
+  min-width: 640px;
+}
+
+.nameCol {
+  width: 30%;
+}
+
+.rate {
+  display: grid;
+  grid-template-columns: minmax(40px, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cellStack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.quick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.linkList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.linkRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--p-line);
+}
+
+.linkRow:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.linkUrl {
+  font-size: 12px;
+  color: var(--p-mute);
+}
+
+.health {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+
+.health b {
+  font-size: 26px;
+  letter-spacing: -0.03em;
+}
+
+.invoice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.invoice .cellStack {
+  width: 100%;
+}
+
+.invoiceAmount {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mPayout {
+  flex: none;
+  margin-left: auto;
+  font-weight: 700;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 1180px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .quick {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .breakdownTabs {
+    width: 100%;
+    margin-left: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .breakdownTabs.breakdownTabs > a {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding-inline: 8px;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  .periodBox {
+    align-items: flex-start;
+    width: 100%;
+  }
+
+  .kpiRow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .heroAmount {
+    font-size: 28px;
+  }
+}

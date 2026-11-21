@@ -2,6 +2,8 @@
 
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { currentUserKind } from '@/lib/auth/current-home';
+import { homeFor, safeNextFor } from '@/lib/auth/home-route';
 
 export type AuthActionState = {
   error?: string;
@@ -14,7 +16,7 @@ export async function signIn(
 ): Promise<AuthActionState> {
   const email = String(formData.get('email') ?? '').trim();
   const password = String(formData.get('password') ?? '');
-  const next = String(formData.get('next') ?? '/dashboard');
+  const next = String(formData.get('next') ?? '');
 
   if (!email || !password) {
     return { error: 'Email and password are required.' };
@@ -27,7 +29,11 @@ export async function signIn(
     return { error: 'Invalid email or password.' };
   }
 
-  redirect(next.startsWith('/') ? next : '/dashboard');
+  // One sign-in for every user type: admins go to the console, affiliates to the portal.
+  // `next` is honoured only inside the user's own area.
+  const { kind } = await currentUserKind();
+  if (!kind) redirect('/login?error=forbidden');
+  redirect(safeNextFor(kind, next));
 }
 
 export async function signOut(): Promise<void> {
@@ -80,5 +86,6 @@ export async function updatePassword(
     return { error: 'Unable to update password. Sign in again and retry.' };
   }
 
-  redirect('/dashboard');
+  const { kind } = await currentUserKind();
+  redirect(homeFor(kind));
 }

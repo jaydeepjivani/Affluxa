@@ -47,7 +47,7 @@ export function AuthLayout({
           <div className={styles.brandRow}>
             <span className={styles.mark} aria-hidden="true" />
             {name}
-            <span className={styles.brandPill}>ADMIN</span>
+            <span className={styles.brandPill}>ADMIN · PARTNER</span>
             <ClearThemeToggle />
           </div>
           {heroNote ? (
