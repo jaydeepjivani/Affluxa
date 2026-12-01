@@ -19,6 +19,7 @@ import {
   PORTAL_BREAKDOWNS,
   PORTAL_PERIODS,
   breakdownRows,
+  dashboardCampaignLinks,
   dashboardHref,
   isEmptyDashboard,
   latestInvoice,
@@ -80,18 +81,7 @@ export default async function PortalDashboardPage({ searchParams }: { searchPara
     links === undefined
       ? undefined
       : ownLinks
-        ? {
-            ok: true,
-            value: [
-              ...ownLinks.campaigns.map((link) => ({ key: `c:${link.campaign_id}`, name: link.campaign_name, kind: 'Campaign link', url: link.tracking_url })),
-              ...ownLinks.rotators.map((link) => ({
-                key: `r:${link.rotator_id}:${link.campaign_id}`,
-                name: link.rotator_name,
-                kind: `Rotator · ${link.campaign_name}`,
-                url: link.public_url,
-              })),
-            ].slice(0, 3),
-          }
+        ? { ok: true, value: dashboardCampaignLinks(ownLinks) }
         : { ok: false };
 
   // Counts only: postback log rows (which carry lead ids) never reach the page.

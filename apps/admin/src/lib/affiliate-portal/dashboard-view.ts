@@ -5,6 +5,7 @@ import {
   type AffiliateInvoiceSummary,
   type AffiliateMetricBreakdown,
   type AffiliateMetricPeriod,
+  type AffiliateOwnLinks,
   type PostbackConfig,
   type PostbackLog,
 } from '@affluxa/shared';
@@ -162,6 +163,18 @@ export function postbackHealth(
     lastFailureStatus,
     days,
   };
+}
+
+export type DashboardQuickLink = { key: string; name: string; kind: string; url: string };
+
+/** Partner dashboard shows assigned campaign links only. Rotator rows stay off this card. */
+export function dashboardCampaignLinks(ownLinks: AffiliateOwnLinks, limit = 3): DashboardQuickLink[] {
+  return ownLinks.campaigns.slice(0, limit).map((link) => ({
+    key: `c:${link.campaign_id}`,
+    name: link.campaign_name,
+    kind: 'Campaign link',
+    url: link.tracking_url,
+  }));
 }
 
 /** Most recent invoice by billing period end, then creation time. */

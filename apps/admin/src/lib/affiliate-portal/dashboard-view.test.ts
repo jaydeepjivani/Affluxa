@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { AffiliateDashboardAggregates } from '@affluxa/shared';
+import type { AffiliateOwnLinks } from '@affluxa/shared';
 import {
   breakdownRows,
+  dashboardCampaignLinks,
   dashboardHref,
   isEmptyDashboard,
   latestInvoice,
@@ -94,5 +96,25 @@ describe('portal dashboard view', () => {
     const a = { id: 'a', period_end: '2026-09-30', created_at: '2026-10-01T00:00:00Z' };
     const b = { id: 'b', period_end: '2026-10-31', created_at: '2026-11-01T00:00:00Z' };
     expect(latestInvoice([a, b])?.id).toBe('b');
+  });
+
+  it('lists campaign links only on the dashboard card', () => {
+    const own: AffiliateOwnLinks = {
+      campaigns: [
+        { kind: 'campaign', campaign_id: 'c1', campaign_name: 'Remodelling.Homes - Roofing', campaign_status: 'active', assignment_status: 'active', tracking_url: 'https://go.example/r/rh-roofing', click_id: '', macros_guidance: [] },
+        { kind: 'campaign', campaign_id: 'c2', campaign_name: 'Second', campaign_status: 'active', assignment_status: 'active', tracking_url: 'https://go.example/r/second', click_id: '', macros_guidance: [] },
+        { kind: 'campaign', campaign_id: 'c3', campaign_name: 'Third', campaign_status: 'active', assignment_status: 'active', tracking_url: 'https://go.example/r/third', click_id: '', macros_guidance: [] },
+        { kind: 'campaign', campaign_id: 'c4', campaign_name: 'Fourth', campaign_status: 'active', assignment_status: 'active', tracking_url: 'https://go.example/r/fourth', click_id: '', macros_guidance: [] },
+      ],
+      rotators: [
+        { kind: 'rotator', rotator_id: 'r1', rotator_name: 'RH - Roofing', rotator_slug: 'rh-roofing', campaign_id: 'c1', campaign_name: 'Remodelling.Homes - Roofing', public_url: 'https://go.example/r/rh-roofing' },
+        { kind: 'rotator', rotator_id: 'r2', rotator_name: 'M04 smoke rotator', rotator_slug: 'smoke', campaign_id: 'c9', campaign_name: 'Smoke campaign', public_url: 'https://go.example/r/smoke' },
+      ],
+    };
+    const links = dashboardCampaignLinks(own);
+    expect(links.map((link) => link.name)).toEqual(['Remodelling.Homes - Roofing', 'Second', 'Third']);
+    expect(links.every((link) => link.kind === 'Campaign link')).toBe(true);
+    expect(JSON.stringify(links)).not.toContain('RH - Roofing');
+    expect(JSON.stringify(links)).not.toContain('M04 smoke rotator');
   });
 });
