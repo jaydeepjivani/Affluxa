@@ -14,6 +14,7 @@ import {
   loadResourceActivity,
   type AffiliateActivity,
 } from '@/lib/affiliates/affiliate-view';
+import { ActivityLogTable } from '@/components/activity-log-table';
 import { CampaignForm } from '@/components/campaign-form';
 import { CampaignLifecycle } from '@/components/campaign-lifecycle';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
@@ -208,19 +209,7 @@ export function CampaignDetailScreen({
                   </h2>
                   <span className={ui.cardNote}>from audit log · {timezone}</span>
                 </div>
-                {activity.length ? (
-                  <ul className={ui.list}>
-                    {activity.map((entry) => (
-                      <li key={entry.id} className={ui.activityRow}>
-                        <span className={ui.muted}>{entry.when}</span>
-                        <span className={ui.activityAction}>{entry.action}</span>
-                        <span className={ui.ellipsis}>{entry.detail}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className={ui.note}>No recorded changes yet.</p>
-                )}
+                <ActivityLogTable entries={activity} timeZone={timezone} caption="Recent activity" />
               </section>
             ) : null}
           </div>

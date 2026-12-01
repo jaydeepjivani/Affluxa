@@ -70,6 +70,8 @@ describe('system configuration screen', () => {
     });
     expect(html).toContain('system_settings.update');
     expect(html).toContain('timezone, currency');
+    expect(html).toContain('aria-label="From"');
+    expect(html).toContain('Details for system_settings.update');
   });
 
   it('is view only for roles without manage permissions', () => {

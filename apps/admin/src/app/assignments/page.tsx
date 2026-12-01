@@ -6,11 +6,11 @@ import { requirePermission } from '@/lib/auth/authorize';
 import { listAssignments } from '@/lib/affiliate-campaigns/assignment-service';
 import { loadAssignmentRefs, loadMissingCampaignRefs } from '@/lib/affiliate-campaigns/assignment-refs';
 import { buildAssignmentRows, type AffiliateRef, type CampaignRef } from '@/lib/affiliate-campaigns/assignment-view';
-import { listAuditLogs } from '@/lib/audit/audit-service';
+import { listAuditLogsAll } from '@/lib/audit/audit-service';
+import { loadActorNames } from '@/lib/audit/actor-names';
 import {
-  describeAuditMetadata,
+  auditItemToActivity,
   formatAffiliateDate,
-  formatAffiliateDateTime,
   loadAdminLocale,
 } from '@/lib/affiliates/affiliate-view';
 import { matchesQuery, paginateRows, tableHrefFactory } from '@/lib/table-query';
@@ -53,23 +53,16 @@ function can(role: string, permission: Parameters<typeof roleHasPermission>[1]):
   }
 }
 
-/** Recent audit entries per assignment id (affiliate_campaign resource). */
+/** Audit entries per assignment id (affiliate_campaign resource). */
 async function loadHistory(timezone: string): Promise<Record<string, AssignmentHistoryEntry[]>> {
   try {
-    const result = await listAuditLogs({ resource_type: 'affiliate_campaign', pageSize: '100' });
+    const result = await listAuditLogsAll({ resource_type: 'affiliate_campaign' });
     if (!result.ok) return {};
+    const actors = await loadActorNames(result.value.map((item) => item.actor_id));
     const byId: Record<string, AssignmentHistoryEntry[]> = {};
-    for (const item of result.value.items) {
+    for (const item of result.value) {
       if (!item.resource_id) continue;
-      const list = (byId[item.resource_id] ??= []);
-      if (list.length < 6) {
-        list.push({
-          id: item.id,
-          when: formatAffiliateDateTime(item.created_at, timezone),
-          action: item.action,
-          detail: describeAuditMetadata(item.metadata),
-        });
-      }
+      (byId[item.resource_id] ??= []).push(auditItemToActivity(item, timezone, actors));
     }
     return byId;
   } catch {
@@ -355,7 +348,7 @@ export function AssignmentsListScreen({
             )
           ) : (
             <>
-              <AssignmentsTable rows={page.items} statusAction={setAssignmentStatusAction} history={history} offers={offers} origin={origin} />
+              <AssignmentsTable rows={page.items} statusAction={setAssignmentStatusAction} history={history} offers={offers} origin={origin} timeZone={timezone} />
               <div className={`${ui.pagination} ${styles.footRow}`}>
                 <PaginationBar
                   page={page.page}
