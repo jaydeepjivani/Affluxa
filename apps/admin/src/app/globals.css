@@ -9,6 +9,11 @@
  * stay readable until each is migrated. Remove once nothing reads them.
  */
 :root {
+  /* Menu accent, published on the document so the fixed processing bar
+     (which sits outside the themed page) matches the menu highlight. */
+  --afx-menu: oklch(0.52 0.2 275);
+  --afx-menu-on: #ffffff;
+  --afx-menu-soft: oklch(0.94 0.035 275);
   --bg: var(--paper);
   --bg-accent: var(--surface-sunk);
   --panel: var(--surface);

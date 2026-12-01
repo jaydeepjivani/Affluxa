@@ -2,167 +2,244 @@
 
 import { useEffect, useState } from 'react';
 
-const MIN_VISIBLE_MS = 420;
-
-function shouldTrack(input: RequestInfo | URL, init?: RequestInit): boolean {
-  const url =
-    typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-  if (url.includes('/_next/static') || url.includes('/_next/image')) return false;
-  const headers = new Headers(
-    init?.headers ?? (typeof Request !== 'undefined' && input instanceof Request ? input.headers : undefined),
-  );
-  if (headers.get('Next-Router-Prefetch') || headers.get('next-router-prefetch')) return false;
-  const purpose = headers.get('purpose') || headers.get('sec-purpose');
-  if (purpose === 'prefetch') return false;
-  return true;
-}
+const QUIET_MS = 400;
+const ARM_MS = 12000;
+const GIVE_UP_MS = 20000;
 
 /**
- * Fixed processing bar at the top of every page. It runs from a click on a
- * link, button, or form submit, and stays up while the fetch those actions
- * started is still in flight — including server renders — then hides once
- * the next paint has the result.
+ * Processing bar fixed to the top of every page.
+ *
+ * A link, a submit, or the browser back button shows it immediately. A button
+ * shows it once that click starts a request. It stays up while a response
+ * body is still being read and, for a navigation, until Next has committed
+ * the new page — that commit is the history write in useInsertionEffect,
+ * which runs only after the new tree is in the document. The bar then waits
+ * until the document stops changing and a frame has been painted.
  */
 export function TopLoader() {
   const [active, setActive] = useState(false);
 
   useEffect(() => {
-    let fetches = 0;
+    const originalFetch = window.fetch.bind(window);
+    const originalPush = history.pushState.bind(history);
+    const originalReplace = history.replaceState.bind(history);
     let generation = 0;
-    let shownAt = 0;
+    const mine = generation;
+    let fetches = 0;
+    let pendingNav = false;
+    let visible = false;
     let gestureUntil = 0;
-    let releaseTimer = 0;
-    let safetyTimer = 0;
+    let quietTimer = 0;
+    let giveUpTimer = 0;
 
-    function hold() {
-      if (!shownAt) shownAt = Date.now();
-      setActive(true);
-      window.clearTimeout(safetyTimer);
-      safetyTimer = window.setTimeout(() => {
-        generation += 1;
-        fetches = 0;
-        shownAt = 0;
-        setActive(false);
-      }, 15000);
-    }
+    const shown = (value: boolean) => {
+      if (mine !== generation) return;
+      visible = value;
+      setActive(value);
+    };
 
-    function scheduleRelease(delay = 160) {
-      window.clearTimeout(releaseTimer);
-      releaseTimer = window.setTimeout(() => {
-        if (fetches > 0) return;
+    const finish = () => {
+      window.clearTimeout(quietTimer);
+      window.clearTimeout(giveUpTimer);
+      pendingNav = false;
+      gestureUntil = 0;
+      fetches = 0;
+      shown(false);
+    };
+
+    const hold = () => {
+      shown(true);
+      window.clearTimeout(giveUpTimer);
+      giveUpTimer = window.setTimeout(finish, GIVE_UP_MS);
+    };
+
+    const tryFinish = () => {
+      if (!visible || fetches > 0 || pendingNav) return;
+      window.clearTimeout(quietTimer);
+      quietTimer = window.setTimeout(() => {
+        if (!visible || fetches > 0 || pendingNav) return;
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
-            const wait = Math.max(0, MIN_VISIBLE_MS - (Date.now() - shownAt));
-            releaseTimer = window.setTimeout(() => {
-              if (fetches > 0) return;
-              shownAt = 0;
-              setActive(false);
-              window.clearTimeout(safetyTimer);
-            }, wait);
+            if (!visible || fetches > 0 || pendingNav) return;
+            finish();
           });
         });
-      }, delay);
-    }
+      }, QUIET_MS);
+    };
 
-    function noteGesture() {
-      gestureUntil = Date.now() + 1600;
+    const arm = (navigation: boolean) => {
+      if (navigation) pendingNav = true;
+      gestureUntil = Date.now() + ARM_MS;
       hold();
-      scheduleRelease(700);
-    }
+    };
 
-    function onClick(event: MouseEvent) {
-      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      if (target.closest('[data-afx-chrome]')) return;
-      const anchor = target.closest('a');
-      if (anchor) {
-        const href = anchor.getAttribute('href');
-        if (!href || href.startsWith('#') || anchor.getAttribute('target') === '_blank' || anchor.hasAttribute('download')) {
-          return;
-        }
-        let url: URL;
-        try {
-          url = new URL(href, window.location.href);
-        } catch {
-          return;
-        }
-        if (url.origin !== window.location.origin) return;
-        noteGesture();
+    const releaseFetch = () => {
+      if (mine !== generation) return;
+      fetches = Math.max(0, fetches - 1);
+      tryFinish();
+    };
+
+    const watchBody = (response: Response) => {
+      if (!response.body) {
+        releaseFetch();
         return;
       }
-      const control = target.closest('button, input[type="submit"], input[type="button"]');
-      if (control instanceof HTMLButtonElement || control instanceof HTMLInputElement) {
-        if (control.disabled) return;
-        const kind = control instanceof HTMLButtonElement ? control.type : control.type;
-        // Submit buttons navigate or post. Plain buttons only keep the bar up
-        // when they actually start a request, so toggles don't flash it.
-        if (kind === 'submit' || kind === '') noteGesture();
-        else gestureUntil = Date.now() + 1600;
-      }
-    }
+      let settled = false;
+      const once = () => {
+        if (settled) return;
+        settled = true;
+        releaseFetch();
+      };
+      const read = response.body.getReader.bind(response.body);
+      response.body.getReader = ((...args: unknown[]) => {
+        const reader = read(...(args as []));
+        const originalRead = reader.read.bind(reader);
+        reader.read = async () => {
+          try {
+            const chunk = await originalRead();
+            if (chunk.done) once();
+            return chunk;
+          } catch (error) {
+            once();
+            throw error;
+          }
+        };
+        return reader;
+      }) as typeof response.body.getReader;
+      (['arrayBuffer', 'blob', 'formData', 'json', 'text'] as const).forEach((method) => {
+        const original = response[method].bind(response);
+        const wrapped = response as Response & Record<(typeof method), () => Promise<unknown>>;
+        wrapped[method] = async () => {
+          try {
+            return await original();
+          } finally {
+            once();
+          }
+        };
+      });
+    };
 
-    function onSubmit(event: Event) {
-      const form = event.target;
-      if (!(form instanceof HTMLFormElement)) return;
-      if (form.closest('[data-afx-chrome]')) return;
-      noteGesture();
-    }
-
-    const originalFetch = window.fetch.bind(window);
-    window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-      const track = shouldTrack(input, init) && Date.now() < gestureUntil;
-      if (!track) return originalFetch(input, init);
-      const gen = generation;
-      gestureUntil = Date.now() + 1600;
-      fetches += 1;
-      hold();
-      window.clearTimeout(releaseTimer);
+    const headerRequest = (input: RequestInfo | URL, init?: RequestInit) => {
       try {
-        return await originalFetch(input, init);
-      } finally {
-        if (gen === generation) {
-          fetches = Math.max(0, fetches - 1);
-          scheduleRelease(180);
-        }
+        return input instanceof Request && !init ? input : new Request(input, init);
+      } catch {
+        return null;
       }
     };
 
-    const originalPush = history.pushState.bind(history);
-    const originalReplace = history.replaceState.bind(history);
-    function wrapHistory(original: History['pushState']): History['pushState'] {
-      return (...args) => {
-        const result = original(...args);
-        if (Date.now() < gestureUntil || fetches > 0) scheduleRelease(80);
-        return result;
-      };
-    }
-    history.pushState = wrapHistory(originalPush);
-    history.replaceState = wrapHistory(originalReplace);
+    window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = Date.now() < gestureUntil ? headerRequest(input, init) : null;
+      const url = request ? new URL(request.url, location.href) : null;
+      const tracked =
+        request !== null &&
+        url !== null &&
+        url.origin === location.origin &&
+        !url.pathname.startsWith('/_next/static') &&
+        !url.pathname.startsWith('/_next/image') &&
+        !request.headers.get('next-router-prefetch') &&
+        !request.headers.get('next-router-segment-prefetch') &&
+        !request.headers.get('next-hmr-refresh') &&
+        request.headers.get('purpose') !== 'prefetch';
+      if (!tracked || mine !== generation) return originalFetch(input, init);
+      gestureUntil = Date.now() + ARM_MS;
+      window.clearTimeout(quietTimer);
+      if (request.headers.get('rsc') === '1' || request.headers.has('next-action')) {
+        pendingNav = true;
+        hold();
+        return originalFetch(input, init);
+      }
+      fetches += 1;
+      hold();
+      try {
+        const response = await originalFetch(input, init);
+        watchBody(response);
+        return response;
+      } catch (error) {
+        releaseFetch();
+        throw error;
+      }
+    };
 
+    const onClick = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target || target.closest('[data-afx-chrome]')) return;
+      const link = target.closest('a[href]');
+      if (link instanceof HTMLAnchorElement) {
+        if (link.target === '_blank' || link.hasAttribute('download') || link.href.startsWith('mailto:') || link.href.startsWith('tel:')) return;
+        const url = new URL(link.href, location.href);
+        if (url.origin !== location.origin) return;
+        if (url.pathname === location.pathname && url.search === location.search) return;
+        arm(true);
+        return;
+      }
+      const control = target.closest('button, input[type="submit"]');
+      if (!(control instanceof HTMLButtonElement || control instanceof HTMLInputElement) || control.disabled) return;
+      const type = (control.getAttribute('type') || 'submit').toLowerCase();
+      if (type === 'submit') {
+        const form = control.form ?? target.closest('form');
+        const method = (form instanceof HTMLFormElement ? form.method : 'get').toLowerCase();
+        arm(method === 'get');
+      } else if (type === 'button') {
+        gestureUntil = Date.now() + ARM_MS;
+      }
+    };
+
+    const onSubmit = (event: Event) => {
+      const form = event.target;
+      if (!(form instanceof HTMLFormElement) || event.defaultPrevented) return;
+      arm(form.method.toLowerCase() === 'get');
+    };
+
+    const noteCommit = () => {
+      if (!pendingNav) return;
+      pendingNav = false;
+      tryFinish();
+    };
+
+    const observer = new MutationObserver((records) => {
+      if (!visible || fetches > 0 || pendingNav) return;
+      const outside = records.some((record) => {
+        const node = record.target instanceof Element ? record.target : record.target.parentElement;
+        return !node?.closest('.afx-toploader');
+      });
+      if (outside) tryFinish();
+    });
+    observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+
+    const onPop = () => arm(true);
     document.addEventListener('click', onClick, true);
     document.addEventListener('submit', onSubmit, true);
-    window.addEventListener('popstate', noteGesture);
+    window.addEventListener('popstate', onPop);
+    history.pushState = (...args) => {
+      originalPush(...args);
+      noteCommit();
+    };
+    history.replaceState = (...args) => {
+      originalReplace(...args);
+      noteCommit();
+    };
+
     return () => {
+      generation += 1;
+      observer.disconnect();
+      window.clearTimeout(quietTimer);
+      window.clearTimeout(giveUpTimer);
       document.removeEventListener('click', onClick, true);
       document.removeEventListener('submit', onSubmit, true);
-      window.removeEventListener('popstate', noteGesture);
+      window.removeEventListener('popstate', onPop);
       window.fetch = originalFetch;
       history.pushState = originalPush;
       history.replaceState = originalReplace;
-      window.clearTimeout(releaseTimer);
-      window.clearTimeout(safetyTimer);
     };
   }, []);
 
   return (
-    <div className={active ? 'afx-toploader is-active' : 'afx-toploader'} aria-hidden={active ? undefined : true}>
+    <div className={active ? 'afx-toploader is-active' : 'afx-toploader'} role="status" aria-live="polite">
       <div className="afx-toploader-track">
         <span className="afx-toploader-bar" />
       </div>
-      <p className="afx-toploader-pill" role="status" aria-live="polite">
-        {active ? 'Processing' : ''}
-      </p>
+      {active ? <p className="afx-toploader-pill">Processing</p> : null}
     </div>
   );
 }

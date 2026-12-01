@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import styles from '@/app/clear-theme.module.css';
 
 type Mode = 'light' | 'dark';
@@ -49,6 +49,19 @@ function subscribe(listener: () => void) {
 export function ClearTheme({ children, className }: { children: ReactNode; className?: string }) {
   const mode = useSyncExternalStore(subscribe, readMode, () => 'light' as Mode);
   const toggle = useCallback(() => writeMode(readMode() === 'dark' ? 'light' : 'dark'), []);
+
+  useEffect(() => {
+    const node = document.querySelector(`.${CSS.escape(styles.theme)}`);
+    if (!(node instanceof HTMLElement)) return;
+    const style = getComputedStyle(node);
+    const root = document.documentElement;
+    const menu = style.getPropertyValue('--p-acc').trim();
+    const onMenu = style.getPropertyValue('--p-on-acc').trim();
+    const soft = style.getPropertyValue('--p-soft').trim();
+    if (menu) root.style.setProperty('--afx-menu', menu);
+    if (onMenu) root.style.setProperty('--afx-menu-on', onMenu);
+    if (soft) root.style.setProperty('--afx-menu-soft', soft);
+  }, [mode]);
 
   return (
     <ThemeContext.Provider value={{ mode, toggle }}>
