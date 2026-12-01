@@ -18,6 +18,8 @@ import { ClearAdminShell } from '@/components/clear-admin-shell';
 import { AssignmentsTable, type AssignmentHistoryEntry } from '@/components/assignments-table';
 import ui from '../clear-ui.module.css';
 import styles from './assignments.module.css';
+import { resolveAffiliateLinkOrigin } from '@/lib/affiliate-portal/own-links';
+import { listActiveRotatorOffers, type ActiveRotatorOffer } from '@/lib/rotators/rotator-service';
 import { setAssignmentStatusAction } from './actions';
 
 type Params = {
@@ -93,7 +95,7 @@ export default async function AssignmentsPage({
 
   const params = await searchParams;
   const locale = await loadAdminLocale();
-  const [result, allStatuses, refs, history] = await Promise.all([
+  const [result, allStatuses, refs, history, offers, origin] = await Promise.all([
     listAssignments({
       status: params.status,
       affiliate_id: params.affiliate_id,
@@ -105,6 +107,8 @@ export default async function AssignmentsPage({
       : Promise.resolve(null),
     loadAssignmentRefs().catch(() => ({ affiliates: [] as AffiliateRef[], campaigns: { ok: false as const, error: '' } })),
     can(profile.role, 'audit.read') ? loadHistory(locale.timezone) : Promise.resolve(null),
+    listActiveRotatorOffers().catch(() => []),
+    resolveAffiliateLinkOrigin().catch(() => ''),
   ]);
 
   const knownCampaigns = refs.campaigns.ok ? refs.campaigns.value : [];
@@ -123,6 +127,8 @@ export default async function AssignmentsPage({
       campaigns={campaigns}
       campaignTotal={refs.campaigns.ok ? refs.campaigns.total : null}
       history={history}
+      offers={offers}
+      origin={origin}
     />
   );
 }
@@ -138,6 +144,8 @@ export function AssignmentsListScreen({
   campaigns,
   campaignTotal = null,
   history,
+  offers = [],
+  origin = '',
 }: {
   user: { name: string; detail?: string };
   brand: string;
@@ -150,6 +158,8 @@ export function AssignmentsListScreen({
   /** Total number of campaigns (for the "of N campaigns" note); null if unknown. */
   campaignTotal?: number | null;
   history: Record<string, AssignmentHistoryEntry[]> | null;
+  offers?: ActiveRotatorOffer[];
+  origin?: string;
 }) {
   const formatDate = (iso: string) => formatAffiliateDate(iso, timezone);
   const rows = result.ok ? buildAssignmentRows(result.value, affiliates, campaigns, formatDate) : [];
@@ -345,7 +355,7 @@ export function AssignmentsListScreen({
             )
           ) : (
             <>
-              <AssignmentsTable rows={page.items} statusAction={setAssignmentStatusAction} history={history} />
+              <AssignmentsTable rows={page.items} statusAction={setAssignmentStatusAction} history={history} offers={offers} origin={origin} />
               <div className={`${ui.pagination} ${styles.footRow}`}>
                 <PaginationBar
                   page={page.page}

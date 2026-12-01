@@ -46,7 +46,10 @@ describe('affiliate portal helpers', () => {
     });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.value.public_url).toContain('/r/main-offer');
+    expect(result.value.public_url).toBe(
+      `https://go.example.com/r/main-offer?affiliate_id=${AFFILIATE}&campaign_id=${CAMPAIGN}&subid1={sub1}&subid2={sub2}&subid3={sub3}`,
+    );
+    expect(result.value.public_url).not.toContain('click_id');
     expect(result.value).not.toHaveProperty('weight');
     expect(result.value).not.toHaveProperty('daily_cap');
     expect(result.value).not.toHaveProperty('destinations');
