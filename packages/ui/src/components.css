@@ -318,12 +318,12 @@ a { color: var(--coral-strong); }
 
 /* Top-of-page processing bar */
 .afx-toploader { position: fixed; top: 0; left: 0; right: 0; z-index: 100; height: 0; pointer-events: none; }
-.afx-toploader-track { height: 4px; overflow: hidden; opacity: 0; background: var(--coral-soft); transition: opacity .15s linear; }
+.afx-toploader-track { height: 4px; overflow: hidden; opacity: 0; background: var(--afx-menu-soft, var(--plum-soft, #efe4d4)); transition: opacity .15s linear; }
 .afx-toploader.is-active .afx-toploader-track { opacity: 1; }
-.afx-toploader-bar { display: block; height: 100%; width: 40%; background: linear-gradient(90deg, transparent, var(--amber), var(--coral), var(--amber), transparent); animation: afx-toploader-slide 1.05s ease-in-out infinite; }
+.afx-toploader-bar { display: block; height: 100%; width: 40%; background: linear-gradient(90deg, transparent, var(--afx-menu, var(--plum)), var(--afx-menu, var(--plum)), transparent); animation: afx-toploader-slide 1.05s ease-in-out infinite; }
 @keyframes afx-toploader-slide { 0% { transform: translateX(-120%); } 100% { transform: translateX(320%); } }
-.afx-toploader-pill { position: absolute; top: 8px; left: 50%; transform: translateX(-50%) translateY(-6px); margin: 0; opacity: 0; padding: 4px 12px 4px 28px; border-radius: var(--radius-pill); background: var(--plum); color: var(--on-plum); font-size: 12px; font-weight: 800; letter-spacing: .04em; box-shadow: var(--shadow-md); }
-.afx-toploader-pill::before { content: ''; position: absolute; left: 10px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; border: 2px solid var(--amber); border-right-color: transparent; animation: afx-spin .7s linear infinite; }
+.afx-toploader-pill { position: absolute; top: 8px; left: 50%; transform: translateX(-50%) translateY(-6px); margin: 0; opacity: 0; padding: 4px 12px 4px 28px; border-radius: var(--radius-pill); background: var(--afx-menu, var(--plum)); color: var(--afx-menu-on, var(--on-plum)); font-size: 12px; font-weight: 800; letter-spacing: .04em; box-shadow: var(--shadow-md); }
+.afx-toploader-pill::before { content: ''; position: absolute; left: 10px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; border: 2px solid var(--afx-menu-on, var(--on-plum)); border-right-color: transparent; animation: afx-spin .7s linear infinite; }
 .afx-toploader.is-active .afx-toploader-pill { opacity: 1; transform: translateX(-50%) translateY(0); transition: opacity .15s linear, transform .18s ease; }
 
 @media (prefers-reduced-motion: reduce) {
