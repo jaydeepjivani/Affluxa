@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
-  applyDestinationParamMappings,
+  buildRotatorRedirectUrl,
+  type CampaignRedirectMapping,
   buildRotatorAnalytics,
   businessDateForTimezone,
   generateClickId,
@@ -317,6 +318,38 @@ export async function dbReplaceDestinationParams(
   }
 }
 
+/** Active campaign parameter profile rows for a campaign. Empty when none or the read fails. */
+export async function dbListCampaignRedirectMappings(campaignId: string | null): Promise<CampaignRedirectMapping[]> {
+  if (!campaignId) return [];
+  try {
+    const supabase = client();
+    const { data: profiles, error } = await supabase
+      .from('campaign_parameter_profiles')
+      .select('id')
+      .eq('campaign_id', campaignId)
+      .eq('status', 'active')
+      .is('deleted_at', null);
+    if (error || !profiles?.length) return [];
+    const ids = profiles.map((row) => String((row as { id: string }).id));
+    const { data: mappings, error: mapError } = await supabase
+      .from('campaign_parameter_mappings')
+      .select('destination_param, source_key, macro_template, landing_page_id, sort_order')
+      .in('profile_id', ids)
+      .is('deleted_at', null)
+      .order('sort_order', { ascending: true });
+    if (mapError || !mappings) return [];
+    return (mappings as Array<Record<string, unknown>>).map((row) => ({
+      destination_param: String(row.destination_param ?? ''),
+      source_key: String(row.source_key ?? ''),
+      macro_template: (row.macro_template as string | null) ?? null,
+      landing_page_id: (row.landing_page_id as string | null) ?? null,
+      sort_order: Number(row.sort_order ?? 0),
+    }));
+  } catch {
+    return [];
+  }
+}
+
 export async function dbListDestinationParams(
   destinationId: string,
 ): Promise<RotatorDestinationParamRecord[]> {
@@ -463,12 +496,14 @@ export async function dbResolveRedirect(input: {
       ? requestedAffiliateId
       : null;
   const paramRows = await dbListDestinationParams(selected.destination.id);
-  const rendered = applyDestinationParamMappings(
+  const campaignMappings = await dbListCampaignRedirectMappings(campaign_id);
+  const rendered = buildRotatorRedirectUrl(
     selected.destination.destination_url,
     paramRows.map((m) => ({
       param_key: m.param_key,
       macro_template: m.macro_template,
     })),
+    campaignMappings,
     {
       affiliate_id,
       campaign_id,
