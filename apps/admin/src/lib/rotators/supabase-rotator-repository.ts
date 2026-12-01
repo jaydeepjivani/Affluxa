@@ -15,6 +15,7 @@ import {
 } from '@affluxa/shared';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createServiceClient } from '@/lib/supabase/service';
+import { normalizeOptionalUuid, resolveRotatorClickCampaignId } from './click-attribution';
 
 function mapRotator(row: Record<string, unknown>): RotatorRecord {
   return {
@@ -49,6 +50,15 @@ function mapDestination(row: Record<string, unknown>): RotatorDestinationRecord 
 
 function client(): SupabaseClient {
   return createServiceClient();
+}
+
+async function rowExists(table: 'campaigns' | 'affiliate_companies', id: string): Promise<boolean> {
+  try {
+    const { data, error } = await client().from(table).select('id').eq('id', id).maybeSingle();
+    return !error && Boolean(data);
+  } catch {
+    return false;
+  }
 }
 
 export async function dbListRotators(): Promise<RotatorRecord[] | null> {
@@ -441,6 +451,17 @@ export async function dbResolveRedirect(input: {
   }
 
   const click_id = generateClickId();
+  const attachedCampaignIds = await dbListCampaignIds(rotator.id);
+  const requestedCampaignId = normalizeOptionalUuid(input.campaign_id);
+  const campaign_id = resolveRotatorClickCampaignId(input.campaign_id, {
+    exists: requestedCampaignId ? await rowExists('campaigns', requestedCampaignId) : false,
+    attachedCampaignIds,
+  });
+  const requestedAffiliateId = normalizeOptionalUuid(input.affiliate_id);
+  const affiliate_id =
+    requestedAffiliateId && (await rowExists('affiliate_companies', requestedAffiliateId))
+      ? requestedAffiliateId
+      : null;
   const paramRows = await dbListDestinationParams(selected.destination.id);
   const rendered = applyDestinationParamMappings(
     selected.destination.destination_url,
@@ -449,8 +470,8 @@ export async function dbResolveRedirect(input: {
       macro_template: m.macro_template,
     })),
     {
-      affiliate_id: input.affiliate_id,
-      campaign_id: input.campaign_id,
+      affiliate_id,
+      campaign_id,
       rotator_id: rotator.id,
       click_id,
       subid: input.subid,
@@ -473,8 +494,8 @@ export async function dbResolveRedirect(input: {
     rotator_id: rotator.id,
     destination_id: selected.destination.id,
     landing_page_id: selected.destination.landing_page_id,
-    campaign_id: input.campaign_id ?? null,
-    affiliate_id: input.affiliate_id ?? null,
+    campaign_id,
+    affiliate_id,
     is_fallback: selected.used_fallback,
     redirect_url: rendered.value,
     business_date: businessDate,
@@ -487,7 +508,25 @@ export async function dbResolveRedirect(input: {
     created_at: now,
   };
 
-  const { error: clickErr } = await supabase.from('rotator_clicks').insert({
+  const clickRow: {
+    id: string;
+    click_id: string;
+    rotator_id: string;
+    destination_id: string;
+    landing_page_id: string | null;
+    campaign_id: string | null;
+    affiliate_id: string | null;
+    is_fallback: boolean;
+    redirect_url: string;
+    business_date: string;
+    subid: string | null;
+    subid1: string | null;
+    subid2: string | null;
+    subid3: string | null;
+    source: string | null;
+    user_agent: string | null;
+    created_at: string;
+  } = {
     id: click.id,
     click_id: click.click_id,
     rotator_id: click.rotator_id,
@@ -505,7 +544,28 @@ export async function dbResolveRedirect(input: {
     source: click.source,
     user_agent: click.user_agent,
     created_at: click.created_at,
-  });
+  };
+  let clickErr: { message: string } | null = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const inserted = await supabase.from('rotator_clicks').insert(clickRow);
+    clickErr = inserted.error;
+    if (!clickErr) break;
+    if (clickErr.message.includes('rotator_clicks_campaign_id_fkey')) {
+      clickRow.campaign_id = null;
+      click.campaign_id = null;
+      continue;
+    }
+    if (clickErr.message.includes('rotator_clicks_affiliate_id_fkey')) {
+      clickRow.affiliate_id = null;
+      click.affiliate_id = null;
+      continue;
+    }
+    if (clickErr.message.includes('rotator_clicks_landing_page_id_fkey')) {
+      clickRow.landing_page_id = null;
+      continue;
+    }
+    break;
+  }
   if (clickErr) {
     return { ok: false, error: 'unavailable', detail: clickErr.message };
   }
