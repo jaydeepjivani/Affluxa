@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useFormStatus } from 'react-dom';
 import { APPROVED_ROTATOR_MACROS, assertSingleFallback, validateRotatorDestinationWrite } from '@affluxa/shared';
 import ui from '@/app/clear-ui.module.css';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 import styles from '@/app/rotators/rotators.module.css';
 import { keepControlledValues } from '@/lib/forms/keep-controlled-values';
 import { destinationPayloadFromForm } from '@/lib/rotators/rotator-payload';
@@ -310,6 +311,7 @@ export function RotatorDestinations({
                           Edit
                         </button>
                         <StatusToggle rotatorId={rotatorId} row={row} action={updateAction} />
+                        <DeleteRecordButton resource="rotator-destinations" id={row.id} name={row.label} kind="destination" />
                       </span>
                     </td>
                   </tr>

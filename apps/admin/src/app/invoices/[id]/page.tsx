@@ -7,6 +7,7 @@ import { formatAffiliateDate, formatAffiliateDateTime, loadAdminLocale } from '@
 import { formatMoney } from '@/lib/format';
 import { INVOICE_STATUS_TONE, PAYMENT_STATUS_TONE, canReview, canUpdatePayment, invoiceSteps, periodLabel, statusLabel } from '@/lib/finance/finance-view';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 import { CopyButton } from '@/components/copy-button';
 import { InvoiceReviewForm, PaymentUpdateForm } from '@/components/finance-forms';
 import { reviewInvoiceAction, updatePaymentAction } from '../actions';
@@ -205,6 +206,13 @@ export function InvoiceDetailScreen({
             <Link href="/invoices" className={ui.btn}>
               All invoices
             </Link>
+            <DeleteRecordButton
+              resource="invoices"
+              id={invoice.id}
+              name={invoice.invoice_reference ?? invoice.id.slice(0, 8)}
+              kind="invoice"
+              redirectTo="/invoices"
+            />
           </div>
         </header>
 

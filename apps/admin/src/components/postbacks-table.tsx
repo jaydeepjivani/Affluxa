@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import type { PostbackConfig } from '@affluxa/shared';
 import ui from '@/app/clear-ui.module.css';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 import styles from '@/app/postbacks/postbacks.module.css';
 import { OUTCOME_TONE, POSTBACK_STATUS_TONE, hostOf, templateParts } from '@/lib/postbacks/postback-view';
 
@@ -63,6 +64,9 @@ export function PostbacksTable({ rows }: { rows: PostbackRow[] }) {
               <th scope="col">Secret</th>
               <th scope="col">Status</th>
               <th scope="col">Last delivery</th>
+              <th scope="col">
+                <span className="afx-visually-hidden">Delete</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -114,6 +118,9 @@ export function PostbacksTable({ rows }: { rows: PostbackRow[] }) {
                   ) : (
                     <span className={ui.muted}>No deliveries</span>
                   )}
+                </td>
+                <td>
+                  <DeleteRecordButton resource="postbacks" id={row.id} name={row.name} kind="postback" />
                 </td>
               </tr>
             ))}

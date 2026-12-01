@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 import Link from 'next/link';
 import type { AffiliateInvoiceSummary } from '@affluxa/shared';
 import { requirePortalPage } from '@/lib/affiliate-portal/portal-page';
@@ -192,6 +193,9 @@ export function PortalInvoicesScreen({
                             <span className={`${ui.pill} ${ui[INVOICE_STATUS_TONE[row.invoice_status] ?? 'tone-archived']}`}>{portalInvoiceStatusLabel(row.invoice_status)}</span>
                             {rowSub(row) ? <span className={ui.sub}>{rowSub(row)}</span> : null}
                           </span>
+                        </td>
+                        <td>
+                          <DeleteRecordButton resource="invoices" id={row.id} name={reference(row)} kind="invoice" />
                         </td>
                       </tr>
                     );

@@ -16,6 +16,7 @@ import { loadAssignmentRefs } from '@/lib/affiliate-campaigns/assignment-refs';
 import { formatAffiliateDateTime, loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { SKIP_REASONS, outcomeLabel } from '@/lib/whatsapp/notification-log-view';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 import { CopyButton } from '@/components/copy-button';
 import {
   AffiliateOverrides,
@@ -296,6 +297,7 @@ export function WhatsAppScreen({
                 <span className={ui.sub}>
                   <span className={ui.mono}>{tpl.event_type}</span> · used by {rules.filter((r) => r.template_id === tpl.id).length} rule(s)
                 </span>
+                <DeleteRecordButton resource="message-templates" id={tpl.id} name={tpl.name} kind="message template" />
               </div>
             ))}
           </div>
@@ -336,6 +338,7 @@ export function WhatsAppScreen({
                     {rule.require_opt_in ? <span className={ui.chip}>opt-in required</span> : null}
                     {rule.require_verified ? <span className={ui.chip}>verified required</span> : null}
                   </span>
+                  <DeleteRecordButton resource="message-rules" id={rule.id} name={rule.name} kind="message rule" />
                 </div>
               ))}
             </div>

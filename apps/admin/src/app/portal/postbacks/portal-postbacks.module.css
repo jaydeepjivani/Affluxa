@@ -532,7 +532,6 @@
 
 .filterBox:focus-within {
   border-color: var(--p-acc);
-  box-shadow: 0 0 0 3px var(--focus);
 }
 
 .filterSearch {

@@ -18,6 +18,7 @@ import { listLandingPages } from '@/lib/landing-pages/landing-page-service';
 import { loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { matchesQuery, paginateRows, tableHrefFactory } from '@/lib/table-query';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 import { ClearStatusPill } from '@/components/clear-status-pill';
 import { ParameterMappingForm } from '@/components/parameter-mapping-form';
 import { ParameterUrlPreview } from '@/components/parameter-url-preview';
@@ -289,7 +290,8 @@ export function CampaignParametersScreen({
               <>
                 <ul className={styles.profileList} aria-label="Parameter profiles">
                   {page.items.map((row) => (
-                    <li key={row.id}>
+                    <li key={row.id} className={styles.profileItem}>
+                      <DeleteRecordButton resource="parameter-profiles" id={row.id} name={row.name} kind="parameter profile" />
                       <Link
                         className={styles.profileItem}
                         href={buildTableHref('/campaign-parameters', query, { profile_id: row.id, page: String(page.page) })}
@@ -378,6 +380,14 @@ export function CampaignParametersScreen({
                               <td className={ui.mono}>{mapping.macro_template ?? '—'}</td>
                               <td>{mapping.landing_page_id ? landingLabel.get(mapping.landing_page_id) ?? `${mapping.landing_page_id.slice(0, 8)}…` : 'All'}</td>
                               <td>{mapping.is_required ? 'Yes' : 'No'}</td>
+                              <td>
+                                <DeleteRecordButton
+                                  resource="parameter-mappings"
+                                  id={mapping.id}
+                                  name={mapping.destination_param}
+                                  kind="parameter mapping"
+                                />
+                              </td>
                             </tr>
                           ))}
                         </tbody>

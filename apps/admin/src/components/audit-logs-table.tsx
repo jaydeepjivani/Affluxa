@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import ui from '@/app/clear-ui.module.css';
 import styles from '@/app/audit-logs/audit-logs.module.css';
 import { CopyButton } from '@/components/copy-button';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 export type AuditRow = {
   id: string;
@@ -131,6 +132,7 @@ export function AuditLogsTable({ rows }: { rows: AuditRow[] }) {
                       {row.metadataLine}
                     </span>
                   </span>
+                  <DeleteRecordButton resource="audit-logs" id={row.id} name={row.action} kind="audit log" />
                 </td>
               </tr>
             ))}

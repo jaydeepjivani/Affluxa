@@ -7,6 +7,7 @@ import {
   type IntegrationRecord,
 } from '@affluxa/shared';
 import { requirePermission } from '@/lib/auth/authorize';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 import {
   getIntegration,
   getMappingConfig,
@@ -359,6 +360,7 @@ export function IntegrationDetailScreen({
                       ) : (
                         <span className={ui.sub}>{key.revoked_at ? `Revoked ${fmt(key.revoked_at)}` : '—'}</span>
                       )}
+                      <DeleteRecordButton resource="integration-keys" id={key.id} name={key.key_id} kind="integration key" />
                     </td>
                   </tr>
                 ))}
@@ -539,6 +541,7 @@ export function IntegrationDetailScreen({
             <Link href="/integrations" className={ui.btn}>
               Back
             </Link>
+            <DeleteRecordButton resource="integrations" id={id} name={integration.name} kind="integration" redirectTo="/integrations" />
           </div>
         </header>
 

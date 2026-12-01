@@ -52,7 +52,6 @@
 
 .picker :global(.afx-datetime-trigger:focus) {
   border-color: var(--p-acc);
-  box-shadow: 0 0 0 3px var(--focus);
 }
 
 .picker :global(.afx-datetime-panel) {

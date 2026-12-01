@@ -11,6 +11,7 @@ import type { CampaignRef } from '@/lib/affiliate-campaigns/assignment-view';
 import { formatAffiliateDate, loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { paginateRows, tableHrefFactory } from '@/lib/table-query';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 import ui from '../clear-ui.module.css';
 import styles from './landing-pages.module.css';
 
@@ -333,9 +334,12 @@ export function LandingPagesListScreen({
                             </span>
                           </td>
                           <td className={ui.num}>
-                            <Link className={ui.openLink} href={`/landing-pages/${row.id}`} aria-label={`Open ${row.label}`}>
-                              Open →
-                            </Link>
+                            <span className={ui.actionCluster}>
+                              <DeleteRecordButton resource="landing-pages" id={row.id} name={row.label} kind="landing page" />
+                              <Link className={ui.openLink} href={`/landing-pages/${row.id}`} aria-label={`Open ${row.label}`}>
+                                Open →
+                              </Link>
+                            </span>
                           </td>
                         </tr>
                       );
@@ -345,8 +349,8 @@ export function LandingPagesListScreen({
               </div>
               <ul className={ui.cards} aria-label="Landing pages">
                 {page.items.map((row) => (
-                  <li key={row.id}>
-                    <Link className={ui.mCard} href={`/landing-pages/${row.id}`}>
+                  <li key={row.id} className={ui.mCard}>
+                    <Link href={`/landing-pages/${row.id}`}>
                       <span className={ui.mCardTop}>
                         <b>{row.label}</b>
                         <span className={`${ui.pill} ${ui[LANDING_STATUS_TONE[row.status] ?? 'tone-archived']}`}>{cap(row.status)}</span>
@@ -356,6 +360,7 @@ export function LandingPagesListScreen({
                         Health {row.health_status} · {isAssignableLandingPage(row) ? 'assignable' : 'not assignable'}
                       </span>
                     </Link>
+                    <DeleteRecordButton resource="landing-pages" id={row.id} name={row.label} kind="landing page" />
                   </li>
                 ))}
               </ul>

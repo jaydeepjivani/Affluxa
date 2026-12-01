@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 import { redirect } from 'next/navigation';
 import { POSTBACK_MACROS, type PostbackConfig, type PostbackLog } from '@affluxa/shared';
 import { listAffiliatePostbackLogs, listAffiliatePostbacks } from '@/lib/affiliate-portal/portal-service';
@@ -277,6 +278,7 @@ export function PortalPostbacksScreen({
                             <Link href={postbackEditPath(config.id)} className={`${ui.btn} ${ui.btnSm}`} aria-label={`Edit ${config.name}`}>
                               Edit
                             </Link>
+                            <DeleteRecordButton resource="postbacks" id={config.id} name={config.name} kind="postback" />
                             <form action={setPortalPostbackStatusAction}>
                               <input type="hidden" name="id" value={config.id} />
                               <input type="hidden" name="status" value={active ? 'disabled' : 'active'} />

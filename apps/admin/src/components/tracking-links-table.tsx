@@ -4,6 +4,7 @@ import { Fragment, useState } from 'react';
 import ui from '@/app/clear-ui.module.css';
 import styles from '@/app/tracking-links/tracking-links.module.css';
 import { CopyButton } from '@/components/copy-button';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 import { LOCKED_PARAMS, hostAndPath } from '@/lib/tracking/tracking-link-view';
 
 export type TrackingLinkRow = {
@@ -138,6 +139,7 @@ export function TrackingLinksTable({ rows }: { rows: TrackingLinkRow[] }) {
                     <td className={ui.sub}>{row.created}</td>
                     <td>
                       <span className={styles.rowActions}>
+                        <DeleteRecordButton resource="tracking-links" id={row.id} name={row.click_id} kind="tracking link" />
                         <CopyButton value={row.generated_url} className={styles.copy} ariaLabel={`Copy link ${row.click_id}`} />
                         {isWebUrl(row.generated_url) ? (
                           <a

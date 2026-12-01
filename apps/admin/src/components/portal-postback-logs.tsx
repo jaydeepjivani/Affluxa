@@ -4,6 +4,7 @@ import { Fragment, useState } from 'react';
 import ui from '@/app/clear-ui.module.css';
 import styles from '@/app/portal/postbacks/portal-postbacks.module.css';
 import { OUTCOME_TONE } from '@/lib/postbacks/postback-view';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 import { httpTone, type PortalPostbackLogRow } from '@/lib/affiliate-portal/postbacks-view';
 
 function Detail({ row }: { row: PortalPostbackLogRow }) {
@@ -117,7 +118,10 @@ export function PortalPostbackLogs({ rows }: { rows: PortalPostbackLogRow[] }) {
                         {row.request_url_redacted}
                       </span>
                     </td>
-                    <td className={ui.sub}>{row.when}</td>
+                    <td className={ui.sub}>
+                      {row.when}
+                      <DeleteRecordButton resource="postback-logs" id={row.id} name={row.event_id} kind="postback log" />
+                    </td>
                   </tr>
                   {expanded ? (
                     <tr className={styles.detailRow} id={`ppl-${row.id}`}>

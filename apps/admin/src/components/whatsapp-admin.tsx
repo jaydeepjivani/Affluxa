@@ -12,6 +12,7 @@ import {
   validateNotificationTemplateWrite,
 } from '@affluxa/shared';
 import ui from '@/app/clear-ui.module.css';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 import styles from '@/app/whatsapp/messaging.module.css';
 import { keepControlledValues } from '@/lib/forms/keep-controlled-values';
 import { OUTCOME_TONE, outcomeLabel } from '@/lib/whatsapp/notification-log-view';
@@ -595,6 +596,9 @@ export function QueueTable({ rows, statuses }: { rows: QueueRow[]; statuses: rea
                   <td className={ui.sub}>{row.next ?? '—'}</td>
                   <td className={`${ui.mono} ${ui.sub}`}>
                     <span className={ui.ellipsis}>{row.providerMessageId ?? '—'}</span>
+                  </td>
+                  <td>
+                    <DeleteRecordButton resource="message-queue" id={row.id} name={row.external_lead_id} kind="queued message" />
                   </td>
                 </tr>
               ))}

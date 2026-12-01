@@ -8,6 +8,7 @@ import { loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { paginateRows, tableHrefFactory } from '@/lib/table-query';
 import { ROTATOR_STATUS_TONE, cap, localTime } from '@/lib/rotators/rotator-view';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 import { RotatorLinkCopy } from '@/components/rotator-link-copy';
 import ui from '../clear-ui.module.css';
 import styles from './rotators.module.css';
@@ -250,9 +251,12 @@ export function RotatorsListScreen({
                             </span>
                           </td>
                           <td className={ui.num}>
-                            <Link className={ui.openLink} href={`/rotators/${rotator.id}`} aria-label={`Open ${rotator.name}`}>
-                              Open →
-                            </Link>
+                            <span className={ui.actionCluster}>
+                              <DeleteRecordButton resource="rotators" id={rotator.id} name={rotator.name} kind="rotator" />
+                              <Link className={ui.openLink} href={`/rotators/${rotator.id}`} aria-label={`Open ${rotator.name}`}>
+                                Open →
+                              </Link>
+                            </span>
                           </td>
                         </tr>
                       );

@@ -63,6 +63,7 @@ export async function hydrateLeadsForAnalytics(): Promise<'db' | 'memory'> {
       .select(
         'id, integration_id, external_lead_id, affiliate_id, campaign_id, status, payout, currency, tracking, source_occurred_at, accepted_at, sold_at, created_at, updated_at, fields, metadata, region, country, filter_reason, campaign_external_id, affiliate_external_id, last_event_id, last_event_occurred_at',
       )
+      .is('deleted_at', null)
       .limit(50_000);
     if (error || !data || data.length === 0) return 'memory';
     const store = getRuntimeIntegrationStore();

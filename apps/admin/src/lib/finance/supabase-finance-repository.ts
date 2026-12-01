@@ -58,7 +58,7 @@ export async function dbListInvoices(filter?: {
   invoice_status?: string;
 }): Promise<InvoiceRecord[] | null> {
   try {
-    let query = client().from('affiliate_invoices').select('*').order('created_at', {
+    let query = client().from('affiliate_invoices').select('*').is('deleted_at', null).order('created_at', {
       ascending: false,
     });
     if (filter?.affiliate_id) query = query.eq('affiliate_id', filter.affiliate_id);
@@ -81,6 +81,7 @@ export async function dbGetInvoice(id: string): Promise<InvoiceRecord | null> {
       .from('affiliate_invoices')
       .select('*')
       .eq('id', id)
+      .is('deleted_at', null)
       .maybeSingle();
     if (error || !data) return null;
     return mapInvoice(data as Record<string, unknown>);
@@ -168,6 +169,7 @@ export async function dbListPaymentHistory(
       .from('invoice_payment_history')
       .select('*')
       .eq('invoice_id', invoiceId)
+      .is('deleted_at', null)
       .order('created_at', { ascending: false });
     if (error || !data) return [];
     return data.map((row) => ({

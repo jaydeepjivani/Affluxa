@@ -69,6 +69,7 @@ export async function listProfiles(
   let query = supabase
     .from('campaign_parameter_profiles')
     .select('*')
+    .is('deleted_at', null)
     .order('created_at', { ascending: false });
   if (campaignId) {
     if (!isUuid(campaignId)) {
@@ -140,6 +141,7 @@ export async function listMappings(
     .from('campaign_parameter_mappings')
     .select('*')
     .eq('profile_id', profileId)
+    .is('deleted_at', null)
     .order('sort_order', { ascending: true });
   if (error) return { ok: false, error: 'Failed to list mappings.', status: 500 };
   return {

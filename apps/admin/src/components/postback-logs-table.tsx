@@ -5,6 +5,7 @@ import { Fragment, useState } from 'react';
 import ui from '@/app/clear-ui.module.css';
 import styles from '@/app/postbacks/postbacks.module.css';
 import { OUTCOME_TONE, latencyLabel } from '@/lib/postbacks/postback-view';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 export type PostbackLogRow = {
   id: string;
@@ -152,7 +153,10 @@ export function PostbackLogsTable({ rows }: { rows: PostbackLogRow[] }) {
                         {row.request_url_redacted}
                       </span>
                     </td>
-                    <td className={ui.sub}>{row.created}</td>
+                    <td className={ui.sub}>
+                      {row.created}
+                      <DeleteRecordButton resource="postback-logs" id={row.id} name={row.event_id} kind="postback log" />
+                    </td>
                   </tr>
                   {expanded ? (
                     <tr className={styles.detailRow} id={`log-${row.id}`}>

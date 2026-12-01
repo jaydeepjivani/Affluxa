@@ -288,7 +288,6 @@ a.dismiss:hover {
 
 .input:focus {
   border-color: var(--p-acc);
-  box-shadow: 0 0 0 3px var(--focus);
 }
 
 .input[aria-invalid='true'] {
@@ -488,7 +487,6 @@ a.btn {
 
 .searchBox:focus-within {
   border-color: var(--p-acc);
-  box-shadow: 0 0 0 3px var(--focus);
 }
 
 .searchBox span {
@@ -599,6 +597,14 @@ a.btn {
   font-size: 13px;
   text-decoration: none;
   white-space: nowrap;
+}
+
+.actionCluster {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .cards {

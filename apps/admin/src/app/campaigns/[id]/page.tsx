@@ -17,6 +17,7 @@ import {
 import { CampaignForm } from '@/components/campaign-form';
 import { CampaignLifecycle } from '@/components/campaign-lifecycle';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 import { ClearStatusPill } from '@/components/clear-status-pill';
 import ui from '../../clear-ui.module.css';
 import styles from '../campaigns.module.css';
@@ -173,6 +174,9 @@ export function CampaignDetailScreen({
               <span>Created {formatAffiliateDate(campaign.created_at, timezone)}</span>
               <span className={ui.mono}>{campaign.id.slice(0, 8)}</span>
             </p>
+          </div>
+          <div className={ui.headerActions}>
+            <DeleteRecordButton resource="campaigns" id={campaign.id} name={campaign.name} kind="campaign" redirectTo="/campaigns" />
           </div>
         </header>
 

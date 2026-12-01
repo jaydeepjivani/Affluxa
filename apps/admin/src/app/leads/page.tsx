@@ -9,6 +9,7 @@ import { loadAssignmentRefs } from '@/lib/affiliate-campaigns/assignment-refs';
 import { formatAffiliateDateTime, loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { tableHrefFactory } from '@/lib/table-query';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 import ui from '../clear-ui.module.css';
 import styles from './leads.module.css';
 
@@ -319,9 +320,12 @@ export function LeadsListScreen({
                           </td>
                           <td className={ui.sub}>{formatAffiliateDateTime(lead.source_occurred_at ?? lead.created_at, timezone)}</td>
                           <td className={ui.num}>
-                            <Link className={ui.openLink} href={`/leads/${lead.id}`} aria-label={`Open lead ${lead.external_lead_id}`}>
-                              Open →
-                            </Link>
+                            <span className={ui.actionCluster}>
+                              <DeleteRecordButton resource="leads" id={lead.id} name={lead.external_lead_id} kind="lead" />
+                              <Link className={ui.openLink} href={`/leads/${lead.id}`} aria-label={`Open lead ${lead.external_lead_id}`}>
+                                Open →
+                              </Link>
+                            </span>
                           </td>
                         </tr>
                       );
@@ -331,8 +335,8 @@ export function LeadsListScreen({
               </div>
               <ul className={ui.cards} aria-label="Synchronized leads">
                 {result.value.items.map((lead) => (
-                  <li key={lead.id}>
-                    <Link className={ui.mCard} href={`/leads/${lead.id}`}>
+                  <li key={lead.id} className={ui.mCard}>
+                    <Link href={`/leads/${lead.id}`}>
                       <span className={ui.mCardTop}>
                         <b className={ui.mono}>{lead.external_lead_id}</b>
                         <span className={`${ui.pill} ${ui[LEAD_STATUS_TONE[lead.status] ?? 'tone-archived']}`}>{cap(lead.status)}</span>
@@ -342,6 +346,7 @@ export function LeadsListScreen({
                       </span>
                       <span className={ui.sub}>{formatAffiliateDateTime(lead.source_occurred_at ?? lead.created_at, timezone)}</span>
                     </Link>
+                    <DeleteRecordButton resource="leads" id={lead.id} name={lead.external_lead_id} kind="lead" />
                   </li>
                 ))}
               </ul>

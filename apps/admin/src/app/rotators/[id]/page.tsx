@@ -8,6 +8,7 @@ import { loadAssignmentRefs, loadMissingCampaignRefs } from '@/lib/affiliate-cam
 import { loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { ROTATOR_STATUS_TONE, cap, localTime, percent, rotatorWarnings, timezoneOptions } from '@/lib/rotators/rotator-view';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 import { RotatorLinkCopy } from '@/components/rotator-link-copy';
 import { RotatorForm } from '@/components/rotator-form';
 import { RotatorControls } from '@/components/rotator-controls';
@@ -217,7 +218,10 @@ export function RotatorDetailScreen({
               ) : null}
             </div>
           </div>
-          <div className={ui.headerActions}>{back}</div>
+          <div className={ui.headerActions}>
+            <DeleteRecordButton resource="rotators" id={rotator.id} name={rotator.name} kind="rotator" redirectTo="/rotators" />
+            {back}
+          </div>
         </header>
 
         {query.error ? (

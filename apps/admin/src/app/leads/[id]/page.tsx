@@ -6,6 +6,7 @@ import { getLeadDetail, leadDynamicFieldsForUi } from '@/lib/leads/lead-service'
 import { LEAD_STATUS_TONE, leadPayoutLabel, leadTimeline, regionLabel, trackingEntries } from '@/lib/leads/lead-view';
 import { formatAffiliateDateTime, loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 import { LeadHistory } from '@/components/lead-history';
 import ui from '../../clear-ui.module.css';
 import styles from '../leads.module.css';
@@ -93,6 +94,9 @@ export function LeadDetailScreen({
               <span className={`${ui.pill} ${ui.pillLg} ${ui[LEAD_STATUS_TONE[lead.status] ?? 'tone-archived']}`}>{cap(lead.status)}</span>
             </div>
             <p className={ui.lede}>Complete projection, dynamic fields, status/payout history. PII access is audited.</p>
+          </div>
+          <div className={ui.headerActions}>
+            <DeleteRecordButton resource="leads" id={lead.id} name={lead.external_lead_id} kind="lead" redirectTo="/leads" />
           </div>
         </header>
         <div className={styles.audited} role="status">
