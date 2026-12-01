@@ -2,7 +2,7 @@
 
 import { randomUUID } from 'node:crypto';
 import {
-  applyDestinationParamMappings,
+  buildRotatorRedirectUrl,
   type DestinationParamMapping,
 } from './rotator-macros';
 import { RotatorCapLedger } from './rotator-caps';
@@ -305,12 +305,13 @@ export class RotatorMemoryStore {
 
     const click_id = generateClickId();
     const mappings = this.params.get(selected.destination.id) ?? [];
-    const rendered = applyDestinationParamMappings(
+    const rendered = buildRotatorRedirectUrl(
       selected.destination.destination_url,
       mappings.map((m) => ({
         param_key: m.param_key,
         macro_template: m.macro_template,
       })),
+      [],
       {
         affiliate_id: input.affiliate_id,
         campaign_id: input.campaign_id,

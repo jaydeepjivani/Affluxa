@@ -106,6 +106,66 @@ export type DestinationParamMapping = {
   macro_template: string;
 };
 
+/** A row from an active campaign parameter profile. */
+export type CampaignRedirectMapping = {
+  destination_param: string;
+  source_key: string;
+  macro_template?: string | null;
+  landing_page_id?: string | null;
+  sort_order?: number;
+};
+
+/**
+ * Values a campaign parameter mapping can read. sub1–sub3 follow the partner
+ * sub ids carried on the rotator URL (subid1, subid2, subid3), then subid.
+ */
+export function trackingValuesForRedirect(context: RotatorMacroContext): Record<string, string> {
+  const sub1 = context.subid1 || context.subid || '';
+  return {
+    click_id: context.click_id ?? '',
+    affiliate_id: context.affiliate_id ?? '',
+    campaign_id: context.campaign_id ?? '',
+    source: context.source ?? '',
+    subid: context.subid ?? '',
+    subid1: context.subid1 ?? '',
+    subid2: context.subid2 ?? '',
+    subid3: context.subid3 ?? '',
+    sub1,
+    sub2: context.subid2 ?? '',
+    sub3: context.subid3 ?? '',
+    rotator_id: context.rotator_id ?? '',
+    destination_id: context.destination_id ?? '',
+    landing_page_id: context.landing_page_id ?? '',
+    timestamp: context.timestamp ?? '',
+  };
+}
+
+function expandTrackingTemplate(template: string, values: Record<string, string>): string {
+  return template.replace(/\{([a-z0-9_]+)\}/gi, (_, key: string) => values[key.toLowerCase()] ?? '');
+}
+
+/** Query pairs from an active campaign parameter profile for this landing page. */
+export function campaignRedirectParams(
+  mappings: readonly CampaignRedirectMapping[],
+  landingPageId: string | null | undefined,
+  values: Record<string, string>,
+): Array<{ key: string; value: string }> {
+  const applicable = mappings
+    .filter((mapping) => !mapping.landing_page_id || mapping.landing_page_id === landingPageId)
+    .slice()
+    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+  const pairs: Array<{ key: string; value: string }> = [];
+  for (const mapping of applicable) {
+    const key = String(mapping.destination_param ?? '').trim();
+    if (!key || !/^[a-zA-Z0-9_.-]{1,64}$/.test(key)) continue;
+    const template = String(mapping.macro_template ?? '').trim();
+    const value = template ? expandTrackingTemplate(template, values) : (values[mapping.source_key] ?? '');
+    if (!value) continue;
+    pairs.push({ key, value });
+  }
+  return pairs;
+}
+
 /**
  * Apply configured destination parameter mappings onto a base https URL.
  * Macro values are URL-encoded; unknown macros fail closed.
@@ -148,4 +208,67 @@ export function applyDestinationParamMappings(
   }
 
   return { ok: true, value: url.toString() };
+}
+
+/**
+ * Write tracking pairs onto a destination URL.
+ * Hash routes (`#/path?s_id=1`) keep existing hash params and receive the new
+ * ones there, because that is the query the landing page reads. Other URLs get
+ * normal search params.
+ */
+export function applyRedirectQueryParams(
+  baseUrl: string,
+  pairs: ReadonlyArray<{ key: string; value: string }>,
+): { ok: true; value: string } | { ok: false; error: string } {
+  let url: URL;
+  try {
+    url = new URL(baseUrl);
+  } catch {
+    return { ok: false, error: 'destination base URL is invalid.' };
+  }
+  if (url.protocol !== 'https:') {
+    return { ok: false, error: 'destination base URL must use https.' };
+  }
+  if (!pairs.length) return { ok: true, value: url.toString() };
+
+  if (url.hash) {
+    const raw = url.hash.startsWith('#') ? url.hash.slice(1) : url.hash;
+    const splitAt = raw.indexOf('?');
+    const path = splitAt === -1 ? raw : raw.slice(0, splitAt);
+    const query = new URLSearchParams(splitAt === -1 ? '' : raw.slice(splitAt + 1));
+    for (const pair of pairs) query.set(pair.key, pair.value);
+    const next = query.toString();
+    url.hash = next ? `#${path}?${next}` : `#${path}`;
+    return { ok: true, value: url.toString() };
+  }
+
+  for (const pair of pairs) url.searchParams.set(pair.key, pair.value);
+  return { ok: true, value: url.toString() };
+}
+
+/**
+ * Destination URL for one rotator click: rotator destination mappings, then the
+ * campaign parameter profile. Profile rows win when both set the same key.
+ */
+export function buildRotatorRedirectUrl(
+  baseUrl: string,
+  destinationMappings: readonly DestinationParamMapping[],
+  campaignMappings: readonly CampaignRedirectMapping[],
+  context: RotatorMacroContext,
+): { ok: true; value: string } | { ok: false; error: string } {
+  const renderedDest: Array<{ key: string; value: string }> = [];
+  for (const mapping of destinationMappings) {
+    const rendered = renderRotatorMacros(mapping.macro_template, context);
+    if (!rendered.ok) return rendered;
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(rendered.value);
+    } catch {
+      return { ok: false, error: `macro template for ${mapping.param_key} produced an invalid percent-encoding.` };
+    }
+    if (!decoded) continue;
+    renderedDest.push({ key: mapping.param_key, value: decoded });
+  }
+  const profile = campaignRedirectParams(campaignMappings, context.landing_page_id, trackingValuesForRedirect(context));
+  return applyRedirectQueryParams(baseUrl, [...renderedDest, ...profile]);
 }
