@@ -201,17 +201,6 @@ export function CampaignDetailScreen({
               localDates={{ starts_at: toServerLocalInput(campaign.starts_at), ends_at: toServerLocalInput(campaign.ends_at) }}
               footerNote={`Last change ${formatAffiliateDate(campaign.updated_at, timezone)}`}
             />
-            {activity ? (
-              <section className={ui.card} aria-labelledby="cmp-activity">
-                <div className={ui.cardHead}>
-                  <h2 className={ui.cardTitle} id="cmp-activity">
-                    Recent activity
-                  </h2>
-                  <span className={ui.cardNote}>from audit log · {timezone}</span>
-                </div>
-                <ActivityLogTable entries={activity} timeZone={timezone} caption="Recent activity" />
-              </section>
-            ) : null}
           </div>
 
           <div className={ui.col}>
@@ -325,6 +314,17 @@ export function CampaignDetailScreen({
             </section>
           </div>
         </div>
+        {activity ? (
+          <section className={ui.card} aria-labelledby="cmp-activity">
+            <div className={ui.cardHead}>
+              <h2 className={ui.cardTitle} id="cmp-activity">
+                Recent activity
+              </h2>
+              <span className={ui.cardNote}>from audit log · {timezone}</span>
+            </div>
+            <ActivityLogTable entries={activity} timeZone={timezone} caption="Recent activity" />
+          </section>
+        ) : null}
       </div>
     </ClearAdminShell>
   );

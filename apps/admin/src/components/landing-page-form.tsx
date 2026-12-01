@@ -87,7 +87,6 @@ export function LandingPageForm({
   cancelHref,
   footerNote,
   sidebar,
-  belowForm,
   quickAction,
 }: {
   action: (formData: FormData) => Promise<void>;
@@ -99,8 +98,6 @@ export function LandingPageForm({
   footerNote?: ReactNode;
   /** Extra cards under the live Assignability card (detail page). */
   sidebar?: ReactNode;
-  /** Extra cards under the form in the left column (detail page activity). */
-  belowForm?: ReactNode;
   /** Detail page: Approve / Disable shortcuts (blocked while there are unsaved edits). */
   quickAction?: (formData: FormData) => Promise<void>;
 }) {
@@ -394,7 +391,6 @@ export function LandingPageForm({
           </div>
         </section>
       </form>
-      {belowForm}
       </div>
 
       <div className={ui.col}>
