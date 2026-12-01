@@ -140,8 +140,83 @@ export function trackingValuesForRedirect(context: RotatorMacroContext): Record<
   };
 }
 
+/** Buyer and partner token names that mean the same tracking value. */
+const MACRO_ALIASES: Record<string, string> = {
+  affiliateid: 'affiliate_id',
+  aff_id: 'affiliate_id',
+  unique_click_id: 'click_id',
+  uniqueclickid: 'click_id',
+  clickid: 'click_id',
+  campaignid: 'campaign_id',
+  subid_1: 'sub1',
+  sub_1: 'sub1',
+  sub_id_1: 'sub1',
+  subid1: 'sub1',
+  subid_2: 'sub2',
+  sub_2: 'sub2',
+  subid2: 'sub2',
+  subid_3: 'sub3',
+  sub_3: 'sub3',
+  subid3: 'sub3',
+  subid_4: 'sub4',
+  subid4: 'sub4',
+  subid_5: 'sub5',
+  subid5: 'sub5',
+};
+
+/** Resolve a macro or source key onto the tracking value map. Undefined when the name is unknown. */
+export function trackingMacroValue(key: string, values: Record<string, string>): string | undefined {
+  const lower = key.toLowerCase();
+  const alias = MACRO_ALIASES[lower] ?? lower;
+  if (Object.prototype.hasOwnProperty.call(values, alias)) return values[alias];
+  if (Object.prototype.hasOwnProperty.call(values, lower)) return values[lower];
+  return undefined;
+}
+
 function expandTrackingTemplate(template: string, values: Record<string, string>): string {
-  return template.replace(/\{([a-z0-9_]+)\}/gi, (_, key: string) => values[key.toLowerCase()] ?? '');
+  return template.replace(/\{([a-z0-9_]+)\}/gi, (_, key: string) => trackingMacroValue(key, values) ?? '');
+}
+
+/** Replace known macros already written into a landing or destination URL. Unknown tokens stay. */
+export function fillDestinationMacros(url: string, values: Record<string, string>): string {
+  return url.replace(/\{([a-z0-9_]+)\}/gi, (token, key: string) => {
+    const value = trackingMacroValue(key, values);
+    return value === undefined ? token : encodeURIComponent(value);
+  });
+}
+
+function urlHasTrackingQuery(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.search.length > 1 || parsed.hash.includes('?');
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Rotator destinations are often saved as the bare landing address. When that
+ * address has no query, use the landing page URL so its mapped parameters travel
+ * with the click.
+ */
+export function chooseRedirectBaseUrl(destinationUrl: string, landingPageUrl?: string | null): string {
+  const page = String(landingPageUrl ?? '').trim();
+  if (!page || urlHasTrackingQuery(destinationUrl)) return destinationUrl;
+  let parsed: URL;
+  try {
+    parsed = new URL(page);
+  } catch {
+    return destinationUrl;
+  }
+  if (parsed.protocol !== 'https:') return destinationUrl;
+  if (urlHasTrackingQuery(page)) return page;
+  try {
+    const dest = new URL(destinationUrl);
+    if (parsed.hash && !dest.hash && !dest.search) return page;
+  } catch {
+    return destinationUrl;
+  }
+  return destinationUrl;
 }
 
 /** Query pairs from an active campaign parameter profile for this landing page. */
@@ -159,7 +234,7 @@ export function campaignRedirectParams(
     const key = String(mapping.destination_param ?? '').trim();
     if (!key || !/^[a-zA-Z0-9_.-]{1,64}$/.test(key)) continue;
     const template = String(mapping.macro_template ?? '').trim();
-    const value = template ? expandTrackingTemplate(template, values) : (values[mapping.source_key] ?? '');
+    const value = template ? expandTrackingTemplate(template, values) : (trackingMacroValue(mapping.source_key, values) ?? '');
     if (!value) continue;
     pairs.push({ key, value });
   }
@@ -255,7 +330,10 @@ export function buildRotatorRedirectUrl(
   destinationMappings: readonly DestinationParamMapping[],
   campaignMappings: readonly CampaignRedirectMapping[],
   context: RotatorMacroContext,
+  landingPageUrl?: string | null,
 ): { ok: true; value: string } | { ok: false; error: string } {
+  const values = trackingValuesForRedirect(context);
+  const chosen = fillDestinationMacros(chooseRedirectBaseUrl(baseUrl, landingPageUrl), values);
   const renderedDest: Array<{ key: string; value: string }> = [];
   for (const mapping of destinationMappings) {
     const rendered = renderRotatorMacros(mapping.macro_template, context);
@@ -269,6 +347,6 @@ export function buildRotatorRedirectUrl(
     if (!decoded) continue;
     renderedDest.push({ key: mapping.param_key, value: decoded });
   }
-  const profile = campaignRedirectParams(campaignMappings, context.landing_page_id, trackingValuesForRedirect(context));
-  return applyRedirectQueryParams(baseUrl, [...renderedDest, ...profile]);
+  const profile = campaignRedirectParams(campaignMappings, context.landing_page_id, values);
+  return applyRedirectQueryParams(chosen, [...renderedDest, ...profile]);
 }
