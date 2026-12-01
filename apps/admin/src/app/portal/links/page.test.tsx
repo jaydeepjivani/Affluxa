@@ -49,19 +49,17 @@ const render = (over: Partial<Props> = {}) =>
   );
 
 describe('portal links', () => {
-  it('renders copy, campaign and rotator links with copy/share and guidance', () => {
+  it('renders campaign links with copy/share and guidance', () => {
     const html = render();
-    expect(html).toContain('Your assigned campaign and rotator links. Rotator admin configuration is not exposed.');
+    expect(html).toContain('Your assigned campaign links.');
     expect(html).toContain('Campaign links');
     expect(html).toContain('Solar NL');
     expect(html).toContain('Active assignment · click_id clk_abc');
     expect(html).toContain('Copy link');
     expect(html).toContain('Share');
-    expect(html).toContain('Rotator links');
-    expect(html).toContain('Energy mix');
-    expect(html).toContain('https://go.example.com/r/energy-mix?affiliate_id=x');
-    expect(html).toContain('Weights, caps and destinations are managed by the platform');
-    expect(html).toContain('Which link should I use?');
+    expect(html).not.toContain('Rotator links');
+    expect(html).not.toContain('Energy mix');
+    expect(html).not.toContain('Which link should I use?');
     expect(html).toContain('sub1 / sub2 / sub3 / sub4 / sub5');
     expect(html).toContain('affiliate_id and campaign_id are locked server-side and cannot be retargeted');
     expect(html).toContain('href="/portal/postbacks"');
@@ -101,7 +99,7 @@ describe('portal links', () => {
   it('filters by search and shows a no-match note', () => {
     const html = render({ q: 'energy' });
     expect(html).not.toContain('Campaign links');
-    expect(html).toContain('Energy mix');
+    expect(html).toContain('No links match “energy”');
     expect(render({ q: 'zzz' })).toContain('No links match “zzz”');
   });
 
