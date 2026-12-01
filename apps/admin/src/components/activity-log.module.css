@@ -1,3 +1,15 @@
+/* Stay inside the theme tree so --p-card resolves. A portaled dialog loses those
+   tokens and the panel goes transparent over the page. */
+.panel {
+  background-color: var(--p-card, #ffffff);
+  color: var(--p-ink, #18181b);
+  opacity: 1;
+}
+
+.panel::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+
 .filters {
   display: flex;
   flex-wrap: wrap;

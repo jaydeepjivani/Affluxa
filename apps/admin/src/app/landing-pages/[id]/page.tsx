@@ -164,6 +164,7 @@ export function LandingPageDetailScreen({
             <p>{campaigns.error}</p>
           </div>
         ) : (
+          <>
           <LandingPageForm
             key={page.updated_at}
             action={updateLandingPageAction}
@@ -172,19 +173,6 @@ export function LandingPageDetailScreen({
             campaigns={campaigns.value.items}
             submitLabel="Save changes"
             footerNote={`Last change ${formatAffiliateDate(page.updated_at, timezone)}`}
-            belowForm={
-              activity ? (
-                <section className={ui.card} aria-labelledby="lp-activity">
-                  <div className={ui.cardHead}>
-                    <h2 className={ui.cardTitle} id="lp-activity">
-                      Recent activity
-                    </h2>
-                    <span className={ui.cardNote}>from audit log · {timezone}</span>
-                  </div>
-                  <ActivityLogTable entries={activity} timeZone={timezone} caption="Recent activity" />
-                </section>
-              ) : null
-            }
             sidebar={
               <>
                 <section className={ui.card} aria-labelledby="lp-check">
@@ -234,6 +222,18 @@ export function LandingPageDetailScreen({
               </>
             }
           />
+          {activity ? (
+            <section className={ui.card} aria-labelledby="lp-activity">
+              <div className={ui.cardHead}>
+                <h2 className={ui.cardTitle} id="lp-activity">
+                  Recent activity
+                </h2>
+                <span className={ui.cardNote}>from audit log · {timezone}</span>
+              </div>
+              <ActivityLogTable entries={activity} timeZone={timezone} caption="Recent activity" />
+            </section>
+          ) : null}
+          </>
         )}
       </div>
     </ClearAdminShell>

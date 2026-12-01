@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { DateTimePicker } from '@affluxa/ui';
 import ui from '@/app/clear-ui.module.css';
 import {
@@ -48,7 +47,6 @@ export function ActivityLogTable({
   const [pageSize, setPageSize] = useState<number>(10);
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [mounted, setMounted] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const drawerTitleId = useId();
 
@@ -61,14 +59,12 @@ export function ActivityLogTable({
   const selected = entries.find((entry) => entry.id === selectedId) ?? null;
   const filtering = Boolean(q.trim() || action || from || to);
 
-  useEffect(() => setMounted(true), []);
-
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (selected && !dialog.open) dialog.showModal();
     if (!selected && dialog.open) dialog.close();
-  }, [selected, mounted]);
+  }, [selected]);
 
   function toggleSort(key: ActivitySortKey) {
     setPage(1);
@@ -98,7 +94,7 @@ export function ActivityLogTable({
   const dialog = (
     <dialog
       ref={dialogRef}
-      className={ui.drawer}
+      className={`${ui.drawer} ${styles.panel}`}
       aria-labelledby={drawerTitleId}
       onClose={(event) => {
         if (event.target === event.currentTarget) setSelectedId(null);
@@ -381,7 +377,7 @@ export function ActivityLogTable({
           </div>
         </>
       )}
-      {mounted ? createPortal(dialog, document.body) : dialog}
+      {dialog}
     </>
   );
 }

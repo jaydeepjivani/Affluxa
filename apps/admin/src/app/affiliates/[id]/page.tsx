@@ -211,16 +211,6 @@ export function AffiliateDetailScreen({
               submitLabel="Save changes"
               footerNote={`Last change ${formatAffiliateDate(affiliate.updated_at, locale.timezone)}`}
             />
-
-            <section className={styles.card} aria-labelledby="aff-activity-title">
-              <div className={styles.cardHead}>
-                <h2 className={styles.cardTitle} id="aff-activity-title">
-                  Recent activity
-                </h2>
-                <span className={styles.cardNote}>from audit log · {locale.timezone}</span>
-              </div>
-              <ActivityLogTable entries={activity} timeZone={locale.timezone} caption="Recent activity" />
-            </section>
           </div>
 
           <div className={styles.col}>
@@ -348,6 +338,15 @@ export function AffiliateDetailScreen({
             </section>
           </div>
         </div>
+        <section className={styles.card} aria-labelledby="aff-activity-title">
+          <div className={styles.cardHead}>
+            <h2 className={styles.cardTitle} id="aff-activity-title">
+              Recent activity
+            </h2>
+            <span className={styles.cardNote}>from audit log · {locale.timezone}</span>
+          </div>
+          <ActivityLogTable entries={activity} timeZone={locale.timezone} caption="Recent activity" />
+        </section>
       </div>
     </ClearAdminShell>
   );
