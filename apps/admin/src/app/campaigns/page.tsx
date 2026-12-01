@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { buildTableHref, PaginationBar } from '@affluxa/ui';
+import { buildTableHref, PaginationBar, SearchSelect } from '@affluxa/ui';
 import { CAMPAIGN_STATUSES, type CampaignRecord } from '@affluxa/shared';
 import { requirePermission } from '@/lib/auth/authorize';
 import { listCampaigns } from '@/lib/campaigns/campaign-service';
@@ -175,13 +175,13 @@ export function CampaignsListScreen({
               </label>
               <label>
                 <span className="afx-visually-hidden">Rows per page</span>
-                <select name="pageSize" defaultValue={String(pageSize)} className={ui.pageSize}>
+                <SearchSelect name="pageSize" defaultValue={String(pageSize)} className={ui.pageSize}>
                   {pageSizes.map((size) => (
                     <option key={size} value={size}>
                       {size} / page
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </label>
               <button type="submit" className={ui.btn}>
                 Apply

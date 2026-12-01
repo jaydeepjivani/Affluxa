@@ -1,4 +1,5 @@
 'use client';
+import { SearchSelect } from '@affluxa/ui';
 
 import { useState } from 'react';
 import ui from '@/app/clear-ui.module.css';
@@ -26,13 +27,13 @@ export function ParameterUrlPreview({
         {landingPages.length ? (
           <label className={styles.inlineSelect}>
             <span>Page</span>
-            <select value={pageId} onChange={(event) => setPageId(event.target.value)}>
+            <SearchSelect value={pageId} onChange={(event) => setPageId(event.target.value)}>
               {landingPages.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.label}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </label>
         ) : (
           <span className={ui.cardNote}>No landing pages yet · example URL</span>

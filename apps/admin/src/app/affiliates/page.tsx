@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { buildTableHref, PaginationBar } from '@affluxa/ui';
+import { buildTableHref, PaginationBar, SearchSelect } from '@affluxa/ui';
 import { requirePermission } from '@/lib/auth/authorize';
 import { listAffiliates } from '@/lib/affiliates/affiliate-service';
 import { formatAffiliateDate, loadAdminLocale } from '@/lib/affiliates/affiliate-view';
@@ -145,13 +145,13 @@ export function AffiliatesListScreen({
               </label>
               <label>
                 <span className="afx-visually-hidden">Rows per page</span>
-                <select name="pageSize" defaultValue={String(page?.pageSize ?? 25)} className={styles.pageSize}>
+                <SearchSelect name="pageSize" defaultValue={String(page?.pageSize ?? 25)} className={styles.pageSize}>
                   {PAGE_SIZES.map((size) => (
                     <option key={size} value={size}>
                       {size} / page
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </label>
               <button type="submit" className={styles.btn}>
                 Apply

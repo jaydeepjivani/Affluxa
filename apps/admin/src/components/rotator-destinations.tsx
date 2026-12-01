@@ -1,4 +1,5 @@
 'use client';
+import { SearchSelect } from '@affluxa/ui';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useFormStatus } from 'react-dom';
@@ -379,7 +380,7 @@ export function RotatorDestinations({
               <label className={ui.field} htmlFor="rd-lp">
                 Landing page *
                 {pageOptions.length ? (
-                  <select
+                  <SearchSelect
                     id="rd-lp"
                     name={pageOther ? undefined : 'landing_page_id'}
                     required
@@ -425,7 +426,7 @@ export function RotatorDestinations({
                         );
                       })}
                     <option value="__other">Other landing page (enter ID)…</option>
-                  </select>
+                  </SearchSelect>
                 ) : null}
                 {!pageOptions.length || pageOther ? (
                   <input

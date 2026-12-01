@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { buildTableHref, PaginationBar } from '@affluxa/ui';
+import { buildTableHref, DateTimePicker, PaginationBar, SearchSelect } from '@affluxa/ui';
 import type { NotificationLog } from '@affluxa/shared';
 import { requirePermission } from '@/lib/auth/authorize';
 import { listNotificationLogs } from '@/lib/whatsapp/whatsapp-service';
@@ -248,14 +248,14 @@ export function NotificationLogsScreen({
             {affiliateOptions.length ? (
               <label className={styles.box}>
                 <span>Affiliate</span>
-                <select name="affiliate_id" defaultValue={params.affiliate_id ?? ''}>
+                <SearchSelect name="affiliate_id" defaultValue={params.affiliate_id ?? ''}>
                   <option value="">All</option>
                   {affiliateOptions.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.name}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </label>
             ) : (
               <label className={styles.box}>
@@ -278,21 +278,21 @@ export function NotificationLogsScreen({
             </label>
             <label className={styles.box}>
               <span>From</span>
-              <input type="datetime-local" name="from" defaultValue={params.from ?? ''} />
+              <DateTimePicker bare label="From" name="from" defaultValue={params.from ?? ''} />
             </label>
             <label className={styles.box}>
               <span>To</span>
-              <input type="datetime-local" name="to" defaultValue={params.to ?? ''} />
+              <DateTimePicker bare label="To" name="to" defaultValue={params.to ?? ''} />
             </label>
             <label>
               <span className="afx-visually-hidden">Rows per page</span>
-              <select name="pageSize" defaultValue={String(pageSize)} className={ui.pageSize}>
+              <SearchSelect name="pageSize" defaultValue={String(pageSize)} className={ui.pageSize}>
                 {pageSizes.map((size) => (
                   <option key={size} value={size}>
                     {size} / page
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </label>
             <button type="submit" className={ui.btn}>
               Apply

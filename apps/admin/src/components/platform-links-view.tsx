@@ -1,4 +1,4 @@
-import { Badge, DataTable, EmptyState } from '@affluxa/ui';
+import { Badge, DataTable, EmptyState, SearchSelect } from '@affluxa/ui';
 import {
   groupPlatformLinks,
   PLATFORM_MODULES,
@@ -47,7 +47,7 @@ export function PlatformLinksView({
       >
         <label>
           Module
-          <select
+          <SearchSelect
             name="module"
             defaultValue={moduleId}
             aria-label="Module"
@@ -59,11 +59,11 @@ export function PlatformLinksView({
                 {module.id} {module.name}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </label>
         <label>
           Flag
-          <select
+          <SearchSelect
             name="flag"
             defaultValue={flag}
             aria-label="Flag"
@@ -72,7 +72,7 @@ export function PlatformLinksView({
             <option value="">All</option>
             <option value="UI">UI</option>
             <option value="API">API</option>
-          </select>
+          </SearchSelect>
         </label>
         <label>
           Search

@@ -34,7 +34,9 @@
   flex: 1 1 auto;
 }
 
-.profileFilters > label:not(.selectBox) select {
+.profileFilters > label:not(.selectBox) select,
+.profileFilters > label:not(.selectBox) :global(.afx-searchselect-trigger),
+.profileFilters > label:not(.selectBox) :global(.afx-datetime-trigger) {
   width: 100%;
 }
 
@@ -96,7 +98,9 @@ ul.profileList a.profileItem[aria-current='true'] {
 }
 
 .selectBox select,
-.selectBox input {
+.selectBox input,
+.selectBox :global(.afx-searchselect-trigger),
+.selectBox :global(.afx-datetime-trigger) {
   flex: 1;
   min-width: 0;
   border: 0;
@@ -167,7 +171,9 @@ ul.profileList a.profileItem[aria-current='true'] {
   color: var(--p-mute);
 }
 
-.inlineSelect select {
+.inlineSelect select,
+.inlineSelect :global(.afx-searchselect-trigger),
+.inlineSelect :global(.afx-datetime-trigger) {
   max-width: 220px;
   padding: 6px 8px;
   border-radius: 8px;

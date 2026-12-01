@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Fraunces, JetBrains_Mono, Manrope } from 'next/font/google';
+import { TopLoader } from '@affluxa/ui';
 import '@affluxa/ui/tokens.css';
 import '@affluxa/ui/styles.css';
 import './globals.css';
@@ -35,7 +36,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${sans.variable} ${display.variable} ${mono.variable}`}>
-      <body>{children}</body>
+      <body>
+        <TopLoader />
+        {children}
+      </body>
     </html>
   );
 }

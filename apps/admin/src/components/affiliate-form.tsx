@@ -1,4 +1,5 @@
 'use client';
+import { SearchSelect } from '@affluxa/ui';
 
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -128,11 +129,11 @@ export function AffiliateForm({
         </label>
         <label className={styles.field} htmlFor="aff-status">
           Status
-          <select {...bind('status')} className={styles.input}>
+          <SearchSelect {...bind('status')} className={styles.input}>
             <option value="active">Active</option>
             <option value="suspended">Suspended</option>
             <option value="inactive">Inactive</option>
-          </select>
+          </SearchSelect>
         </label>
         <label className={`${styles.field} ${styles.span2}`} htmlFor="aff-internal_notes">
           <span className={styles.fieldLabel}>

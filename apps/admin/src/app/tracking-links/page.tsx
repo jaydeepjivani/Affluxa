@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { PaginationBar } from '@affluxa/ui';
+import { PaginationBar, SearchSelect } from '@affluxa/ui';
 import { requirePermission } from '@/lib/auth/authorize';
 import { listTrackingLinks, type TrackingLinkRecord } from '@/lib/tracking/tracking-link-service';
 import { loadAssignmentRefs, loadMissingCampaignRefs } from '@/lib/affiliate-campaigns/assignment-refs';
@@ -229,35 +229,35 @@ export function TrackingLinksListScreen({
             </label>
             <label className={styles.box}>
               <span>Affiliate</span>
-              <select name="affiliate_id" defaultValue={params.affiliate_id ?? ''}>
+              <SearchSelect name="affiliate_id" defaultValue={params.affiliate_id ?? ''}>
                 <option value="">All</option>
                 {withCurrent(affiliates, params.affiliate_id).map((affiliate) => (
                   <option key={affiliate.id} value={affiliate.id}>
                     {affiliate.name}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </label>
             <label className={styles.box}>
               <span>Campaign</span>
-              <select name="campaign_id" defaultValue={params.campaign_id ?? ''}>
+              <SearchSelect name="campaign_id" defaultValue={params.campaign_id ?? ''}>
                 <option value="">All</option>
                 {withCurrent(campaigns, params.campaign_id).map((campaign) => (
                   <option key={campaign.id} value={campaign.id}>
                     {campaign.name}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </label>
             <label>
               <span className="afx-visually-hidden">Rows per page</span>
-              <select name="pageSize" defaultValue={String(pageSize)} className={ui.pageSize}>
+              <SearchSelect name="pageSize" defaultValue={String(pageSize)} className={ui.pageSize}>
                 {pageSizes.map((size) => (
                   <option key={size} value={size}>
                     {size} / page
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </label>
             <button type="submit" className={ui.btn}>
               Apply

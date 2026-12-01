@@ -1,4 +1,5 @@
 'use client';
+import { SearchSelect } from '@affluxa/ui';
 
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -141,7 +142,7 @@ export function TrackingLinkForm({
           <label className={ui.field} htmlFor="tl-affiliate">
             Affiliate *
             {affiliates.length ? (
-              <select
+              <SearchSelect
                 id="tl-affiliate"
                 name={affiliateOther ? undefined : 'affiliate_id'}
                 required
@@ -164,7 +165,7 @@ export function TrackingLinkForm({
                   </option>
                 ))}
                 <option value="__other">Other affiliate (enter UUID)…</option>
-              </select>
+              </SearchSelect>
             ) : null}
             {!affiliates.length || affiliateOther ? (
               <input
@@ -182,7 +183,7 @@ export function TrackingLinkForm({
           <label className={ui.field} htmlFor="tl-campaign">
             Campaign *
             {campaigns.length ? (
-              <select
+              <SearchSelect
                 id="tl-campaign"
                 name={campaignOther ? undefined : 'campaign_id'}
                 required
@@ -205,7 +206,7 @@ export function TrackingLinkForm({
                   </option>
                 ))}
                 {campaignsTruncated ? <option value="__other">Other campaign (enter UUID)…</option> : null}
-              </select>
+              </SearchSelect>
             ) : null}
             {!campaigns.length || campaignOther ? (
               <input

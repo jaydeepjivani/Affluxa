@@ -1,4 +1,5 @@
 'use client';
+import { SearchSelect } from '@affluxa/ui';
 
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -172,7 +173,7 @@ export function LandingPageForm({
           <div className={ui.grid2}>
             <label className={ui.field} htmlFor="lp-campaign">
               Campaign *
-              <select id="lp-campaign" name="campaign_id" required value={values.campaign_id} onChange={set('campaign_id')} className={ui.input}>
+              <SearchSelect id="lp-campaign" name="campaign_id" required value={values.campaign_id} onChange={set('campaign_id')} className={ui.input}>
                 <option value="" disabled>
                   Select campaign
                 </option>
@@ -184,7 +185,7 @@ export function LandingPageForm({
                     {option.name} ({option.status})
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
               {campaign && campaign.status !== 'active' ? (
                 <span className={ui.fieldHint}>Campaign is {campaign.status} — no traffic until it is active.</span>
               ) : null}

@@ -5,6 +5,7 @@ import {
   DataTable,
   type DataTableHeader,
   PAGE_SIZE_OPTIONS,
+  SearchSelect,
 } from '@affluxa/ui';
 
 export type ClientTableRow = {
@@ -69,7 +70,7 @@ export function ClientDataTable({
         </label>
         <label className="afx-table-toolbar-field afx-table-toolbar-field--narrow">
           <span className="afx-table-toolbar-label">Rows</span>
-          <select
+          <SearchSelect
             className="afx-input"
             value={pageSize}
             aria-label="Rows per page"
@@ -83,7 +84,7 @@ export function ClientDataTable({
                 {size}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </label>
       </div>
       <DataTable

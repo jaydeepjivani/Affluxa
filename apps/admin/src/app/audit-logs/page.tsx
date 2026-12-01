@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { buildTableHref, PaginationBar } from '@affluxa/ui';
+import { buildTableHref, DateTimePicker, PaginationBar, SearchSelect } from '@affluxa/ui';
 import { requirePermission } from '@/lib/auth/authorize';
 import { getAuditGovernanceNotes, listAuditLogs } from '@/lib/audit/audit-service';
 import { loadActorNames, type ActorName } from '@/lib/audit/actor-names';
@@ -219,7 +219,7 @@ export function AuditLogsScreen({
             </label>
             <label className={styles.box}>
               <span>Resource type</span>
-              <select name="resource_type" defaultValue={params.resource_type ?? ''}>
+              <SearchSelect name="resource_type" defaultValue={params.resource_type ?? ''}>
                 <option value="">All</option>
                 {AUDIT_RESOURCE_TYPES.map((type) => (
                   <option key={type} value={type}>
@@ -229,7 +229,7 @@ export function AuditLogsScreen({
                 {params.resource_type && !(AUDIT_RESOURCE_TYPES as readonly string[]).includes(params.resource_type) ? (
                   <option value={params.resource_type}>{params.resource_type}</option>
                 ) : null}
-              </select>
+              </SearchSelect>
             </label>
             <label className={styles.box}>
               <span>Actor ID</span>
@@ -248,21 +248,21 @@ export function AuditLogsScreen({
             </label>
             <label className={styles.box}>
               <span>From</span>
-              <input type="datetime-local" name="from" defaultValue={params.from ?? ''} />
+              <DateTimePicker bare label="From" name="from" defaultValue={params.from ?? ''} />
             </label>
             <label className={styles.box}>
               <span>To</span>
-              <input type="datetime-local" name="to" defaultValue={params.to ?? ''} />
+              <DateTimePicker bare label="To" name="to" defaultValue={params.to ?? ''} />
             </label>
             <label>
               <span className="afx-visually-hidden">Rows per page</span>
-              <select name="pageSize" defaultValue={String(pageSize)} className={ui.pageSize}>
+              <SearchSelect name="pageSize" defaultValue={String(pageSize)} className={ui.pageSize}>
                 {pageSizes.map((size) => (
                   <option key={size} value={size}>
                     {size} / page
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </label>
             <button type="submit" className={ui.btn}>
               Filter

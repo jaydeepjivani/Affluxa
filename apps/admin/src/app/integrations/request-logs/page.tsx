@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { buildTableHref, PaginationBar } from '@affluxa/ui';
+import { buildTableHref, PaginationBar, SearchSelect } from '@affluxa/ui';
 import { requirePermission } from '@/lib/auth/authorize';
 import { listIntegrations, listRequestLogs } from '@/lib/integration/admin-service';
 import { formatAffiliateDateTime, loadAdminLocale } from '@/lib/affiliates/affiliate-view';
@@ -213,24 +213,24 @@ export function IntegrationRequestLogsScreen({
           </label>
           <label className={styles.box}>
             <span>Integration</span>
-            <select name="integration_id" defaultValue={params.integration_id ?? ''}>
+            <SearchSelect name="integration_id" defaultValue={params.integration_id ?? ''}>
               <option value="">All integrations</option>
               {integrationOptions.map((option) => (
                 <option key={option.id} value={option.id}>
                   {option.name}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </label>
           <label>
             <span className="afx-visually-hidden">Rows per page</span>
-            <select name="pageSize" defaultValue={String(pageSize)} className={ui.pageSize}>
+            <SearchSelect name="pageSize" defaultValue={String(pageSize)} className={ui.pageSize}>
               {pageSizes.map((size) => (
                 <option key={size} value={size}>
                   {size} / page
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </label>
           <button type="submit" className={ui.btn}>
             Apply

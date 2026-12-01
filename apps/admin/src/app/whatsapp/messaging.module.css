@@ -26,7 +26,9 @@
 }
 
 .box input,
-.box select {
+.box select,
+.box :global(.afx-searchselect-trigger),
+.box :global(.afx-datetime-trigger) {
   min-width: 0;
   border: 0;
   background: transparent;
@@ -35,9 +37,8 @@
   font: inherit;
   font-size: 13.5px;
   outline: none;
-}
-
-.box select {
+}.box select,
+.box :global(.afx-searchselect-trigger) {
   max-width: 200px;
 }
 
@@ -490,7 +491,9 @@
   .box select,
   .box .short,
   .box .mid,
-  .box input[type='search'] {
+  .box input[type='search'],
+.box :global(.afx-searchselect-trigger),
+.box :global(.afx-datetime-trigger) {
     flex: 1;
     width: auto;
     max-width: none;
