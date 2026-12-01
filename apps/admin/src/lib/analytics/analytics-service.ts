@@ -40,7 +40,7 @@ import { getAffiliatePortalStore } from '@/lib/affiliate-portal/portal-runtime-s
 import { getRuntimeIntegrationStore } from '@/lib/integration/runtime-store';
 import { hasServiceRoleConfigured } from '@/lib/supabase/env';
 import { createServiceClient } from '@/lib/supabase/service';
-import { hydrateRotatorsIntoMemory } from '@/lib/rotators/supabase-rotator-repository';
+import { dbPlatformRotatorRollup } from '@/lib/rotators/supabase-rotator-repository';
 
 type ServiceResult<T> =
   | { ok: true; value: T }
@@ -82,31 +82,54 @@ export async function hydrateLeadsForAnalytics(): Promise<'db' | 'memory'> {
   }
 }
 
-async function platformRotatorRollup(timezone: string) {
-  const store = getRotatorMemoryStore();
+/** Inclusive business dates covered by period bounds (end is exclusive). */
+function businessDateRange(
+  bounds: { start: string | null; end: string | null },
+  timezone: string,
+): { fromDate: string | null; toDate: string | null } {
+  const fromDate = bounds.start ? businessDateForTimezone(bounds.start, timezone) : null;
+  const toDate = bounds.end
+    ? businessDateForTimezone(new Date(Date.parse(bounds.end) - 1).toISOString(), timezone)
+    : null;
+  return { fromDate, toDate };
+}
+
+/**
+ * Clicks for the selected period.
+ * Live mode reads rotator_clicks / rotator_daily_stats. The memory store is only the
+ * fallback: hydrating rotators from the database resets that store and drops its clicks.
+ */
+async function platformRotatorRollup(
+  timezone: string,
+  bounds: { start: string | null; end: string | null },
+) {
+  const { fromDate, toDate } = businessDateRange(bounds, timezone);
+  const date = toDate ?? fromDate ?? businessDateForTimezone(new Date().toISOString(), timezone);
+
   if (hasServiceRoleConfigured()) {
-    await hydrateRotatorsIntoMemory(store);
+    const fromDb = await dbPlatformRotatorRollup({ start: bounds.start, end: bounds.end, fromDate, toDate });
+    if (fromDb) return { ...fromDb, business_date: date };
   }
+
+  const store = getRotatorMemoryStore();
   let total_clicks = 0;
+  let fallback_clicks = 0;
+  for (const click of store.clicks) {
+    if (!inBounds(click.created_at, bounds.start, bounds.end)) continue;
+    total_clicks += 1;
+    if (click.is_fallback) fallback_clicks += 1;
+  }
   let total_accepted = 0;
   let total_sold = 0;
-  let fallback_clicks = 0;
-  const date = businessDateForTimezone(new Date().toISOString(), timezone);
-  for (const rotator of store.rotators.values()) {
-    const summary = store.analytics(rotator.id, date);
-    if (!summary) continue;
-    total_clicks += summary.total_clicks;
-    total_accepted += summary.total_accepted;
-    total_sold += summary.total_sold;
-    fallback_clicks += summary.fallback_clicks;
+  if (fromDate && toDate && fromDate === toDate) {
+    for (const rotator of store.rotators.values()) {
+      const summary = store.analytics(rotator.id, fromDate);
+      if (!summary) continue;
+      total_accepted += summary.total_accepted;
+      total_sold += summary.total_sold;
+    }
   }
-  return {
-    total_clicks,
-    total_accepted,
-    total_sold,
-    fallback_clicks,
-    business_date: date,
-  };
+  return { total_clicks, total_accepted, total_sold, fallback_clicks, business_date: date };
 }
 
 export function listMetricCatalog() {
@@ -117,7 +140,7 @@ export function listMetricCatalog() {
       periods: AFFILIATE_METRIC_PERIODS,
       scheduled_reports_approved: SCHEDULED_REPORTS_APPROVED,
       rotator_scope_note:
-        'Rotator caps/clicks roll up for the current business date in the reporting timezone (daily counters).',
+        'Rotator clicks roll up from stored click rows for the selected reporting period.',
       currency_note:
         'Multi-currency payouts are summed without FX conversion; invoice currency remains authoritative per record.',
     },
@@ -144,7 +167,7 @@ export async function getAdminDashboardSummary(options?: {
     period_start: bounds.start,
     period_end: bounds.end,
   });
-  const rotator = await platformRotatorRollup(timezone);
+  const rotator = await platformRotatorRollup(timezone, bounds);
 
   const summary = buildAdminDashboard({
     period,
@@ -209,7 +232,7 @@ export async function getTrackingAnalyticsReport(options?: {
       businessDateForTimezone(new Date().toISOString(), timezone);
     rotatorAnalytics = rotatorStore.analytics(options.rotator_id, date);
   } else {
-    const rollup = await platformRotatorRollup(timezone);
+    const rollup = await platformRotatorRollup(timezone, bounds);
     rotatorAnalytics = {
       rotator_id: 'platform',
       business_date: rollup.business_date,
