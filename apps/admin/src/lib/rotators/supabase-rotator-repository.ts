@@ -687,6 +687,77 @@ export async function dbRotatorAnalytics(
   }
 }
 
+type ClickRollup = {
+  total_clicks: number;
+  total_accepted: number;
+  total_sold: number;
+  fallback_clicks: number;
+};
+
+function withCreatedAt<T>(query: T, start: string | null, end: string | null): T {
+  let next = query as { gte: (column: string, value: string) => typeof next; lt: (column: string, value: string) => typeof next };
+  if (start) next = next.gte('created_at', start);
+  if (end) next = next.lt('created_at', end);
+  return next as T;
+}
+
+function withBusinessDates<T>(query: T, fromDate: string | null, toDate: string | null): T {
+  let next = query as { gte: (column: string, value: string) => typeof next; lte: (column: string, value: string) => typeof next };
+  if (fromDate) next = next.gte('business_date', fromDate);
+  if (toDate) next = next.lte('business_date', toDate);
+  return next as T;
+}
+
+/**
+ * Platform click totals for the dashboard period.
+ * Click rows (created_at) are the source of truth. Daily stats supply accepted/sold,
+ * and their click counts only if the click table cannot be read.
+ */
+export async function dbPlatformRotatorRollup(input: {
+  start: string | null;
+  end: string | null;
+  fromDate: string | null;
+  toDate: string | null;
+}): Promise<ClickRollup | null> {
+  try {
+    const supabase = client();
+    const clicks = await withCreatedAt(
+      supabase.from('rotator_clicks').select('id', { count: 'exact', head: true }),
+      input.start,
+      input.end,
+    );
+    const fallback = await withCreatedAt(
+      supabase.from('rotator_clicks').select('id', { count: 'exact', head: true }).eq('is_fallback', true),
+      input.start,
+      input.end,
+    );
+    const stats = await withBusinessDates(
+      supabase.from('rotator_daily_stats').select('click_count, fallback_click_count, accepted_count, sold_count'),
+      input.fromDate,
+      input.toDate,
+    );
+    if (clicks.error && stats.error) return null;
+    let statClicks = 0;
+    let statFallback = 0;
+    let total_accepted = 0;
+    let total_sold = 0;
+    for (const row of stats.data ?? []) {
+      statClicks += Number(row.click_count ?? 0);
+      statFallback += Number(row.fallback_click_count ?? 0);
+      total_accepted += Number(row.accepted_count ?? 0);
+      total_sold += Number(row.sold_count ?? 0);
+    }
+    return {
+      total_clicks: clicks.error ? statClicks : (clicks.count ?? 0),
+      fallback_clicks: fallback.error ? statFallback : (fallback.count ?? 0),
+      total_accepted,
+      total_sold,
+    };
+  } catch {
+    return null;
+  }
+}
+
 /** Seed memory store from DB for analytics rollups when SR configured. */
 export async function hydrateRotatorsIntoMemory(store: {
   rotators: Map<string, RotatorRecord>;

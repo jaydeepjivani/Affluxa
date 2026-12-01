@@ -11,7 +11,7 @@ import {
 import { resetRuntimeIntegrationStoreForTests } from '@/lib/integration/runtime-store';
 import { resetFinanceRuntimeStoreForTests } from '@/lib/finance/runtime-store';
 import { resetWhatsAppRuntimeStore } from '@/lib/whatsapp/runtime-store';
-import { getRotatorMemoryStore } from '@affluxa/shared';
+import { businessDateForTimezone, getRotatorMemoryStore, type RotatorClickRecord } from '@affluxa/shared';
 
 describe('M08 analytics service', () => {
   beforeEach(() => {
@@ -33,6 +33,46 @@ describe('M08 analytics service', () => {
     if (!result.ok) return;
     expect(result.value.reconciles).toBe(true);
     expect(result.value.totals.sent).toBe(0);
+  });
+
+  it('counts rotator clicks from this period instead of an empty memory rollup', async () => {
+    const today = businessDateForTimezone(new Date().toISOString(), 'UTC');
+    const click: RotatorClickRecord = {
+      id: 'click-1',
+      click_id: 'clk-1',
+      rotator_id: 'rot-1',
+      destination_id: 'dest-1',
+      landing_page_id: 'lp-1',
+      campaign_id: 'cmp-1',
+      affiliate_id: null,
+      is_fallback: false,
+      redirect_url: 'https://example.test',
+      business_date: today,
+      subid: null,
+      subid1: null,
+      subid2: null,
+      subid3: null,
+      source: null,
+      user_agent: null,
+      created_at: new Date().toISOString(),
+    };
+    getRotatorMemoryStore().clicks.push(click);
+
+    const todayResult = await getAdminDashboardSummary({ period: 'daily', timezone: 'UTC' });
+    expect(todayResult.ok).toBe(true);
+    if (!todayResult.ok) return;
+    expect(todayResult.value.rotator.total_clicks).toBe(1);
+
+    getRotatorMemoryStore().clicks[0]!.created_at = '2020-01-01T00:00:00.000Z';
+    const stale = await getAdminDashboardSummary({ period: 'daily', timezone: 'UTC' });
+    expect(stale.ok).toBe(true);
+    if (!stale.ok) return;
+    expect(stale.value.rotator.total_clicks).toBe(0);
+
+    const allTime = await getAdminDashboardSummary({ period: 'all_time', timezone: 'UTC' });
+    expect(allTime.ok).toBe(true);
+    if (!allTime.ok) return;
+    expect(allTime.value.rotator.total_clicks).toBe(1);
   });
 
   it('scopes affiliate report and blocks export privilege escalation', async () => {
