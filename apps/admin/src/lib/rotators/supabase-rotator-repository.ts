@@ -318,19 +318,42 @@ export async function dbReplaceDestinationParams(
   }
 }
 
-/** Active campaign parameter profile rows for a campaign. Empty when none or the read fails. */
+async function dbLandingDestinationUrl(landingPageId: string | null | undefined): Promise<string | null> {
+  if (!landingPageId) return null;
+  try {
+    const { data, error } = await client()
+      .from('landing_pages')
+      .select('destination_url')
+      .eq('id', landingPageId)
+      .is('deleted_at', null)
+      .maybeSingle();
+    if (error || !data) return null;
+    return String((data as { destination_url?: string }).destination_url ?? '') || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Campaign parameter rows used on a click. Active profiles win. When none are
+ * active, the newest draft is used so a mapped profile still reaches the landing page.
+ */
 export async function dbListCampaignRedirectMappings(campaignId: string | null): Promise<CampaignRedirectMapping[]> {
   if (!campaignId) return [];
   try {
     const supabase = client();
     const { data: profiles, error } = await supabase
       .from('campaign_parameter_profiles')
-      .select('id')
+      .select('id, status, updated_at')
       .eq('campaign_id', campaignId)
-      .eq('status', 'active')
-      .is('deleted_at', null);
+      .in('status', ['active', 'draft'])
+      .is('deleted_at', null)
+      .order('updated_at', { ascending: false });
     if (error || !profiles?.length) return [];
-    const ids = profiles.map((row) => String((row as { id: string }).id));
+    const rows = profiles as Array<{ id: string; status: string }>;
+    const active = rows.filter((row) => row.status === 'active');
+    const chosen = active.length ? active : rows.slice(0, 1);
+    const ids = chosen.map((row) => String(row.id));
     const { data: mappings, error: mapError } = await supabase
       .from('campaign_parameter_mappings')
       .select('destination_param, source_key, macro_template, landing_page_id, sort_order')
@@ -497,6 +520,7 @@ export async function dbResolveRedirect(input: {
       : null;
   const paramRows = await dbListDestinationParams(selected.destination.id);
   const campaignMappings = await dbListCampaignRedirectMappings(campaign_id);
+  const landingPageUrl = await dbLandingDestinationUrl(selected.destination.landing_page_id);
   const rendered = buildRotatorRedirectUrl(
     selected.destination.destination_url,
     paramRows.map((m) => ({
@@ -518,6 +542,7 @@ export async function dbResolveRedirect(input: {
       landing_page_id: selected.destination.landing_page_id,
       timestamp: now,
     },
+    landingPageUrl,
   );
   if (!rendered.ok) {
     return { ok: false, error: 'unavailable', detail: rendered.error };
