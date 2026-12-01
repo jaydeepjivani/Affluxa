@@ -1,6 +1,6 @@
 /** M05 — Affiliate portal routes, link models, and privacy helpers. */
 
-import { buildTrackingLink, generateClickId } from './tracking-links';
+import { buildTrackingLink } from './tracking-links';
 
 /** Mirrors packages/ui AFFILIATE_NAV without creating a shared→ui dependency. */
 export const AFFILIATE_PORTAL_NAV = [
@@ -118,6 +118,16 @@ export function buildAffiliateCampaignLink(input: {
 }
 
 /**
+ * Partner-facing rotator path. Affiliate and campaign ids are real values.
+ * subid1–subid3 stay as `{sub1}`–`{sub3}` so the partner's tracker can fill them.
+ * click_id is omitted: the redirect mints a new one per visit.
+ * Braces are left literal (URLSearchParams would encode them).
+ */
+export function partnerRotatorPath(slug: string, affiliateId: string, campaignId: string): string {
+  return `/r/${slug}?affiliate_id=${affiliateId}&campaign_id=${campaignId}&subid1={sub1}&subid2={sub2}&subid3={sub3}`;
+}
+
+/**
  * Public rotator link for an assigned campaign. Exposes slug/URL only —
  * never weights, caps, destinations, or admin configuration.
  */
@@ -138,12 +148,6 @@ export function buildAffiliateRotatorLink(input: {
     return { ok: false, error: 'rotator_slug is invalid.' };
   }
 
-  const click_id = generateClickId();
-  const url = new URL(`${base}/r/${slug}`);
-  url.searchParams.set('affiliate_id', input.session_affiliate_id);
-  url.searchParams.set('campaign_id', input.campaign_id);
-  url.searchParams.set('click_id', click_id);
-
   return {
     ok: true,
     value: {
@@ -153,7 +157,7 @@ export function buildAffiliateRotatorLink(input: {
       rotator_slug: slug,
       campaign_id: input.campaign_id,
       campaign_name: input.campaign_name,
-      public_url: url.toString(),
+      public_url: `${base}${partnerRotatorPath(slug, input.session_affiliate_id, input.campaign_id)}`,
     },
   };
 }

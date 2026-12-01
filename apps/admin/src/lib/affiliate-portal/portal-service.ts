@@ -26,6 +26,7 @@ import {
   type PostbackConfig,
   type PostbackLog,
 } from '@affluxa/shared';
+import { assembleAffiliateOwnLinks, resolveAffiliateLinkOrigin, shouldLoadLiveAffiliateLinks } from './own-links';
 import {
   syncPortalInvoices,
   toInvoiceSummary,
@@ -116,9 +117,46 @@ export async function getAffiliateDashboard(
   return { ok: true, value: aggregates };
 }
 
+async function loadLiveAffiliateOwnLinks(sessionAffiliateId: string): Promise<AffiliateOwnLinks | null> {
+  try {
+    const { createClient } = await import('@/lib/supabase/server');
+    const supabase = await createClient();
+    const [campaignsResult, rotatorsResult] = await Promise.all([
+      supabase.from('campaigns').select('id, name, status'),
+      supabase.rpc('list_affiliate_rotator_links'),
+    ]);
+    if (rotatorsResult.error && campaignsResult.error) return null;
+    const campaigns = campaignsResult.error
+      ? []
+      : ((campaignsResult.data ?? []) as Array<{ id: string; name: string; status: string }>);
+    const rotators = ((rotatorsResult.data ?? []) as Array<Record<string, unknown>>)
+      .filter((row) => String(row.status ?? '') === 'active')
+      .map((row) => ({
+        id: String(row.id),
+        name: String(row.name ?? ''),
+        slug: String(row.slug ?? ''),
+        campaign_id: String(row.campaign_id ?? ''),
+      }))
+      .filter((row) => row.campaign_id);
+    return assembleAffiliateOwnLinks({
+      origin: await resolveAffiliateLinkOrigin(),
+      affiliateId: sessionAffiliateId,
+      campaigns: campaigns.map((row) => ({ id: String(row.id), name: String(row.name ?? ''), status: String(row.status ?? '') })),
+      rotators,
+    });
+  } catch {
+    return null;
+  }
+}
+
 export async function listAffiliateOwnLinks(
   sessionAffiliateId: string,
 ): Promise<ServiceResult<AffiliateOwnLinks>> {
+  if (shouldLoadLiveAffiliateLinks()) {
+    const live = await loadLiveAffiliateOwnLinks(sessionAffiliateId);
+    if (live) return { ok: true, value: live };
+  }
+
   const store = getAffiliatePortalStore();
   const activeAssignments = store.assignments.filter(
     (row) =>

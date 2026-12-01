@@ -65,6 +65,41 @@ export async function dbListRotators(): Promise<RotatorRecord[] | null> {
   }
 }
 
+export type ActiveRotatorOfferRow = {
+  id: string;
+  name: string;
+  slug: string;
+  campaign_id: string;
+};
+
+/** Active rotators with each attached campaign id. Null when the query fails. */
+export async function dbListActiveRotatorOffers(): Promise<ActiveRotatorOfferRow[] | null> {
+  try {
+    const { data, error } = await client()
+      .from('rotators')
+      .select('id, name, slug, status, rotator_campaigns(campaign_id)')
+      .eq('status', 'active');
+    if (error || !data) return null;
+    const offers: ActiveRotatorOfferRow[] = [];
+    for (const row of data as Array<Record<string, unknown>>) {
+      const links = Array.isArray(row.rotator_campaigns) ? row.rotator_campaigns : [];
+      for (const link of links as Array<Record<string, unknown>>) {
+        const campaign_id = String(link.campaign_id ?? '');
+        if (!campaign_id) continue;
+        offers.push({
+          id: String(row.id),
+          name: String(row.name ?? ''),
+          slug: String(row.slug ?? ''),
+          campaign_id,
+        });
+      }
+    }
+    return offers;
+  } catch {
+    return null;
+  }
+}
+
 export async function dbGetRotator(id: string): Promise<RotatorRecord | null> {
   try {
     const { data, error } = await client()

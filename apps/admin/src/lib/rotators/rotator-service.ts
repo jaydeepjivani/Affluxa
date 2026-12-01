@@ -15,6 +15,7 @@ import {
   dbInsertRotator,
   dbListCampaignIds,
   dbListDestinations,
+  dbListActiveRotatorOffers,
   dbListRotators,
   dbReplaceDestinationParams,
   dbResolveRedirect,
@@ -74,6 +75,35 @@ export async function listRotators(options?: {
     }
   }
   return { ok: true, value: rows };
+}
+
+export type ActiveRotatorOffer = {
+  id: string;
+  name: string;
+  slug: string;
+  campaign_id: string;
+};
+
+/** Active rotators and the campaigns they are attached to. */
+export async function listActiveRotatorOffers(): Promise<ActiveRotatorOffer[]> {
+  if (hasServiceRoleConfigured()) {
+    const live = await dbListActiveRotatorOffers();
+    if (live) return live;
+  }
+  const store = getRotatorMemoryStore();
+  const offers: ActiveRotatorOffer[] = [];
+  for (const rotator of store.listRotators()) {
+    if (rotator.status !== 'active') continue;
+    for (const link of store.campaigns.get(rotator.id) ?? []) {
+      offers.push({
+        id: rotator.id,
+        name: rotator.name,
+        slug: rotator.slug,
+        campaign_id: link.campaign_id,
+      });
+    }
+  }
+  return offers;
 }
 
 export async function getRotator(

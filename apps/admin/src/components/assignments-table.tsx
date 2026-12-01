@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from 'react';
 import styles from '@/app/clear-ui.module.css';
 import local from '@/app/assignments/assignments.module.css';
 import type { AssignmentRow } from '@/lib/affiliate-campaigns/assignment-view';
+import type { ActiveRotatorOffer } from '@/lib/rotators/rotator-service';
+import { AssignmentPartnerLinks } from './assignment-partner-links';
 import { AssignmentStatusButton } from './assignment-status-button';
 import { DeleteRecordButton } from './delete-record-button';
 
@@ -27,11 +29,17 @@ export function AssignmentsTable({
   rows,
   statusAction,
   history,
+  offers = [],
+  origin = '',
 }: {
   rows: AssignmentRow[];
   statusAction: (formData: FormData) => Promise<void>;
   /** Audit entries per assignment id; null when the viewer may not read the audit log. */
   history: Record<string, AssignmentHistoryEntry[]> | null;
+  /** Active rotators attached to campaigns, used to build the partner link. */
+  offers?: ActiveRotatorOffer[];
+  /** Public origin without a trailing slash. */
+  origin?: string;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -159,7 +167,14 @@ export function AssignmentsTable({
 
       <ul className={styles.cards} aria-label="Assignments">
         {rows.map((row) => (
-          <li key={row.id} className={styles.mCard}>
+          <li
+            key={row.id}
+            className={styles.mCard}
+            onClick={(event) => {
+              if ((event.target as HTMLElement).closest('button, a')) return;
+              open(row.id);
+            }}
+          >
             <span className={styles.mCardTop}>
               <b className={styles.ellipsis}>{affiliateName(row)}</b>
               <Pill status={row.status} />
@@ -222,6 +237,7 @@ export function AssignmentsTable({
                 <b>{selected.effectiveLabel}</b>
               </div>
             </div>
+            <AssignmentPartnerLinks affiliateId={selected.affiliate_id} campaignId={selected.campaign_id} offers={offers} origin={origin} />
             <dl className={styles.kv}>
               <dt>Override</dt>
               <dd>{selected.overrideLabel}</dd>

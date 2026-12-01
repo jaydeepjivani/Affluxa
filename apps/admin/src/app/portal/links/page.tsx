@@ -182,32 +182,41 @@ export function PortalLinksScreen({
                             {link.campaign_status}
                           </span>
                         </div>
-                        <span className={ui.sub}>Active assignment · click_id {link.click_id}</span>
-                        <p className={styles.url}>
-                          {parts ? (
-                            <>
-                              {parts.base}
-                              {parts.parts.map((part, index) => (
-                                <span key={`${part.key}-${index}`}>
-                                  {index === 0 ? '?' : '&'}
-                                  <span className={part.locked ? styles.pvLocked : undefined}>{part.key}</span>={part.value}
-                                </span>
-                              ))}
-                            </>
-                          ) : (
-                            link.tracking_url
-                          )}
-                        </p>
-                        <div className={styles.actions}>
-                          <CopyButton
-                            value={link.tracking_url}
-                            label={linksCopy.copyAction}
-                            className={`${ui.btnPrimary} ${ui.btnSm}`}
-                            ariaLabel={`${linksCopy.copyAction}: ${link.campaign_name}`}
-                          />
-                          <ShareLinkButton url={link.tracking_url} title={link.campaign_name} label={linksCopy.shareAction} className={`${ui.btn} ${ui.btnSm}`} />
-                        </div>
-                        {generate ? (
+                        <span className={ui.sub}>
+                          {link.tracking_url ? `Active assignment${link.click_id ? ` · click_id ${link.click_id}` : ''}` : 'Active assignment'}
+                        </span>
+                        {link.tracking_url ? (
+                          <p className={styles.url}>
+                            {parts ? (
+                              <>
+                                {parts.base}
+                                {parts.parts.map((part, index) => (
+                                  <span key={`${part.key}-${index}`}>
+                                    {index === 0 ? '?' : '&'}
+                                    <span className={part.locked ? styles.pvLocked : undefined}>{part.key}</span>={part.value}
+                                  </span>
+                                ))}
+                              </>
+                            ) : (
+                              link.tracking_url
+                            )}
+                          </p>
+                        ) : (
+                          <p className={ui.note}>No rotator is attached to this campaign yet, so there is no link to send traffic to.</p>
+                        )}
+                        {link.tracking_url ? (
+                          <div className={styles.actions}>
+                            <CopyButton
+                              value={link.tracking_url}
+                              withOrigin={link.tracking_url.startsWith('/')}
+                              label={linksCopy.copyAction}
+                              className={`${ui.btnPrimary} ${ui.btnSm}`}
+                              ariaLabel={`${linksCopy.copyAction}: ${link.campaign_name}`}
+                            />
+                            <ShareLinkButton url={link.tracking_url} title={link.campaign_name} label={linksCopy.shareAction} className={`${ui.btn} ${ui.btnSm}`} />
+                          </div>
+                        ) : null}
+                        {generate && link.tracking_url ? (
                           <PortalLinkBuilder
                             campaignId={link.campaign_id}
                             campaignName={link.campaign_name}
@@ -272,6 +281,7 @@ export function PortalLinksScreen({
                       <span className={styles.actions}>
                         <CopyButton
                           value={link.public_url}
+                          withOrigin={link.public_url.startsWith('/')}
                           label={linksCopy.copyAction}
                           className={`${ui.btn} ${ui.btnSm}`}
                           ariaLabel={`${linksCopy.copyAction}: ${link.rotator_name}`}
