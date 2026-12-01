@@ -93,6 +93,7 @@ export async function listAssignments(options?: {
   let query = supabase
     .from('affiliate_campaigns')
     .select(SELECT_COLS)
+    .is('deleted_at', null)
     .order('created_at', { ascending: false });
 
   if (options?.status) {
@@ -135,6 +136,7 @@ export async function getAssignment(
     .from('affiliate_campaigns')
     .select(SELECT_COLS)
     .eq('id', id)
+    .is('deleted_at', null)
     .maybeSingle();
   if (error) {
     return { ok: false, error: 'Failed to load assignment.', status: 500 };

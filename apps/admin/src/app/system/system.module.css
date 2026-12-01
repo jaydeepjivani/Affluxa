@@ -326,7 +326,6 @@
 
 .input:focus {
   border-color: var(--p-acc);
-  box-shadow: 0 0 0 3px var(--focus);
 }
 
 .input[aria-invalid='true'] {
@@ -450,7 +449,6 @@
 
 .colorWrap:focus-within {
   border-color: var(--p-acc);
-  box-shadow: 0 0 0 3px var(--focus);
 }
 
 .colorWrap.isInvalid {
@@ -619,10 +617,6 @@
   border-radius: 14px;
   border: 1.5px solid var(--p-line-strong);
   cursor: pointer;
-}
-
-.mode:focus-within {
-  box-shadow: 0 0 0 3px var(--focus);
 }
 
 .modes:disabled .mode {

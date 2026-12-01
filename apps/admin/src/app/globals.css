@@ -71,13 +71,31 @@ textarea:not([class]):focus {
   outline: none;
   background: var(--surface);
   border-color: var(--coral);
-  box-shadow: 0 0 0 4px var(--focus);
 }
 
 input[type='checkbox']:not([class]),
 input[type='radio']:not([class]) {
   accent-color: var(--coral);
   padding: 0;
+}
+
+/*
+ * Fields stay flat on hover and while selected. A border-color change is
+ * enough to show the active control; the glow ring is not used anywhere.
+ */
+input:is(:hover, :focus, :focus-visible, :active),
+select:is(:hover, :focus, :focus-visible, :active),
+textarea:is(:hover, :focus, :focus-visible, :active),
+.afx-input:is(:hover, :focus, :focus-visible),
+.afx-datetime-trigger:is(:hover, :focus, :focus-visible),
+.afx-searchselect-trigger:is(:hover, :focus, :focus-visible),
+.afx-searchselect-search:is(:hover, :focus-within) {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+:is(label, div):focus-within:has(> input, > select, > textarea) {
+  box-shadow: none !important;
 }
 
 code,

@@ -11,6 +11,7 @@ import { formatMoney } from '@/lib/format';
 import { INVOICE_FILTER_STATUSES, INVOICE_STATUS_TONE, PAYMENT_STATUS_TONE, periodLabel, recentMonths, statusLabel, sumByCurrency } from '@/lib/finance/finance-view';
 import { timezoneOptions } from '@/lib/rotators/rotator-view';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 import { InvoiceGenerate } from '@/components/invoice-generate';
 import { generateInvoicesAction, previewInvoicesAction } from './actions';
 import ui from '../clear-ui.module.css';
@@ -310,6 +311,9 @@ export function InvoicesListScreen({
                       <th scope="col" className={ui.colCreated}>
                         Updated
                       </th>
+                      <th scope="col">
+                        <span className="afx-visually-hidden">Delete</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -354,6 +358,9 @@ export function InvoicesListScreen({
                           )}
                         </td>
                         <td className={`${ui.colCreated} ${ui.sub}`}>{formatAffiliateDate(row.updated_at, timezone)}</td>
+                        <td>
+                          <DeleteRecordButton resource="invoices" id={row.id} name={row.invoice_reference ?? row.id.slice(0, 8)} kind="invoice" />
+                        </td>
                       </tr>
                     ))}
                   </tbody>

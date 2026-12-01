@@ -77,6 +77,7 @@ export async function listLandingPages(options?: {
   let query = supabase
     .from('landing_pages')
     .select(SELECT_COLS)
+    .is('deleted_at', null)
     .order('created_at', { ascending: false });
 
   if (options?.status) {
@@ -123,6 +124,7 @@ export async function getLandingPage(
     .from('landing_pages')
     .select(SELECT_COLS)
     .eq('id', id)
+    .is('deleted_at', null)
     .maybeSingle();
   if (error) {
     return { ok: false, error: 'Failed to load landing page.', status: 500 };

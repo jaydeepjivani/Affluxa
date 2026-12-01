@@ -5,6 +5,7 @@ import { Fragment, useState } from 'react';
 import ui from '@/app/clear-ui.module.css';
 import styles from '@/app/integrations/integrations.module.css';
 import { REQUEST_OUTCOME_TONE, durationLabel, statusCodeTone } from '@/lib/integration/integration-view';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 export type RequestLogRow = {
   id: string;
@@ -139,7 +140,10 @@ export function IntegrationRequestLogsTable({ rows, caption = 'Integration reque
                       <span className={`${styles.code} ${ui[statusCodeTone(row.status_code)]}`}>{row.status_code}</span>
                     </td>
                     <td>{pill(row.outcome)}</td>
-                    <td className={`${ui.colCreated} ${ui.num} ${ui.sub}`}>{durationLabel(row.duration_ms)}</td>
+                    <td className={`${ui.colCreated} ${ui.num} ${ui.sub}`}>
+                      {durationLabel(row.duration_ms)}
+                      <DeleteRecordButton resource="integration-request-logs" id={row.id} name={row.request_id} kind="request log" />
+                    </td>
                   </tr>
                   {expanded ? (
                     <tr className={styles.detailRow} id={`rlog-${row.id}`}>

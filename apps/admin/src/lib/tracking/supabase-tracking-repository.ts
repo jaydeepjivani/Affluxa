@@ -58,6 +58,7 @@ export async function dbListTrackingLinks(filter?: {
     let query = client()
       .from('tracking_link_generations')
       .select('*')
+      .is('deleted_at', null)
       .order('created_at', { ascending: false })
       .limit(500);
     if (filter?.affiliate_id) query = query.eq('affiliate_id', filter.affiliate_id);

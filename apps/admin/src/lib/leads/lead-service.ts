@@ -61,7 +61,7 @@ async function listLeadsFromDb(
   if (!hasServiceRoleConfigured()) return null;
   try {
     const supabase = createServiceClient();
-    let builder = supabase.from('leads').select('*').limit(50_000);
+    let builder = supabase.from('leads').select('*').is('deleted_at', null).limit(50_000);
     if (query.status) builder = builder.eq('status', query.status);
     if (query.campaign_id) builder = builder.eq('campaign_id', query.campaign_id);
     if (query.affiliate_id) {
@@ -100,6 +100,7 @@ async function getLeadDetailFromDb(id: string): Promise<LeadDetail | null> {
       .from('leads')
       .select('*')
       .eq('id', id)
+      .is('deleted_at', null)
       .maybeSingle();
     if (error || !leadRow) return null;
 

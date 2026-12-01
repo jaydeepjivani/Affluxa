@@ -6,6 +6,7 @@ import styles from '@/app/clear-ui.module.css';
 import local from '@/app/assignments/assignments.module.css';
 import type { AssignmentRow } from '@/lib/affiliate-campaigns/assignment-view';
 import { AssignmentStatusButton } from './assignment-status-button';
+import { DeleteRecordButton } from './delete-record-button';
 
 export type AssignmentHistoryEntry = { id: string; when: string; action: string; detail: string };
 
@@ -135,12 +136,20 @@ export function AssignmentsTable({
                 </td>
                 <td className={`${styles.colCreated} ${styles.muted}`}>{row.updatedLabel}</td>
                 <td className={styles.num}>
-                  <AssignmentStatusButton
-                    action={statusAction}
-                    assignmentId={row.id}
-                    status={row.status}
-                    pairLabel={`${affiliateName(row)} → ${campaignName(row)}`}
-                  />
+                  <span className={styles.actionCluster}>
+                    <AssignmentStatusButton
+                      action={statusAction}
+                      assignmentId={row.id}
+                      status={row.status}
+                      pairLabel={`${affiliateName(row)} → ${campaignName(row)}`}
+                    />
+                    <DeleteRecordButton
+                      resource="assignments"
+                      id={row.id}
+                      name={`${affiliateName(row)} → ${campaignName(row)}`}
+                      kind="assignment"
+                    />
+                  </span>
                 </td>
               </tr>
             ))}

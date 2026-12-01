@@ -8,7 +8,7 @@ import { createClient } from '@/lib/supabase/server';
 export async function countCampaignsByStatus(q?: string): Promise<Record<string, number> | null> {
   try {
     const supabase = await createClient();
-    let query = supabase.from('campaigns').select('status');
+    let query = supabase.from('campaigns').select('status').is('deleted_at', null);
     const term = q ? sanitizeCampaignSearch(q) : '';
     if (term) {
       query = query.or(

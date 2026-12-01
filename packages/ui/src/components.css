@@ -43,7 +43,7 @@ a { color: var(--coral-strong); }
 .afx-input { width: 100%; font: inherit; font-size: 15px; color: var(--ink); background: var(--surface-sunk); border: 1.5px solid transparent; border-radius: var(--radius-md); padding: 11px 14px; transition: border-color .15s, background-color .15s, box-shadow .15s; }
 .afx-input::placeholder { color: var(--ink-subtle); }
 .afx-input:hover { border-color: var(--line-strong); }
-.afx-input:focus { outline: none; background: var(--surface); border-color: var(--coral); box-shadow: 0 0 0 4px var(--focus); }
+.afx-input:focus { outline: none; background: var(--surface); border-color: var(--coral); }
 .afx-field-desc { font-size: 13px; line-height: 18px; color: var(--ink-muted); }
 .afx-field.has-error .afx-input { border-color: var(--danger); background: var(--danger-soft); }
 .afx-field.has-error .afx-field-desc { color: var(--danger); font-weight: 600; }
@@ -233,8 +233,8 @@ a { color: var(--coral-strong); }
 /* DateTime picker — horizon calendar */
 .afx-datetime { position: relative; }
 .afx-datetime-trigger { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 52px; font: inherit; font-size: 15px; color: var(--ink); background: linear-gradient(180deg, var(--surface) 0%, var(--surface-sunk) 100%); border: 1.5px solid var(--line-strong); border-radius: var(--radius-lg); padding: 8px 12px 8px 8px; cursor: pointer; text-align: left; transition: border-color .15s, box-shadow .15s, transform .15s; }
-.afx-datetime-trigger:hover { border-color: var(--coral); box-shadow: var(--shadow-sm); }
-.afx-datetime-trigger:focus { outline: none; border-color: var(--coral); box-shadow: 0 0 0 4px var(--focus); }
+.afx-datetime-trigger:hover { border-color: var(--coral); box-shadow: none; }
+.afx-datetime-trigger:focus { outline: none; border-color: var(--coral); box-shadow: none; }
 .afx-datetime-trigger:disabled { cursor: not-allowed; opacity: .6; }
 .afx-datetime-trigger.is-empty .afx-datetime-value { color: var(--ink-subtle); font-weight: 600; }
 .afx-datetime-badge { flex: 0 0 auto; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 12px; background: var(--plum); color: var(--amber); font-family: var(--font-display-stack); font-size: 15px; font-weight: 650; box-shadow: inset 0 -6px 0 var(--coral); }
@@ -278,9 +278,9 @@ a { color: var(--coral-strong); }
 /* Searchable dropdown */
 .afx-searchselect { position: relative; min-width: 0; max-width: 100%; }
 .afx-field > .afx-searchselect, .afx-field > .afx-datetime { width: 100%; }
-.afx-searchselect-trigger { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 42px; min-width: 0; font: inherit; font-size: 14px; font-weight: 650; color: var(--ink); background: var(--surface); border: 1.5px solid var(--line-strong); border-radius: 12px; padding: 8px 10px 8px 12px; cursor: pointer; text-align: left; box-shadow: var(--shadow-sm); transition: border-color .15s, box-shadow .15s; }
-.afx-searchselect-trigger:hover { border-color: var(--coral); }
-.afx-searchselect-trigger:focus { outline: none; border-color: var(--coral); box-shadow: 0 0 0 4px var(--focus); }
+.afx-searchselect-trigger { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 42px; min-width: 0; font: inherit; font-size: 14px; font-weight: 650; color: var(--ink); background: var(--surface); border: 1.5px solid var(--line-strong); border-radius: 12px; padding: 8px 10px 8px 12px; cursor: pointer; text-align: left; box-shadow: none; transition: border-color .15s; }
+.afx-searchselect-trigger:hover { border-color: var(--coral); box-shadow: none; }
+.afx-searchselect-trigger:focus { outline: none; border-color: var(--coral); box-shadow: none; }
 .afx-searchselect-trigger:disabled { cursor: not-allowed; opacity: .6; }
 .afx-searchselect-trigger.is-empty .afx-searchselect-value { color: var(--ink-subtle); font-weight: 600; }
 .afx-searchselect-trigger.is-invalid { border-color: var(--danger); background: var(--danger-soft); }
@@ -291,7 +291,7 @@ a { color: var(--coral-strong); }
 .afx-searchselect-error { font-size: 12px; font-weight: 700; color: var(--danger); }
 .afx-searchselect-panel { position: fixed; z-index: 70; display: flex; flex-direction: column; min-width: 15rem; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-lg); overflow: hidden; animation: afx-datetime-in .16s ease-out; }
 .afx-searchselect-search { display: flex; align-items: center; gap: 8px; margin: 8px; padding: 0 10px; min-height: 38px; border-radius: 12px; background: var(--surface-sunk); border: 1.5px solid transparent; }
-.afx-searchselect-search:focus-within { background: var(--surface); border-color: var(--coral); box-shadow: 0 0 0 4px var(--focus); }
+.afx-searchselect-search:focus-within { background: var(--surface); border-color: var(--coral); }
 .afx-searchselect-search-icon { color: var(--coral-strong); display: grid; }
 .afx-searchselect-query { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 14px; padding: 8px 0; outline: none; }
 .afx-searchselect-query::placeholder { color: var(--ink-subtle); }

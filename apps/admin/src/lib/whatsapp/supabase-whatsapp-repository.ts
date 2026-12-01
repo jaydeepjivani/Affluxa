@@ -189,6 +189,7 @@ export async function dbListQueue(limit = 50): Promise<NotificationQueueItem[]> 
     const { data, error } = await client()
       .from('notification_queue')
       .select('*')
+      .is('deleted_at', null)
       .order('created_at', { ascending: false })
       .limit(limit);
     if (error || !data) return [];
@@ -203,6 +204,7 @@ export async function dbListTemplates(): Promise<NotificationTemplate[]> {
     const { data, error } = await client()
       .from('notification_templates')
       .select('*')
+      .is('deleted_at', null)
       .order('name', { ascending: true });
     if (error || !data) return [];
     return data.map((row) => ({
@@ -270,6 +272,7 @@ export async function dbListRules(): Promise<NotificationRule[]> {
     const { data, error } = await client()
       .from('notification_rules')
       .select('*')
+      .is('deleted_at', null)
       .order('name', { ascending: true });
     if (error || !data) return [];
     return data.map((row) => ({
@@ -466,6 +469,7 @@ export async function dbSearchNotificationLogs(filters: {
     let query = client()
       .from('notification_logs')
       .select('*')
+      .is('deleted_at', null)
       .order('created_at', { ascending: false })
       .limit(Math.min(Math.max(filters.limit ?? 50, 1), 200));
     if (filters.affiliate_id) query = query.eq('affiliate_id', filters.affiliate_id);

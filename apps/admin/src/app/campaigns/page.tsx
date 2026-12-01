@@ -9,6 +9,7 @@ import { capsLabel, payoutLabel, runWindow } from '@/lib/campaigns/campaign-view
 import { formatAffiliateDate, loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { tableHrefFactory } from '@/lib/table-query';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 import { ClearStatusPill } from '@/components/clear-status-pill';
 import ui from '../clear-ui.module.css';
 import styles from './campaigns.module.css';
@@ -303,9 +304,12 @@ export function CampaignsListScreen({
                             </span>
                           </td>
                           <td className={ui.num}>
-                            <Link className={ui.openLink} href={`/campaigns/${campaign.id}`} aria-label={`Open ${campaign.name}`}>
-                              Open →
-                            </Link>
+                            <span className={ui.actionCluster}>
+                              <DeleteRecordButton resource="campaigns" id={campaign.id} name={campaign.name} kind="campaign" />
+                              <Link className={ui.openLink} href={`/campaigns/${campaign.id}`} aria-label={`Open ${campaign.name}`}>
+                                Open →
+                              </Link>
+                            </span>
                           </td>
                         </tr>
                       );
@@ -315,8 +319,8 @@ export function CampaignsListScreen({
               </div>
               <ul className={ui.cards} aria-label="Campaigns">
                 {result.value.items.map((campaign) => (
-                  <li key={campaign.id}>
-                    <Link className={ui.mCard} href={`/campaigns/${campaign.id}`}>
+                  <li key={campaign.id} className={ui.mCard}>
+                    <Link href={`/campaigns/${campaign.id}`}>
                       <span className={ui.mCardTop}>
                         <b>{campaign.name}</b>
                         <ClearStatusPill status={campaign.status} />
@@ -326,6 +330,7 @@ export function CampaignsListScreen({
                       </span>
                       <span className={ui.sub}>{runWindow(campaign, nowDate).state}</span>
                     </Link>
+                    <DeleteRecordButton resource="campaigns" id={campaign.id} name={campaign.name} kind="campaign" />
                   </li>
                 ))}
               </ul>

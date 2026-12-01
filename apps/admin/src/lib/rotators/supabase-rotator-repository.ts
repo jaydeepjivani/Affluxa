@@ -56,6 +56,7 @@ export async function dbListRotators(): Promise<RotatorRecord[] | null> {
     const { data, error } = await client()
       .from('rotators')
       .select('*')
+      .is('deleted_at', null)
       .order('name', { ascending: true });
     if (error || !data) return null;
     return (data as Record<string, unknown>[]).map(mapRotator);
@@ -70,6 +71,7 @@ export async function dbGetRotator(id: string): Promise<RotatorRecord | null> {
       .from('rotators')
       .select('*')
       .eq('id', id)
+      .is('deleted_at', null)
       .maybeSingle();
     if (error || !data) return null;
     return mapRotator(data as Record<string, unknown>);
@@ -86,6 +88,7 @@ export async function dbGetRotatorBySlug(
       .from('rotators')
       .select('*')
       .eq('slug', slug)
+      .is('deleted_at', null)
       .maybeSingle();
     if (error || !data) return null;
     return mapRotator(data as Record<string, unknown>);
@@ -102,6 +105,7 @@ export async function dbListDestinations(
       .from('rotator_destinations')
       .select('*')
       .eq('rotator_id', rotatorId)
+      .is('deleted_at', null)
       .order('sort_order', { ascending: true });
     if (error || !data) return null;
     return (data as Record<string, unknown>[]).map(mapDestination);

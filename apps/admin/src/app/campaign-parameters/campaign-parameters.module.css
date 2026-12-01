@@ -114,7 +114,6 @@ ul.profileList a.profileItem[aria-current='true'] {
 
 .selectBox:focus-within {
   border-color: var(--p-acc);
-  box-shadow: 0 0 0 3px var(--focus);
 }
 
 .mapHead {
@@ -275,10 +274,6 @@ ul.profileList a.profileItem[aria-current='true'] {
 .statusCard:has(input:checked) {
   border-color: var(--p-acc);
   background: var(--p-soft);
-}
-
-.statusCard:has(input:focus-visible) {
-  box-shadow: 0 0 0 3px var(--focus);
 }
 
 .selectPrompt {

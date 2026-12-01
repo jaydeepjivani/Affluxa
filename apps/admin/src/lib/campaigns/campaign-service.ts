@@ -75,6 +75,7 @@ export async function listCampaigns(options?: {
   let query = supabase
     .from('campaigns')
     .select(SELECT_COLS)
+    .is('deleted_at', null)
     .order('created_at', { ascending: false });
 
   if (options?.status) {
@@ -117,6 +118,7 @@ export async function getCampaign(
     .from('campaigns')
     .select(SELECT_COLS)
     .eq('id', id)
+    .is('deleted_at', null)
     .maybeSingle();
   if (error) {
     return { ok: false, error: 'Failed to load campaign.', status: 500 };

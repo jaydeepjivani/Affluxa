@@ -87,6 +87,7 @@ export async function dbListPostbackConfigs(filter?: {
       .select(
         'id, affiliate_id, campaign_id, name, status, url_template, fire_on, http_method, secret_header_name, secret_encrypted, created_at, updated_at',
       )
+      .is('deleted_at', null)
       .order('name', { ascending: true });
     if (filter?.affiliate_id) query = query.eq('affiliate_id', filter.affiliate_id);
     const { data, error } = await query;
@@ -107,6 +108,7 @@ export async function dbGetPostbackConfig(
         'id, affiliate_id, campaign_id, name, status, url_template, fire_on, http_method, secret_header_name, secret_encrypted, created_at, updated_at',
       )
       .eq('id', id)
+      .is('deleted_at', null)
       .maybeSingle();
     if (error || !data) return null;
     return mapConfig(data as Record<string, unknown>);
@@ -157,6 +159,7 @@ export async function dbListPostbackLogs(filter?: {
     let query = client()
       .from('postback_logs')
       .select('*')
+      .is('deleted_at', null)
       .order('created_at', { ascending: false })
       .limit(500);
     if (filter?.affiliate_id) query = query.eq('affiliate_id', filter.affiliate_id);

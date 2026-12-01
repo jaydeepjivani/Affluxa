@@ -6,6 +6,7 @@ import { useFormStatus } from 'react-dom';
 import type { PaymentStatus } from '@affluxa/shared';
 import { DateTimePicker } from '@affluxa/ui';
 import ui from '@/app/clear-ui.module.css';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 import styles from '@/app/invoices/finance.module.css';
 import { INVOICE_STATUS_TONE, PAYMENT_STATUS_TONE, nextPaymentStatuses, statusLabel } from '@/lib/finance/finance-view';
 import { PaymentUpdateForm } from '@/components/finance-forms';
@@ -253,9 +254,12 @@ export function PaymentsTable({
                   </span>
                 </td>
                 <td className={ui.num}>
-                  <button type="button" className={`${ui.btn} ${ui.btnSm}`} onClick={() => show(row)} aria-haspopup="dialog" aria-label={`${row.editable ? 'Update' : 'View'} payment ${row.reference}`}>
-                    {row.editable ? 'Update' : 'View'}
-                  </button>
+                  <span className={ui.actionCluster}>
+                    <button type="button" className={`${ui.btn} ${ui.btnSm}`} onClick={() => show(row)} aria-haspopup="dialog" aria-label={`${row.editable ? 'Update' : 'View'} payment ${row.reference}`}>
+                      {row.editable ? 'Update' : 'View'}
+                    </button>
+                    <DeleteRecordButton resource="payments" id={row.id} name={row.reference} kind="payment" />
+                  </span>
                 </td>
               </tr>
             ))}

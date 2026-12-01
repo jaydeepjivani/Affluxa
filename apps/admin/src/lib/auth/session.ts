@@ -25,6 +25,7 @@ export async function requireAdminSession(): Promise<SessionProfile> {
     .from('profiles')
     .select('id, email, role, affiliate_id, display_name, is_active')
     .eq('id', user.id)
+    .is('deleted_at', null)
     .maybeSingle();
 
   if (profileError || !profile) {

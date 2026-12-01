@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import ui from '@/app/clear-ui.module.css';
 import styles from '@/app/whatsapp/messaging.module.css';
 import { OUTCOME_TONE, explainReason, outcomeLabel } from '@/lib/whatsapp/notification-log-view';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 export type LogRow = {
   id: string;
@@ -119,6 +120,7 @@ export function NotificationLogsTable({ rows, related }: { rows: LogRow[]; relat
                   <span className={`${ui.ellipsis} ${row.outcome === 'failed' || row.outcome === 'dead_letter' ? styles.err : ui.sub}`} title={row.error ?? undefined}>
                     {row.error ?? '—'}
                   </span>
+                  <DeleteRecordButton resource="message-logs" id={row.id} name={row.event_type} kind="message log" />
                 </td>
               </tr>
             ))}
@@ -231,6 +233,7 @@ export function NotificationLogsTable({ rows, related }: { rows: LogRow[]; relat
               <pre className={styles.pre}>{selected.response}</pre>
             </div>
             <div className={ui.drawerActions}>
+              <DeleteRecordButton resource="message-logs" id={selected.id} name={selected.event_type} kind="message log" />
               <Link className={ui.btn} href="/whatsapp">
                 WhatsApp setup
               </Link>

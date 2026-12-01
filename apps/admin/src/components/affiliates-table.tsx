@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import type { AffiliateAdminRecord } from '@affluxa/shared';
 import styles from '@/app/clear-ui.module.css';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 export type AffiliateRow = AffiliateAdminRecord & { createdLabel: string };
 
@@ -122,9 +123,12 @@ export function AffiliatesTable({ rows }: { rows: AffiliateRow[] }) {
                   </td>
                   <td className={`${styles.colCreated} ${styles.muted}`}>{row.createdLabel}</td>
                   <td className={styles.num}>
-                    <Link className={styles.openLink} href={`/affiliates/${row.id}`} onClick={(event) => event.stopPropagation()}>
-                      Open →
-                    </Link>
+                    <span className={styles.actionCluster}>
+                      <DeleteRecordButton resource="affiliates" id={row.id} name={row.name} kind="partner" />
+                      <Link className={styles.openLink} href={`/affiliates/${row.id}`} onClick={(event) => event.stopPropagation()}>
+                        Open →
+                      </Link>
+                    </span>
                   </td>
                 </tr>
               );

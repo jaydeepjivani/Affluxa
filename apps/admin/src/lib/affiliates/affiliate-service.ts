@@ -78,7 +78,8 @@ async function loadUsersForAffiliates(
     .from('profiles')
     .select('id, email, display_name, is_active, role, affiliate_id')
     .in('affiliate_id', affiliateIds)
-    .eq('role', 'affiliate');
+    .eq('role', 'affiliate')
+    .is('deleted_at', null);
   for (const row of data ?? []) {
     if (!row.affiliate_id) continue;
     const list = map.get(row.affiliate_id) ?? [];
@@ -125,6 +126,7 @@ export async function listAffiliates(options?: {
     .select(
       'id, name, legal_name, company_email, company_address, primary_contact_name, status, external_affiliate_id, created_at, updated_at',
     )
+    .is('deleted_at', null)
     .order('created_at', { ascending: false });
 
   if (options?.status) {
@@ -179,6 +181,7 @@ export async function getAffiliate(
       'id, name, legal_name, company_email, company_address, primary_contact_name, status, external_affiliate_id, created_at, updated_at',
     )
     .eq('id', id)
+    .is('deleted_at', null)
     .maybeSingle();
 
   if (error) {

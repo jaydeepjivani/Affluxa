@@ -13,6 +13,7 @@ import {
   type AffiliateActivity,
 } from '@/lib/affiliates/affiliate-view';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 import { LandingPageForm } from '@/components/landing-page-form';
 import ui from '../../clear-ui.module.css';
 import styles from '../landing-pages.module.css';
@@ -140,6 +141,9 @@ export function LandingPageDetailScreen({
               </span>
               <span className={ui.mono}>{page.id.slice(0, 8)}</span>
             </p>
+          </div>
+          <div className={ui.headerActions}>
+            <DeleteRecordButton resource="landing-pages" id={page.id} name={page.label} kind="landing page" redirectTo="/landing-pages" />
           </div>
         </header>
 

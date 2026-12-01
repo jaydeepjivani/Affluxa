@@ -1,4 +1,5 @@
 import ui from '@/app/clear-ui.module.css';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 import styles from '@/app/portal/notifications/portal-notifications.module.css';
 import { OUTCOME_TONE } from '@/lib/whatsapp/notification-log-view';
 import type { PortalDeliveryRow } from '@/lib/affiliate-portal/notifications-view';
@@ -65,7 +66,10 @@ export function PortalDeliveryTable({ rows }: { rows: PortalDeliveryRow[] }) {
                   </span>
                 </td>
                 <td className={ui.num}>
-                  <DeliveryResult row={row} />
+                  <span className={ui.actionCluster}>
+                    <DeliveryResult row={row} />
+                    <DeleteRecordButton resource="message-logs" id={row.id} name={row.eventLabel} kind="message log" />
+                  </span>
                 </td>
               </tr>
             ))}

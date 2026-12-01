@@ -73,6 +73,7 @@ async function listIntegrationsFromDb(): Promise<IntegrationRecord[] | null> {
     const { data, error } = await supabase
       .from('integrations')
       .select('*')
+      .is('deleted_at', null)
       .order('name', { ascending: true });
     if (error || !data) return null;
     return (data as Record<string, unknown>[]).map(mapIntegrationRow);
@@ -338,6 +339,7 @@ export async function listIntegrationKeys(
           'id, integration_id, key_id, status, label, last_used_at, created_at, revoked_at',
         )
         .eq('integration_id', integrationId)
+        .is('deleted_at', null)
         .order('created_at', { ascending: false });
       if (!error && data) {
         return {
@@ -642,6 +644,7 @@ export async function listRequestLogs(options?: {
         .select(
           'id, integration_id, request_id, method, path, status_code, outcome, error_code, duration_ms, received_at',
         )
+        .is('deleted_at', null)
         .order('received_at', { ascending: false })
         .limit(limit);
       if (options?.integrationId) {

@@ -60,6 +60,40 @@ export function resetAuditMemoryForTests(): void {
   globalThis.__affluxaAuditMemoryLogs = [];
 }
 
+/** Append one audit row in memory and, when the database is configured, in admin_audit_logs. */
+export async function appendAuditLog(entry: {
+  actorId: string;
+  action: string;
+  resourceType: string;
+  resourceId: string;
+  metadata?: Record<string, unknown>;
+}): Promise<string | null> {
+  seedAuditLogForTests({
+    actor_id: entry.actorId,
+    action: entry.action,
+    resource_type: entry.resourceType,
+    resource_id: entry.resourceId,
+    metadata: entry.metadata ?? {},
+  });
+  const live =
+    process.env.VITEST !== 'true' &&
+    Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+  if (!live) return null;
+  try {
+    const supabase = await createClient();
+    const { error } = await supabase.from('admin_audit_logs').insert({
+      actor_id: entry.actorId,
+      action: entry.action,
+      resource_type: entry.resourceType,
+      resource_id: entry.resourceId,
+      metadata: entry.metadata ?? {},
+    });
+    return error ? error.message : null;
+  } catch (error) {
+    return error instanceof Error ? error.message : 'Audit log failed.';
+  }
+}
+
 export function getAuditGovernanceNotes() {
   return {
     retention_days: AUDIT_RETENTION_DAYS,
@@ -146,6 +180,7 @@ export async function listAuditLogs(options?: {
           'id, actor_id, action, resource_type, resource_id, metadata, created_at',
           { count: 'exact' },
         )
+        .is('deleted_at', null)
         .order('created_at', { ascending: false })
         .range(from, to);
 

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import ui from '@/app/clear-ui.module.css';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 import styles from '@/app/integrations/integrations.module.css';
 import { INTEGRATION_STATUS_TONE, cap } from '@/lib/integration/integration-view';
 
@@ -53,6 +54,9 @@ export function IntegrationListTable({ rows }: { rows: IntegrationListRow[] }) {
                 Recent · errors
               </th>
               <th scope="col">Last request</th>
+              <th scope="col">
+                <span className="afx-visually-hidden">Delete</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -89,6 +93,9 @@ export function IntegrationListTable({ rows }: { rows: IntegrationListRow[] }) {
                   )}
                 </td>
                 <td className={ui.sub}>{row.last ?? '—'}</td>
+                <td>
+                  <DeleteRecordButton resource="integrations" id={row.id} name={row.name} kind="integration" />
+                </td>
               </tr>
             ))}
           </tbody>

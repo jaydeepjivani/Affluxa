@@ -15,6 +15,7 @@ import { AffiliateForm } from '@/components/affiliate-form';
 import { AffiliateStatusActions } from '@/components/affiliate-status-actions';
 import { StatusPill } from '@/components/affiliates-table';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 import styles from '../../clear-ui.module.css';
 import {
   inviteAffiliateAction,
@@ -185,6 +186,9 @@ export function AffiliateDetailScreen({
               <span className={styles.mono}>{affiliate.id.slice(0, 8)}</span>
             </p>
           </div>
+          <div className={styles.headerActions}>
+            <DeleteRecordButton resource="affiliates" id={affiliate.id} name={affiliate.name} kind="partner" redirectTo="/affiliates" />
+          </div>
         </header>
 
         {banner ? (
@@ -311,6 +315,12 @@ export function AffiliateDetailScreen({
                           </span>
                         </span>
                       </span>
+                      <DeleteRecordButton
+                        resource="affiliate-users"
+                        id={portalUser.id}
+                        name={portalUser.email ?? portalUser.display_name ?? 'user'}
+                        kind="partner user"
+                      />
                       <form action={resetAffiliatePasswordAction}>
                         <input type="hidden" name="id" value={affiliate.id} />
                         <input type="hidden" name="user_id" value={portalUser.id} />
