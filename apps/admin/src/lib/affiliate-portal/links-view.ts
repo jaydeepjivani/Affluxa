@@ -5,7 +5,7 @@ import { LOCKED_PARAMS, OPTIONAL_PARAMS, linkTags } from '@/lib/tracking/trackin
 
 export const linksCopy = {
   title: 'Links',
-  description: 'Your assigned campaign and rotator links. Rotator admin configuration is not exposed.',
+  description: 'Your assigned campaign links.',
   copyAction: 'Copy link',
   shareAction: 'Share',
 } as const;

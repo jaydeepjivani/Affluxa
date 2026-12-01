@@ -119,7 +119,7 @@ export function PortalLinksScreen({
             <form method="get" action={PATH} role="search" className={`${ui.headerActions} ${styles.search}`}>
               <label className={styles.searchField}>
                 <span className="afx-visually-hidden">Search links</span>
-                <input type="search" name="q" defaultValue={query} placeholder="Search campaign or rotator" className={ui.input} />
+                <input type="search" name="q" defaultValue={query} placeholder="Search campaign" className={ui.input} />
               </label>
               <button type="submit" className={ui.btn}>
                 Search
@@ -153,7 +153,7 @@ export function PortalLinksScreen({
           </section>
         ) : (
           <>
-            {query && shown && !shown.campaigns.length && !shown.rotators.length ? (
+            {query && shown && !shown.campaigns.length ? (
               <p className={`${ui.banner} ${ui.bannerBad}`} role="status">
                 <b>No links match “{query}”</b>
                 <Link href={PATH} className={ui.cardLink}>
@@ -262,59 +262,7 @@ export function PortalLinksScreen({
               </section>
             ) : null}
 
-            {shown && shown.rotators.length ? (
-              <section className={ui.card} aria-labelledby="pl-rotators">
-                <div className={ui.cardHead}>
-                  <h2 className={ui.cardTitle} id="pl-rotators">
-                    Rotator links
-                  </h2>
-                  <span className={ui.cardNote}>One link · the platform picks the best page</span>
-                </div>
-                <ul className={styles.rotList}>
-                  {shown.rotators.map((link) => (
-                    <li key={`${link.rotator_id}:${link.campaign_id}`} className={styles.rot}>
-                      <span className={styles.cellStack}>
-                        <b className={ui.ellipsis}>{link.rotator_name}</b>
-                        <span className={ui.sub}>{link.campaign_name}</span>
-                        <span className={`${ui.mono} ${styles.urlText}`}>{link.public_url}</span>
-                      </span>
-                      <span className={styles.actions}>
-                        <CopyButton
-                          value={link.public_url}
-                          withOrigin={link.public_url.startsWith('/')}
-                          label={linksCopy.copyAction}
-                          className={`${ui.btn} ${ui.btnSm}`}
-                          ariaLabel={`${linksCopy.copyAction}: ${link.rotator_name}`}
-                        />
-                        <ShareLinkButton url={link.public_url} title={link.rotator_name} label={linksCopy.shareAction} className={`${ui.btn} ${ui.btnSm}`} />
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                <p className={ui.note}>Weights, caps and destinations are managed by the platform and can change without changing your link.</p>
-              </section>
-            ) : null}
-
-            <div className={ui.split}>
-              <section className={ui.card} aria-labelledby="pl-which">
-                <div className={ui.cardHead}>
-                  <h2 className={ui.cardTitle} id="pl-which">
-                    Which link should I use?
-                  </h2>
-                </div>
-                <div className={ui.grid2}>
-                  <p className={styles.tip}>
-                    <b>Campaign link</b>
-                    <span>Goes straight to one landing page. Best when your creative matches that page.</span>
-                  </p>
-                  <p className={styles.tip}>
-                    <b>Rotator link</b>
-                    <span>Short and stable. Clicks are spread over the best-performing pages and caps are handled for you.</span>
-                  </p>
-                </div>
-              </section>
-
-              <section className={ui.card} aria-labelledby="pl-params">
+            <section className={ui.card} aria-labelledby="pl-params">
                 <div className={ui.cardHead}>
                   <h2 className={ui.cardTitle} id="pl-params">
                     Tracking parameters
@@ -332,7 +280,6 @@ export function PortalLinksScreen({
                   Track conversions in your own tool — set up a postback with {'{click_id}'} →
                 </Link>
               </section>
-            </div>
           </>
         )}
       </div>
