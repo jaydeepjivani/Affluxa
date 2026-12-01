@@ -1,4 +1,5 @@
 'use client';
+import { SearchSelect } from '@affluxa/ui';
 
 import { useState, type FormEvent } from 'react';
 import { useFormStatus } from 'react-dom';
@@ -88,13 +89,13 @@ export function IntegrationFieldMappingForm({ integrationId, action }: { integra
       <div className={styles.grid3}>
         <label className={ui.field}>
           Type
-          <select name="value_type" className={ui.input} value={values.value_type} onChange={set('value_type')}>
+          <SearchSelect name="value_type" className={ui.input} value={values.value_type} onChange={set('value_type')}>
             {FIELD_MAPPING_TYPES.map((type) => (
               <option key={type} value={type}>
                 {type}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </label>
         <label className={ui.field}>
           Default
@@ -184,7 +185,7 @@ export function IntegrationStatusMappingForm({ integrationId, action }: { integr
         </label>
         <label className={`${ui.field} ${styles.field}`}>
           target_status
-          <select
+          <SearchSelect
             name="target_status"
             className={ui.input}
             value={values.target_status}
@@ -195,7 +196,7 @@ export function IntegrationStatusMappingForm({ integrationId, action }: { integr
                 {status}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </label>
         <Submit label="Save status mapping" />
       </div>

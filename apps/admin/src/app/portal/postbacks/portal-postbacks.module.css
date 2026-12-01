@@ -516,7 +516,9 @@
 }
 
 .filterBox input,
-.filterBox select {
+.filterBox select,
+.filterBox :global(.afx-searchselect-trigger),
+.filterBox :global(.afx-datetime-trigger) {
   min-width: 0;
   max-width: 220px;
   border: 0;
@@ -662,7 +664,9 @@
   }
 
   .filterBox input,
-  .filterBox select {
+  .filterBox select,
+.filterBox :global(.afx-searchselect-trigger),
+.filterBox :global(.afx-datetime-trigger) {
     flex: 1;
     max-width: none;
     font-size: 16px;

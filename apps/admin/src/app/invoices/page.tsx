@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { buildTableHref, PaginationBar } from '@affluxa/ui';
+import { buildTableHref, PaginationBar, SearchSelect } from '@affluxa/ui';
 import type { AffiliateInvoiceSummary } from '@affluxa/shared';
 import { requirePermission } from '@/lib/auth/authorize';
 import { listAdminInvoices } from '@/lib/finance/finance-service';
@@ -218,14 +218,14 @@ export function InvoicesListScreen({
             {affiliateOptions.length ? (
               <label className={styles.box}>
                 <span>Affiliate</span>
-                <select name="affiliate_id" defaultValue={params.affiliate_id ?? ''}>
+                <SearchSelect name="affiliate_id" defaultValue={params.affiliate_id ?? ''}>
                   <option value="">All</option>
                   {affiliateOptions.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.name}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </label>
             ) : (
               <label className={styles.box}>
@@ -235,13 +235,13 @@ export function InvoicesListScreen({
             )}
             <label>
               <span className="afx-visually-hidden">Rows per page</span>
-              <select name="pageSize" defaultValue={String(pageSize)} className={ui.pageSize}>
+              <SearchSelect name="pageSize" defaultValue={String(pageSize)} className={ui.pageSize}>
                 {pageSizes.map((size) => (
                   <option key={size} value={size}>
                     {size} / page
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </label>
             <button type="submit" className={ui.btn}>
               Apply

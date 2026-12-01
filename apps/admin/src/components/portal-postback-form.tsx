@@ -1,4 +1,5 @@
 'use client';
+import { SearchSelect } from '@affluxa/ui';
 
 import Link from 'next/link';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -141,7 +142,7 @@ export function PortalPostbackForm({
 
           <label className={ui.field} htmlFor="ppb-campaign">
             Campaign
-            <select
+            <SearchSelect
               id="ppb-campaign"
               name="campaign_id"
               value={campaignId}
@@ -161,7 +162,7 @@ export function PortalPostbackForm({
               {campaignId && !assigned ? (
                 <option value={campaignId}>Campaign {campaignId.slice(0, 8)}… (not in your active campaigns)</option>
               ) : null}
-            </select>
+            </SearchSelect>
             <span id="ppb-campaign-hint" className={campaignId && !assigned ? ui.fieldError : ui.fieldHint}>
               {campaignId && !assigned
                 ? 'This campaign isn’t one of your active campaigns — saving may be refused.'

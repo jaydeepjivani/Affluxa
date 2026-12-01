@@ -26,7 +26,9 @@
 }
 
 .box input,
-.box select {
+.box select,
+.box :global(.afx-searchselect-trigger),
+.box :global(.afx-datetime-trigger) {
   min-width: 0;
   border: 0;
   background: transparent;
@@ -39,9 +41,8 @@
 
 .box input[type='search'] {
   width: 220px;
-}
-
-.box select {
+}.box select,
+.box :global(.afx-searchselect-trigger) {
   max-width: 220px;
 }
 
@@ -502,6 +503,11 @@
   min-width: 0;
 }
 
+.batchDate {
+  flex: 1 1 220px;
+  max-width: 280px;
+}
+
 .selectCell {
   width: 36px;
 }
@@ -519,7 +525,9 @@
 
   .box input,
   .box select,
-  .box input[type='search'] {
+  .box input[type='search'],
+.box :global(.afx-searchselect-trigger),
+.box :global(.afx-datetime-trigger) {
     flex: 1;
     width: auto;
     max-width: none;

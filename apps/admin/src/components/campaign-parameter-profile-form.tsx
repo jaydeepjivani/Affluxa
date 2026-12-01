@@ -1,4 +1,5 @@
 'use client';
+import { SearchSelect } from '@affluxa/ui';
 
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
@@ -69,7 +70,7 @@ export function CampaignParameterProfileForm({
         </div>
         <label className={ui.field} htmlFor="prof-campaign">
           Campaign *
-          <select
+          <SearchSelect
             id="prof-campaign"
             name="campaign_id"
             required
@@ -89,7 +90,7 @@ export function CampaignParameterProfileForm({
                 {option.status ? ` (${option.status})` : ''}
               </option>
             ))}
-          </select>
+          </SearchSelect>
           {campaign?.status && campaign.status !== 'active' ? (
             <span className={ui.fieldHint}>This campaign is {campaign.status}; the profile only applies once it’s active.</span>
           ) : null}

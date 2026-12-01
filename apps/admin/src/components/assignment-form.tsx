@@ -1,4 +1,5 @@
 'use client';
+import { SearchSelect } from '@affluxa/ui';
 
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
@@ -155,7 +156,7 @@ export function AssignmentForm({
           <div className={ui.grid2}>
             <label className={ui.field} htmlFor="asg-affiliate">
               Affiliate *
-              <select id="asg-affiliate" name="affiliate_id" required value={values.affiliate_id} onChange={setPair('affiliate_id')} className={ui.input}>
+              <SearchSelect id="asg-affiliate" name="affiliate_id" required value={values.affiliate_id} onChange={setPair('affiliate_id')} className={ui.input}>
                 <option value="" disabled>
                   Select affiliate
                 </option>
@@ -164,11 +165,11 @@ export function AssignmentForm({
                     {option.name} ({option.status})
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </label>
             <label className={ui.field} htmlFor="asg-campaign">
               Campaign *
-              <select id="asg-campaign" name="campaign_id" required value={values.campaign_id} onChange={setPair('campaign_id')} className={ui.input}>
+              <SearchSelect id="asg-campaign" name="campaign_id" required value={values.campaign_id} onChange={setPair('campaign_id')} className={ui.input}>
                 <option value="" disabled>
                   Select campaign
                 </option>
@@ -177,7 +178,7 @@ export function AssignmentForm({
                     {option.name} ({option.status})
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </label>
           </div>
           {warnings.map((warning) => (
@@ -235,14 +236,14 @@ export function AssignmentForm({
             </label>
             <label className={ui.field} htmlFor="asg-model">
               Payout model override
-              <select id="asg-model" name="payout_model" value={values.payout_model} onChange={set('payout_model')} className={ui.input}>
+              <SearchSelect id="asg-model" name="payout_model" value={values.payout_model} onChange={set('payout_model')} className={ui.input}>
                 <option value="">Use campaign default</option>
                 {MODELS.map((model) => (
                   <option key={model} value={model}>
                     {model}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </label>
           </div>
           <div className={styles.compare}>

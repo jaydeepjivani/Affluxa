@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { buildTableHref, PaginationBar } from '@affluxa/ui';
+import { buildTableHref, PaginationBar, SearchSelect } from '@affluxa/ui';
 import type { PostbackConfig, PostbackLog } from '@affluxa/shared';
 import { listAffiliatePostbackLogs, listAffiliatePostbacks } from '@/lib/affiliate-portal/portal-service';
 import { formatAffiliateDateTime } from '@/lib/affiliates/affiliate-view';
@@ -172,25 +172,25 @@ export function PortalPostbackLogsScreen({
                 {outcome ? <input type="hidden" name="outcome" value={outcome} /> : null}
                 <label className={styles.filterBox}>
                   <span>Endpoint</span>
-                  <select name="config" defaultValue={config ?? ''}>
+                  <SearchSelect name="config" defaultValue={config ?? ''}>
                     <option value="">All endpoints</option>
                     {configOptions.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </label>
                 <label className={styles.filterBox}>
                   <span>Event</span>
-                  <select name="event" defaultValue={event ?? ''}>
+                  <SearchSelect name="event" defaultValue={event ?? ''}>
                     <option value="">All events</option>
                     {PORTAL_EVENTS.map((row) => (
                       <option key={row.event} value={row.event}>
                         {row.label}
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </label>
                 <label className={`${styles.filterBox} ${styles.filterSearch}`}>
                   <span>Search</span>
@@ -198,13 +198,13 @@ export function PortalPostbackLogsScreen({
                 </label>
                 <label>
                   <span className="afx-visually-hidden">Rows per page</span>
-                  <select name="pageSize" defaultValue={String(page.pageSize)} className={ui.pageSize}>
+                  <SearchSelect name="pageSize" defaultValue={String(page.pageSize)} className={ui.pageSize}>
                     {pageSizes.map((size) => (
                       <option key={size} value={size}>
                         {size} / page
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </label>
                 <button type="submit" className={ui.btn}>
                   Apply

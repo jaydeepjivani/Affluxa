@@ -1,4 +1,5 @@
 'use client';
+import { SearchSelect } from '@affluxa/ui';
 
 import Link from 'next/link';
 import { useRef, useState, type FormEvent } from 'react';
@@ -108,7 +109,7 @@ export function PostbackForm({
           <label className={ui.field} htmlFor="pb-affiliate">
             Affiliate *
             {affiliates.length ? (
-              <select
+              <SearchSelect
                 id="pb-affiliate"
                 name="affiliate_id"
                 required
@@ -128,7 +129,7 @@ export function PostbackForm({
                     {affiliate.status && affiliate.status !== 'active' ? ` (${affiliate.status})` : ''}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             ) : (
               <input
                 id="pb-affiliate"
@@ -146,7 +147,7 @@ export function PostbackForm({
               Campaign <span className={ui.fieldHint}>· optional</span>
             </span>
             {campaigns.length ? (
-              <select
+              <SearchSelect
                 id="pb-campaign"
                 name={campaignOther ? undefined : 'campaign_id'}
                 value={campaignOther ? '__other' : campaignId}
@@ -164,7 +165,7 @@ export function PostbackForm({
                   </option>
                 ))}
                 {campaignsTruncated ? <option value="__other">Other campaign (enter UUID)…</option> : null}
-              </select>
+              </SearchSelect>
             ) : null}
             {!campaigns.length || campaignOther ? (
               <input

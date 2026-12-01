@@ -179,7 +179,9 @@
 }
 
 .selectBox select,
-.selectBox input {
+.selectBox input,
+.selectBox :global(.afx-searchselect-trigger),
+.selectBox :global(.afx-datetime-trigger) {
   min-width: 0;
   max-width: 260px;
   border: 0;
@@ -275,7 +277,9 @@
 
   .selectBox select,
   .selectBox input,
-  .selectBox input[type='search'] {
+  .selectBox input[type='search'],
+.selectBox :global(.afx-searchselect-trigger),
+.selectBox :global(.afx-datetime-trigger) {
     flex: 1;
     max-width: none;
     width: auto;

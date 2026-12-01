@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useFormStatus } from 'react-dom';
-import { DateTimePicker } from '@affluxa/ui';
+import { DateTimePicker, SearchSelect } from '@affluxa/ui';
 import {
   CAMPAIGN_STATUSES,
   PAYOUT_MODELS,
@@ -185,7 +185,7 @@ export function CampaignForm({
           </label>
           <label className={ui.field} htmlFor="cmp-status">
             Status
-            <select id="cmp-status" name="status" value={values.status} onChange={set('status')} className={ui.input} aria-invalid={statusError ? true : undefined}>
+            <SearchSelect id="cmp-status" name="status" value={values.status} onChange={set('status')} className={ui.input} aria-invalid={statusError ? true : undefined}>
               {CAMPAIGN_STATUSES.map((status) => {
                 const allowed = statusAllowed(status);
                 return (
@@ -195,7 +195,7 @@ export function CampaignForm({
                   </option>
                 );
               })}
-            </select>
+            </SearchSelect>
             <span className={statusError ? ui.fieldError : ui.fieldHint}>
               {statusError ??
                 (currentStatus
@@ -244,13 +244,13 @@ export function CampaignForm({
           </label>
           <label className={ui.field} htmlFor="cmp-model">
             Payout model
-            <select id="cmp-model" name="payout_model" value={values.payout_model} onChange={set('payout_model')} className={ui.input}>
+            <SearchSelect id="cmp-model" name="payout_model" value={values.payout_model} onChange={set('payout_model')} className={ui.input}>
               {PAYOUT_MODELS.map((model) => (
                 <option key={model} value={model}>
                   {model}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </label>
         </div>
         <div className={styles.preview}>

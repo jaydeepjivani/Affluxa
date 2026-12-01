@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { buildTableHref } from '@affluxa/ui';
+import { buildTableHref, SearchSelect } from '@affluxa/ui';
 import { requirePortalPage } from '@/lib/affiliate-portal/portal-page';
 import { listAffiliateNotificationDeliveries, listAffiliateOwnLinks } from '@/lib/affiliate-portal/portal-service';
 import { formatAffiliateDateTime } from '@/lib/affiliates/affiliate-view';
@@ -134,14 +134,14 @@ export function PortalNotificationLogsScreen({
                   {filters.outcome ? <input type="hidden" name="outcome" value={filters.outcome} /> : null}
                   <label>
                     <span className="afx-visually-hidden">Event</span>
-                    <select name="event" defaultValue={filters.event} className={`${ui.pageSize} ${styles.eventSelect}`}>
+                    <SearchSelect name="event" defaultValue={filters.event} className={`${ui.pageSize} ${styles.eventSelect}`}>
                       <option value="">All events</option>
                       {deliveryEventOptions(all, filters.event).map((option) => (
                         <option key={option.value} value={option.value}>
                           {option.label}
                         </option>
                       ))}
-                    </select>
+                    </SearchSelect>
                   </label>
                   <label className={ui.searchBox}>
                     <span>Search</span>

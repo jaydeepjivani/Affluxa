@@ -1,4 +1,5 @@
 'use client';
+import { SearchSelect } from '@affluxa/ui';
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -84,23 +85,23 @@ export function PostbackDispatchForm({
         <div className={ui.grid2}>
           <label className={ui.field} htmlFor="pd-config">
             Postback config *
-            <select id="pd-config" name="postback_config_id" required value={configId} onChange={(e) => setConfigId(e.target.value)} className={ui.input}>
+            <SearchSelect id="pd-config" name="postback_config_id" required value={configId} onChange={(e) => setConfigId(e.target.value)} className={ui.input}>
               {configs.map((row) => (
                 <option key={row.id} value={row.id}>
                   {row.name}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </label>
           <label className={ui.field} htmlFor="pd-event">
             Event type
-            <select id="pd-event" name="event_type" value={eventType} onChange={(e) => setEventType(e.target.value)} className={ui.input}>
+            <SearchSelect id="pd-event" name="event_type" value={eventType} onChange={(e) => setEventType(e.target.value)} className={ui.input}>
               {POSTBACK_EVENTS.map((event) => (
                 <option key={event} value={event}>
                   {event}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </label>
           <label className={ui.field} htmlFor="pd-event-id">
             <span className={ui.fieldLabel}>

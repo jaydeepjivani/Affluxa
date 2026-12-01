@@ -31,7 +31,9 @@
 }
 
 .filterSelect select,
-.filterSelect input {
+.filterSelect input,
+.filterSelect :global(.afx-searchselect-trigger),
+.filterSelect :global(.afx-datetime-trigger) {
   min-width: 0;
   max-width: 220px;
   border: 0;
@@ -283,7 +285,9 @@
   }
 
   .filterSelect select,
-  .filterSelect input {
+  .filterSelect input,
+.filterSelect :global(.afx-searchselect-trigger),
+.filterSelect :global(.afx-datetime-trigger) {
     flex: 1;
     max-width: none;
     width: auto;

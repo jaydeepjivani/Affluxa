@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { buildTableHref, PaginationBar } from '@affluxa/ui';
+import { buildTableHref, PaginationBar, SearchSelect } from '@affluxa/ui';
 import { roleHasPermission, type AppRole } from '@affluxa/shared';
 import { requirePermission } from '@/lib/auth/authorize';
 import { listAssignments } from '@/lib/affiliate-campaigns/assignment-service';
@@ -275,25 +275,25 @@ export function AssignmentsListScreen({
               {validStatus ? <input type="hidden" name="status" value={validStatus} /> : null}
               <label className={styles.filterSelect}>
                 <span>Affiliate</span>
-                <select name="affiliate_id" defaultValue={params.affiliate_id ?? ''}>
+                <SearchSelect name="affiliate_id" defaultValue={params.affiliate_id ?? ''}>
                   <option value="">All affiliates</option>
                   {affiliateOptions.map((affiliate) => (
                     <option key={affiliate.id} value={affiliate.id}>
                       {affiliate.name}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </label>
               <label className={styles.filterSelect}>
                 <span>Campaign</span>
-                <select name="campaign_id" defaultValue={params.campaign_id ?? ''}>
+                <SearchSelect name="campaign_id" defaultValue={params.campaign_id ?? ''}>
                   <option value="">All campaigns</option>
                   {campaignOptions.map((campaign) => (
                     <option key={campaign.id} value={campaign.id}>
                       {campaign.name}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </label>
               <label className={styles.filterSelect}>
                 <span>Search</span>
@@ -301,13 +301,13 @@ export function AssignmentsListScreen({
               </label>
               <label>
                 <span className="afx-visually-hidden">Rows per page</span>
-                <select name="pageSize" defaultValue={String(page?.pageSize ?? 25)} className={ui.pageSize}>
+                <SearchSelect name="pageSize" defaultValue={String(page?.pageSize ?? 25)} className={ui.pageSize}>
                   {pageSizes.map((size) => (
                     <option key={size} value={size}>
                       {size} / page
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </label>
               <button type="submit" className={ui.btn}>
                 Apply

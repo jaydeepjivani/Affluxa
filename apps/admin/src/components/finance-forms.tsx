@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useFormStatus } from 'react-dom';
 import { canTransitionPaymentStatus, validateApproveRejectInput, validatePaymentUpdateInput, type PaymentStatus } from '@affluxa/shared';
+import { DateTimePicker } from '@affluxa/ui';
 import ui from '@/app/clear-ui.module.css';
 import styles from '@/app/invoices/finance.module.css';
 import { keepControlledValues } from '@/lib/forms/keep-controlled-values';
@@ -107,21 +108,20 @@ export function PaymentUpdateForm({
         </div>
       </fieldset>
       <div className={ui.grid2}>
-        <label className={ui.field} htmlFor={`${idPrefix}-date`}>
-          Payment date{status === 'paid' ? ' *' : ''}
-          <input
+        <div className={ui.field}>
+          <DateTimePicker
             id={`${idPrefix}-date`}
+            label="Payment date"
             name="payment_date"
-            type="date"
+            mode="date"
             required={status === 'paid'}
             value={date}
-            onChange={(e) => {
-              setDate(e.target.value);
+            onChange={(next) => {
+              setDate(next);
               setError(null);
             }}
-            className={ui.input}
           />
-        </label>
+        </div>
         <label className={ui.field} htmlFor={`${idPrefix}-ref`}>
           Payment reference
           <input id={`${idPrefix}-ref`} name="payment_reference" value={reference} onChange={(e) => setReference(e.target.value)} placeholder="SEPA-…" className={`${ui.input} ${ui.inputMono}`} />

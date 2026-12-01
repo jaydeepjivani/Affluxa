@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { buildTableHref, PaginationBar } from '@affluxa/ui';
+import { buildTableHref, PaginationBar, SearchSelect } from '@affluxa/ui';
 import {
   CANONICAL_TRACKING_PARAMS,
   PARAMETER_PROFILE_STATUSES,
@@ -226,24 +226,24 @@ export function CampaignParametersScreen({
               </label>
               <label className={styles.selectBox}>
                 <span>Campaign</span>
-                <select name="campaign_id" defaultValue={params.campaign_id ?? ''}>
+                <SearchSelect name="campaign_id" defaultValue={params.campaign_id ?? ''}>
                   <option value="">All campaigns</option>
                   {campaignOptions.map((campaign) => (
                     <option key={campaign.id} value={campaign.id}>
                       {campaign.name}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </label>
               <label>
                 <span className="afx-visually-hidden">Rows per page</span>
-                <select name="pageSize" defaultValue={String(pageSize)} className={ui.pageSize}>
+                <SearchSelect name="pageSize" defaultValue={String(pageSize)} className={ui.pageSize}>
                   {pageSizes.map((size) => (
                     <option key={size} value={size}>
                       {size} / page
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </label>
               <button type="submit" className={ui.btn}>
                 Apply

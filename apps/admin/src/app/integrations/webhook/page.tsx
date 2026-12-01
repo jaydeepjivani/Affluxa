@@ -1,3 +1,4 @@
+import { SearchSelect } from '@affluxa/ui';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { DEFAULT_IDENTITY_MAPPING, type IntegrationRecord } from '@affluxa/shared';
@@ -415,13 +416,13 @@ export function Ci4WebhookDocsScreen({
                 <form method="get" className={styles.filters} aria-label="Check an integration">
                   <label className={styles.box}>
                     <span>Integration</span>
-                    <select name="integration" defaultValue={readiness.selectedId}>
+                    <SearchSelect name="integration" defaultValue={readiness.selectedId}>
                       {readiness.integrations.map((option) => (
                         <option key={option.id} value={option.id}>
                           {option.name}
                         </option>
                       ))}
-                    </select>
+                    </SearchSelect>
                   </label>
                   <button type="submit" className={`${ui.btn} ${ui.btnSm}`}>
                     Check

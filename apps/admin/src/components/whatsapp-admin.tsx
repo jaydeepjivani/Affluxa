@@ -1,4 +1,5 @@
 'use client';
+import { SearchSelect } from '@affluxa/ui';
 
 import Link from 'next/link';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -160,13 +161,13 @@ export function TemplateForm({ action }: { action: Action }) {
         </label>
         <label className={ui.field} htmlFor="wa-tpl-status">
           Status
-          <select id="wa-tpl-status" name="status" value={status} onChange={(e) => setStatus(e.target.value)} className={ui.input}>
+          <SearchSelect id="wa-tpl-status" name="status" value={status} onChange={(e) => setStatus(e.target.value)} className={ui.input}>
             {NOTIFICATION_TEMPLATE_STATUSES.map((s) => (
               <option key={s} value={s}>
                 {cap(s)}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </label>
       </div>
       <label className={ui.field} htmlFor="wa-tpl-body">
@@ -278,7 +279,7 @@ export function RuleForm({ action, templates, campaigns }: { action: Action; tem
         </label>
         <label className={ui.field} htmlFor="wa-rule-tpl">
           Template *
-          <select id="wa-rule-tpl" name="template_id" required value={templateId} onChange={(e) => { setTemplateId(e.target.value); setError(null); }} className={ui.input}>
+          <SearchSelect id="wa-rule-tpl" name="template_id" required value={templateId} onChange={(e) => { setTemplateId(e.target.value); setError(null); }} className={ui.input}>
             <option value="" disabled>
               Select template
             </option>
@@ -287,7 +288,7 @@ export function RuleForm({ action, templates, campaigns }: { action: Action; tem
                 {tpl.name} ({tpl.status})
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </label>
       </div>
       {pickList ? (
@@ -448,7 +449,7 @@ export function AffiliateOverrides({ action, prefs, affiliates }: { action: Acti
         <label className={ui.field} htmlFor="wa-ov-aff">
           Affiliate *
           {options.length ? (
-            <select
+            <SearchSelect
               id="wa-ov-aff"
               name={other ? undefined : 'affiliate_id'}
               required
@@ -469,7 +470,7 @@ export function AffiliateOverrides({ action, prefs, affiliates }: { action: Acti
                 </option>
               ))}
               <option value="__other">Other affiliate (enter ID)…</option>
-            </select>
+            </SearchSelect>
           ) : null}
           {!options.length || other ? (
             <input
@@ -486,11 +487,11 @@ export function AffiliateOverrides({ action, prefs, affiliates }: { action: Acti
         </label>
         <label className={ui.field} htmlFor="wa-ov-ver">
           Verification status
-          <select id="wa-ov-ver" name="verification_status" value={verification} onChange={(e) => setVerification(e.target.value)} className={ui.input}>
+          <SearchSelect id="wa-ov-ver" name="verification_status" value={verification} onChange={(e) => setVerification(e.target.value)} className={ui.input}>
             <option value="unverified">Unverified</option>
             <option value="pending">Pending</option>
             <option value="verified">Verified</option>
-          </select>
+          </SearchSelect>
         </label>
         <label className={styles.check}>
           <input type="checkbox" name="admin_suspended" checked={suspended} onChange={(e) => setSuspended(e.target.checked)} />

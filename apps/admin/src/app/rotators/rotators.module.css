@@ -382,7 +382,9 @@
 
 .addPanel .fieldInput,
 .addPanel input,
-.addPanel select {
+.addPanel select,
+.addPanel :global(.afx-searchselect-trigger),
+.addPanel :global(.afx-datetime-trigger) {
   background: var(--p-card);
 }
 

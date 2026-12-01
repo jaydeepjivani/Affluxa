@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, useTransition, type FormEvent } from 'react';
 import { useFormStatus } from 'react-dom';
 import type { PaymentStatus } from '@affluxa/shared';
+import { DateTimePicker } from '@affluxa/ui';
 import ui from '@/app/clear-ui.module.css';
 import styles from '@/app/invoices/finance.module.css';
 import { INVOICE_STATUS_TONE, PAYMENT_STATUS_TONE, nextPaymentStatuses, statusLabel } from '@/lib/finance/finance-view';
@@ -131,17 +132,17 @@ export function PaymentsTable({
             className={`${ui.input} ${ui.inputMono}`}
             style={{ flex: '1 1 220px' }}
           />
-          <input
+          <DateTimePicker
+            label="Payment date"
             name="payment_date"
-            type="date"
+            mode="date"
             value={date}
-            onChange={(e) => {
-              setDate(e.target.value);
+            onChange={(next) => {
+              setDate(next);
               setBatchError(null);
             }}
             aria-label="Payment date"
-            className={ui.input}
-            style={{ flex: '0 1 170px' }}
+            className={styles.batchDate}
           />
           <BatchButton status="processing" label={`Mark processing (${canTo('processing').length})`} disabled={!canTo('processing').length} />
           <BatchButton status="paid" label={`Mark paid (${canTo('paid').length})`} disabled={!canTo('paid').length} />

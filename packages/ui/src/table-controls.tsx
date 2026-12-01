@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Button, cx } from './primitives';
+import { SearchSelect } from './search-select';
 
 export const PAGE_SIZE_OPTIONS = [10, 25, 50, 100] as const;
 
@@ -75,7 +76,7 @@ export function TableToolbar({
         filter.type === 'select' ? (
           <label key={filter.name} className="afx-table-toolbar-field">
             <span className="afx-table-toolbar-label">{filter.label}</span>
-            <select
+            <SearchSelect
               className="afx-input"
               name={filter.name}
               defaultValue={filter.defaultValue ?? ''}
@@ -86,7 +87,7 @@ export function TableToolbar({
                   {option.label}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
           </label>
         ) : (
           <label key={filter.name} className="afx-table-toolbar-field">
@@ -105,7 +106,7 @@ export function TableToolbar({
       )}
       <label className="afx-table-toolbar-field afx-table-toolbar-field--narrow">
         <span className="afx-table-toolbar-label">Rows</span>
-        <select
+        <SearchSelect
           className="afx-input"
           name={pageSizeName}
           defaultValue={String(pageSize)}
@@ -116,7 +117,7 @@ export function TableToolbar({
               {size}
             </option>
           ))}
-        </select>
+        </SearchSelect>
       </label>
       {children}
       <div className="afx-table-toolbar-actions">

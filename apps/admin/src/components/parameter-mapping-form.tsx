@@ -1,4 +1,5 @@
 'use client';
+import { SearchSelect } from '@affluxa/ui';
 
 import { useState, type FormEvent } from 'react';
 import { useFormStatus } from 'react-dom';
@@ -119,14 +120,14 @@ export function ParameterMappingForm({
         </label>
         <label className={ui.field} htmlFor="map-lp">
           Landing page
-          <select id="map-lp" name="landing_page_id" value={values.landing_page_id} onChange={set('landing_page_id')} className={ui.input}>
+          <SearchSelect id="map-lp" name="landing_page_id" value={values.landing_page_id} onChange={set('landing_page_id')} className={ui.input}>
             <option value="">All landing pages</option>
             {landingPages.map((page) => (
               <option key={page.id} value={page.id}>
                 {page.label}
               </option>
             ))}
-          </select>
+          </SearchSelect>
         </label>
         <label className={ui.field} htmlFor="map-sort">
           Sort order
