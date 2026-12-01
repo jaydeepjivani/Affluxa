@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react';
 import {
   DEFAULT_BRANDING_THEME,
   SYSTEM_THEME_MODES,
@@ -9,6 +9,8 @@ import {
   type SystemThemeMode,
 } from '@affluxa/shared';
 import { saveBrandingThemeAction, saveSystemSettingsAction } from '@/app/system/actions';
+import { formatMetadata } from '@/lib/audit/audit-view';
+import { ActivityLogTable } from '@/components/activity-log-table';
 import styles from '@/app/system/system.module.css';
 import {
   ASSET_LABELS,
@@ -217,8 +219,6 @@ export function SystemConfigEditor({
   const [triedBranding, setTriedBranding] = useState(false);
   const [submitting, setSubmitting] = useState<'settings' | 'branding' | null>(null);
   const [dismissed, setDismissed] = useState(false);
-  const [openEntry, setOpenEntry] = useState<string | null>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
 
   // A save redirects and remounts this page, so edits are stashed in sessionStorage
   // right before submitting. On return, restore what was not saved: everything after
@@ -261,16 +261,6 @@ export function SystemConfigEditor({
     }
   }
 
-  useEffect(() => {
-    if (!openEntry) return;
-    closeRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpenEntry(null);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [openEntry]);
-
   const changes = useMemo(() => diffDrafts(savedDraft, draft), [savedDraft, draft]);
   const errors = useMemo(() => validateDraft(draft), [draft]);
   const shownErrors: typeof errors = tried
@@ -293,7 +283,6 @@ export function SystemConfigEditor({
 
   function selectTab(next: SystemTab) {
     setTab(next);
-    setOpenEntry(null);
     storeTab(next);
   }
 
@@ -363,7 +352,19 @@ export function SystemConfigEditor({
   const textContrast = contrastRatio(colors.text_color, colors.background_color);
   const buttonCheck = contrastLabel(buttonContrast);
   const textCheck = contrastLabel(textContrast);
-  const selectedEntry = history.find((entry) => entry.id === openEntry) ?? null;
+  const historyZone = draft.timezone || settings.timezone || 'UTC';
+  const historyRows = history.map((entry) => ({
+    id: entry.id,
+    createdAt: entry.created_at,
+    when: stamp(entry.created_at, historyZone),
+    action: entry.action,
+    detail: summarizeHistory(entry),
+    actorId: entry.actor_id,
+    actorLabel: !entry.actor_id ? 'System' : entry.actor_id === currentUserId ? 'You' : `${entry.actor_id.slice(0, 8)}…`,
+    resourceType: entry.resource_type,
+    resourceId: entry.resource_id,
+    metadata: formatMetadata(entry.metadata),
+  }));
   const assetByKey = new Map(assets.map((asset) => [asset.asset_key, asset]));
   const brandingStatus = brandingDirty ? 'Unsaved color changes' : branding.status === 'published' ? 'Published' : 'Draft';
   const brandingTone = brandingDirty || branding.status !== 'published' ? 'warn' : 'ok';
@@ -846,38 +847,14 @@ export function SystemConfigEditor({
 
           {/* History */}
           <div role="tabpanel" id="sys-panel-history" aria-labelledby="sys-tab-history" hidden={tab !== 'history'} className={styles.panel}>
-            <Card title="Change history" note={`Audit log · ${draft.timezone || 'UTC'} · select a row for details`}>
-              {history.length ? (
-                <div className={styles.historyTable}>
-                  <div className={styles.historyHead} aria-hidden="true">
-                    <span>When</span>
-                    <span>Action</span>
-                    <span>Changed</span>
-                    <span>By</span>
-                  </div>
-                  <ul className={styles.historyList}>
-                    {history.map((entry) => (
-                      <li key={entry.id}>
-                        <button
-                          type="button"
-                          className={cls(styles.historyRow, openEntry === entry.id && styles.historyRowActive)}
-                          onClick={() => setOpenEntry(entry.id)}
-                          aria-haspopup="dialog"
-                        >
-                          <span className={styles.muted}>{stamp(entry.created_at, settings.timezone)}</span>
-                          <span className={styles.historyAction}>{entry.action}</span>
-                          <span className={styles.ellipsis}>{summarizeHistory(entry)}</span>
-                          <span className={styles.muted}>
-                            {entry.actor_id ? (entry.actor_id === currentUserId ? 'You' : entry.actor_id.slice(0, 8)) : 'System'}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : (
-                <p className={styles.muted}>No recorded changes yet. Saves to settings and branding appear here.</p>
-              )}
+            <Card title="Change history" note={`Audit log · ${historyZone} · select a row for details`}>
+              <ActivityLogTable
+                entries={historyRows}
+                timeZone={historyZone}
+                caption="Change history"
+                emptyMessage="No recorded changes yet. Saves to settings and branding appear here."
+                footnote="Entries are read-only. To roll back, copy values into the form and save — that creates a new version."
+              />
             </Card>
           </div>
         </div>
@@ -997,48 +974,6 @@ export function SystemConfigEditor({
         </div>
       </div>
 
-      {selectedEntry ? (
-        <>
-          <div className={styles.scrim} onClick={() => setOpenEntry(null)} aria-hidden="true" />
-          <aside className={styles.drawer} role="dialog" aria-modal="true" aria-labelledby="sys-drawer-title">
-            <div className={styles.drawerHead}>
-              <div className={styles.drawerTitleWrap}>
-                <span className={styles.chipLabel}>Change · {stamp(selectedEntry.created_at, settings.timezone)}</span>
-                <h2 className={styles.drawerTitle} id="sys-drawer-title">
-                  {selectedEntry.action}
-                </h2>
-                <span className={styles.muted}>
-                  by{' '}
-                  {selectedEntry.actor_id
-                    ? selectedEntry.actor_id === currentUserId
-                      ? 'you'
-                      : selectedEntry.actor_id
-                    : 'system'}{' '}
-                  · resource {selectedEntry.resource_type}/{selectedEntry.resource_id ?? '—'}
-                </span>
-              </div>
-              <button ref={closeRef} type="button" className={styles.btnOutline} onClick={() => setOpenEntry(null)}>
-                Close
-              </button>
-            </div>
-            {Object.keys(selectedEntry.metadata).length ? (
-              <dl className={styles.metaList}>
-                {Object.entries(selectedEntry.metadata).map(([key, value]) => (
-                  <div key={key} className={styles.metaRow}>
-                    <dt className={styles.code}>{key}</dt>
-                    <dd>{Array.isArray(value) ? value.map(String).join(', ') : typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value)}</dd>
-                  </div>
-                ))}
-              </dl>
-            ) : (
-              <p className={styles.muted}>No field details recorded.</p>
-            )}
-            <span className={styles.muted}>
-              Entries are read-only. To roll back, copy values into the form and save — that creates a new version.
-            </span>
-          </aside>
-        </>
-      ) : null}
     </>
   );
 }

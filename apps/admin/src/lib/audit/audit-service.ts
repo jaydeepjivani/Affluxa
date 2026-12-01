@@ -271,3 +271,21 @@ export async function listAuditLogs(options?: {
     },
   };
 }
+
+/** Every matching audit row, newest first, up to `maxPages` pages of 100. */
+export async function listAuditLogsAll(
+  options?: Omit<NonNullable<Parameters<typeof listAuditLogs>[0]>, 'page' | 'pageSize'>,
+  maxPages = 4,
+): Promise<ServiceResult<AuditExplorerRecord[]>> {
+  const items: AuditExplorerRecord[] = [];
+  for (let page = 1; page <= maxPages; page += 1) {
+    const result = await listAuditLogs({ ...options, page: String(page), pageSize: '100' });
+    if (!result.ok) {
+      if (page === 1) return result;
+      break;
+    }
+    items.push(...result.value.items);
+    if (page >= result.value.totalPages) break;
+  }
+  return { ok: true, value: items };
+}

@@ -1,0 +1,147 @@
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 4px 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--p-line-strong);
+  background: var(--p-bg);
+}
+
+.box > span {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--p-mute);
+  white-space: nowrap;
+}
+
+.box input,
+.box select,
+.box :global(.afx-datetime-trigger) {
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--p-ink);
+  padding: 9px 6px;
+  font: inherit;
+  font-size: 13.5px;
+  outline: none;
+}
+
+.box input[type='search'] {
+  width: 180px;
+}
+
+.box select {
+  max-width: 180px;
+}
+
+.box:focus-within {
+  border-color: var(--p-acc);
+}
+
+.sortBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sortMark {
+  font-size: 10px;
+  opacity: 0.7;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--p-mute);
+}
+
+.diff {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.diff th,
+.diff td {
+  padding: 7px 6px;
+  border-top: 1px solid var(--p-line);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.diff th {
+  border-top: 0;
+  font-size: 11.5px;
+  color: var(--p-mute);
+}
+
+.pre {
+  margin: 0;
+  max-height: 280px;
+  overflow: auto;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--p-bg);
+  font-family: var(--font-mono-stack);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.pager button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+@media (max-width: 760px) {
+  .filters > * {
+    flex: 1 1 100%;
+  }
+
+  .box input,
+  .box select,
+  .box input[type='search'],
+  .box :global(.afx-datetime-trigger) {
+    flex: 1;
+    width: auto;
+    max-width: none;
+    font-size: 16px;
+  }
+}

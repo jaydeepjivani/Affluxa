@@ -11,6 +11,7 @@ import {
   loadAffiliateActivity,
   type AffiliateActivity,
 } from '@/lib/affiliates/affiliate-view';
+import { ActivityLogTable } from '@/components/activity-log-table';
 import { AffiliateForm } from '@/components/affiliate-form';
 import { AffiliateStatusActions } from '@/components/affiliate-status-actions';
 import { StatusPill } from '@/components/affiliates-table';
@@ -218,19 +219,7 @@ export function AffiliateDetailScreen({
                 </h2>
                 <span className={styles.cardNote}>from audit log · {locale.timezone}</span>
               </div>
-              {activity.length ? (
-                <ul className={styles.list}>
-                  {activity.map((entry: AffiliateActivity) => (
-                    <li key={entry.id} className={styles.activityRow}>
-                      <span className={styles.muted}>{entry.when}</span>
-                      <span className={styles.activityAction}>{entry.action}</span>
-                      <span className={styles.ellipsis}>{entry.detail}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className={styles.note}>No recorded changes yet.</p>
-              )}
+              <ActivityLogTable entries={activity} timeZone={locale.timezone} caption="Recent activity" />
             </section>
           </div>
 

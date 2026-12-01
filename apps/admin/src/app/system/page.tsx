@@ -7,7 +7,7 @@ import {
   type SystemSettings,
 } from '@affluxa/shared';
 import { requirePermission } from '@/lib/auth/authorize';
-import { listAuditLogs } from '@/lib/audit/audit-service';
+import { listAuditLogsAll } from '@/lib/audit/audit-service';
 import { getBrandingTheme } from '@/lib/system/branding-admin';
 import { getSystemSettings } from '@/lib/system/settings-service';
 import type { SystemAssetView, SystemHistoryEntry } from '@/lib/system/system-config-view';
@@ -41,15 +41,13 @@ async function getSystemAssets(): Promise<SystemAssetView[]> {
   }
 }
 
-/** Recent audit entries for settings, branding and assets, newest first. */
+/** Audit entries for settings, branding and assets, newest first. */
 async function getSystemHistory(): Promise<SystemHistoryEntry[]> {
   const results = await Promise.all(
-    HISTORY_RESOURCES.map((resource_type) =>
-      listAuditLogs({ resource_type, pageSize: '15' }).catch(() => null),
-    ),
+    HISTORY_RESOURCES.map((resource_type) => listAuditLogsAll({ resource_type }).catch(() => null)),
   );
   return results
-    .flatMap((result) => (result && result.ok ? result.value.items : []))
+    .flatMap((result) => (result && result.ok ? result.value : []))
     .map((item) => ({
       id: item.id,
       action: item.action,
@@ -59,8 +57,7 @@ async function getSystemHistory(): Promise<SystemHistoryEntry[]> {
       metadata: item.metadata,
       created_at: item.created_at,
     }))
-    .sort((a, b) => b.created_at.localeCompare(a.created_at))
-    .slice(0, 25);
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
 export default async function SystemPage({

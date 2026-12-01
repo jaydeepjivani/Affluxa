@@ -6,11 +6,13 @@ import styles from '@/app/clear-ui.module.css';
 import local from '@/app/assignments/assignments.module.css';
 import type { AssignmentRow } from '@/lib/affiliate-campaigns/assignment-view';
 import type { ActiveRotatorOffer } from '@/lib/rotators/rotator-service';
+import type { ActivityLogEntry } from '@/lib/activity/activity-log';
+import { ActivityLogTable } from './activity-log-table';
 import { AssignmentPartnerLinks } from './assignment-partner-links';
 import { AssignmentStatusButton } from './assignment-status-button';
 import { DeleteRecordButton } from './delete-record-button';
 
-export type AssignmentHistoryEntry = { id: string; when: string; action: string; detail: string };
+export type AssignmentHistoryEntry = ActivityLogEntry;
 
 function Pill({ status }: { status: string }) {
   const tone = status === 'active' ? 'tone-active' : status === 'suspended' || status === 'paused' ? 'tone-suspended' : 'tone-inactive';
@@ -31,6 +33,7 @@ export function AssignmentsTable({
   history,
   offers = [],
   origin = '',
+  timeZone = 'UTC',
 }: {
   rows: AssignmentRow[];
   statusAction: (formData: FormData) => Promise<void>;
@@ -40,6 +43,8 @@ export function AssignmentsTable({
   offers?: ActiveRotatorOffer[];
   /** Public origin without a trailing slash. */
   origin?: string;
+  /** Platform timezone for the history from/to filters. */
+  timeZone?: string;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -253,21 +258,13 @@ export function AssignmentsTable({
             {history ? (
               <div>
                 <span className={styles.eyebrow}>History · audit log</span>
-                {(history[selected.id] ?? []).length ? (
-                  <ul className={styles.list}>
-                    {history[selected.id].map((entry) => (
-                      <li key={entry.id} className={local.historyRow}>
-                        <span className={styles.muted}>{entry.when}</span>
-                        <span>
-                          <span className={styles.activityAction}>{entry.action}</span>
-                          <span className={`${styles.sub} ${local.block}`}>{entry.detail}</span>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className={styles.note}>No changes in the recent audit history.</p>
-                )}
+                <ActivityLogTable
+                  key={selected.id}
+                  entries={history[selected.id] ?? []}
+                  timeZone={timeZone}
+                  caption="Assignment history"
+                  emptyMessage="No changes in the recent audit history."
+                />
               </div>
             ) : null}
             <div className={styles.drawerActions}>

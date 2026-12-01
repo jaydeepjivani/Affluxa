@@ -87,6 +87,10 @@ describe('affiliate detail', () => {
     expect(html).toContain('Send invitation');
     expect(html).toContain('Solar NL');
     expect(html).toContain('affiliate.update');
+    expect(html).toContain('aria-label="From"');
+    expect(html).toContain('aria-label="To"');
+    expect(html).toContain('10 / page');
+    expect(html).toContain('Showing 1–1 of 1');
     expect(html).toContain('href="/affiliates"');
   });
 
