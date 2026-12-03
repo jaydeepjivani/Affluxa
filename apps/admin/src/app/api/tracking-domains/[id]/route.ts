@@ -27,7 +27,7 @@ export async function PATCH(request: Request, { params }: Params) {
   try {
     const profile = await requirePermission('campaigns.manage');
     const { id } = await params;
-    const body = (await request.json()) as { label?: string; is_default?: boolean };
+    const body = (await request.json()) as { label?: string; is_default?: boolean; cname_target?: string };
     const result = await updateTrackingDomain(id, body, profile.id);
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status ?? 400 });
     return NextResponse.json({ data: result.value });

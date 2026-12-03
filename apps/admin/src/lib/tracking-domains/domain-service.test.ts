@@ -13,7 +13,7 @@ import {
   createTrackingDomain,
   verifyTrackingDomain,
 } from './domain-service';
-import { memorySetAssignment, resetTrackingDomainMemory } from './domain-store';
+import { memorySaveDomain, memorySetAssignment, resetTrackingDomainMemory } from './domain-store';
 
 const ACTOR = '11111111-1111-4111-8111-111111111111';
 const AFFILIATE = '22222222-2222-4222-8222-222222222222';
@@ -131,6 +131,27 @@ describe('tracking domains', () => {
     const blocked = await deleteRecord('tracking-domains', created.value.id, { id: ACTOR, role: 'admin', affiliate_id: null });
     expect(blocked.ok).toBe(false);
     if (!blocked.ok) expect(blocked.status).toBe(409);
+  });
+
+  it('replaces a placeholder CNAME target with the stable Vercel alias', async () => {
+    const previous = process.env.AFFLUXA_TRACKING_CNAME_TARGET;
+    delete process.env.AFFLUXA_TRACKING_CNAME_TARGET;
+    try {
+      const created = await createTrackingDomain({ hostname: 'go.remodelling.homes' }, ACTOR);
+      if (!created.ok) throw new Error(created.error);
+      memorySaveDomain({ ...created.value, cname_target: 'your_vercel_domain' });
+      const ready = await verifyTrackingDomain(created.value.id, ACTOR, {
+        ...passingProbes,
+        cname: async () => ['affluxa-admin.vercel.app'],
+      });
+      expect(ready.ok).toBe(true);
+      if (!ready.ok) return;
+      expect(ready.value.cname_target).toBe('affluxa-admin.vercel.app');
+      expect(ready.value.check_report?.steps.find((step) => step.id === 'cname')?.status).toBe('pass');
+    } finally {
+      if (previous == null) delete process.env.AFFLUXA_TRACKING_CNAME_TARGET;
+      else process.env.AFFLUXA_TRACKING_CNAME_TARGET = previous;
+    }
   });
 
   it('shows the domain list and the live verify control', async () => {

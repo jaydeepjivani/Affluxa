@@ -33,7 +33,11 @@ export async function updateTrackingDomainAction(formData: FormData) {
   const id = formString(formData, 'id');
   const result = await updateTrackingDomain(
     id,
-    { label: formString(formData, 'label'), is_default: formData.get('is_default') === 'on' },
+    {
+      label: formString(formData, 'label'),
+      is_default: formData.get('is_default') === 'on',
+      cname_target: formString(formData, 'cname_target'),
+    },
     profile.id,
   );
   if (!result.ok) redirect(`/tracking-domains/${id}?error=${encodeURIComponent(result.error)}`);

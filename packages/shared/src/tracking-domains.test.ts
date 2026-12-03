@@ -5,6 +5,7 @@ import {
   evaluateDomainChecks,
   summarizeAffiliateClicks,
   summarizeDomainClicks,
+  chooseCnameTarget,
   trackingHostGate,
   trackingVerificationName,
   validateTrackingHostname,
@@ -21,6 +22,27 @@ describe('tracking hostnames', () => {
     expect(validateTrackingHostname('Go.Brand.com')).toEqual({ ok: true, hostname: 'go.brand.com' });
     expect(validateTrackingHostname('brand.com').ok).toBe(false);
     expect(validateTrackingHostname('https://go.brand.com/r').ok).toBe(false);
+  });
+
+  it('uses the stable Vercel domain instead of a placeholder or a deployment URL', () => {
+    expect(
+      chooseCnameTarget({
+        stored: 'your_vercel_domain',
+        observed: ['affluxa-admin.vercel.app'],
+        env: {
+          AFFLUXA_TRACKING_CNAME_TARGET: 'your_vercel_domain',
+          VERCEL_URL: 'affluxa-admin-mkbag4yy1-ad-media.vercel.app',
+          VERCEL_PROJECT_PRODUCTION_URL: 'leads.adafftech.com',
+        },
+      }),
+    ).toBe('affluxa-admin.vercel.app');
+    expect(
+      chooseCnameTarget({
+        stored: 'affluxa-admin.vercel.app',
+        observed: ['other.vercel.app'],
+        env: {},
+      }),
+    ).toBe('affluxa-admin.vercel.app');
   });
 
   it('puts the TXT record beside the CNAME name so the zone stays valid', () => {
