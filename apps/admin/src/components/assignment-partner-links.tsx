@@ -20,12 +20,15 @@ export function AssignmentPartnerLinks({
   campaignId,
   offers,
   origin,
+  trackingHost = '',
 }: {
   affiliateId: string;
   campaignId: string;
   offers: ActiveRotatorOffer[];
-  /** Public origin without a trailing slash. Empty uses a path and copies with the current host. */
+  /** Public origin without a trailing slash. Used when the campaign has no tracking domain. */
   origin: string;
+  /** Assigned tracking hostname. Empty falls back to origin. */
+  trackingHost?: string;
 }) {
   const mine = offers.filter((offer) => offer.campaign_id === campaignId && offer.slug);
 
@@ -41,7 +44,7 @@ export function AssignmentPartnerLinks({
       ) : (
         mine.map((offer) => {
           const path = partnerRotatorPath(offer.slug, affiliateId, campaignId);
-          const href = origin ? `${origin}${path}` : path;
+          const href = trackingHost ? `https://${trackingHost}${path}` : origin ? `${origin}${path}` : path;
           return (
             <div key={offer.id} className={local.partnerLink}>
               <b className={ui.ellipsis}>{offer.name}</b>

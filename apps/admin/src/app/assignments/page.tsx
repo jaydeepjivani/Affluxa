@@ -19,6 +19,7 @@ import { AssignmentsTable, type AssignmentHistoryEntry } from '@/components/assi
 import ui from '../clear-ui.module.css';
 import styles from './assignments.module.css';
 import { resolveAffiliateLinkOrigin } from '@/lib/affiliate-portal/own-links';
+import { activeTrackingHostsByCampaign } from '@/lib/tracking-domains/domain-service';
 import { listActiveRotatorOffers, type ActiveRotatorOffer } from '@/lib/rotators/rotator-service';
 import { setAssignmentStatusAction } from './actions';
 
@@ -107,6 +108,7 @@ export default async function AssignmentsPage({
   const knownCampaigns = refs.campaigns.ok ? refs.campaigns.value : [];
   const referenced = [...(result.ok ? result.value : []), ...(allStatuses?.ok ? allStatuses.value : [])].map((row) => row.campaign_id);
   const campaigns = await loadMissingCampaignRefs(knownCampaigns, referenced);
+  const trackingHosts = await activeTrackingHostsByCampaign(referenced).catch(() => ({}));
 
   return (
     <AssignmentsListScreen
@@ -122,6 +124,7 @@ export default async function AssignmentsPage({
       history={history}
       offers={offers}
       origin={origin}
+      trackingHosts={trackingHosts}
     />
   );
 }
@@ -139,6 +142,7 @@ export function AssignmentsListScreen({
   history,
   offers = [],
   origin = '',
+  trackingHosts = {},
 }: {
   user: { name: string; detail?: string };
   brand: string;
@@ -153,6 +157,7 @@ export function AssignmentsListScreen({
   history: Record<string, AssignmentHistoryEntry[]> | null;
   offers?: ActiveRotatorOffer[];
   origin?: string;
+  trackingHosts?: Record<string, string>;
 }) {
   const formatDate = (iso: string) => formatAffiliateDate(iso, timezone);
   const rows = result.ok ? buildAssignmentRows(result.value, affiliates, campaigns, formatDate) : [];
@@ -348,7 +353,7 @@ export function AssignmentsListScreen({
             )
           ) : (
             <>
-              <AssignmentsTable rows={page.items} statusAction={setAssignmentStatusAction} history={history} offers={offers} origin={origin} timeZone={timezone} />
+              <AssignmentsTable rows={page.items} statusAction={setAssignmentStatusAction} history={history} offers={offers} origin={origin} trackingHosts={trackingHosts} timeZone={timezone} />
               <div className={`${ui.pagination} ${styles.footRow}`}>
                 <PaginationBar
                   page={page.page}

@@ -22,6 +22,21 @@ describe('AssignmentPartnerLinks', () => {
     expect(html).toContain('Copy link');
     expect(html).toContain('aria-label="Copy partner link for RH-Roofing-JJ"');
     expect(html).not.toContain('click_id=');
+    expect(html).toContain('https://admin.example.com/r/rh-roofing-jj?');
+  });
+
+  it('uses the campaign tracking domain when one is assigned', () => {
+    const html = renderToStaticMarkup(
+      createElement(AssignmentPartnerLinks, {
+        affiliateId: AFF,
+        campaignId: CAMP,
+        origin: 'https://YOUR_VERCEL_DOMAIN',
+        trackingHost: 'go.remodelling.homes',
+        offers: [{ id: 'r1', name: 'RH-Roofing-JJ', slug: 'rh-roofing-jj', campaign_id: CAMP }],
+      }),
+    );
+    expect(html).toContain('https://go.remodelling.homes/r/rh-roofing-jj?');
+    expect(html).not.toContain('YOUR_VERCEL_DOMAIN');
   });
 
   it('explains when the campaign has no active rotator', () => {

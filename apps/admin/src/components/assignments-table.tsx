@@ -33,6 +33,7 @@ export function AssignmentsTable({
   history,
   offers = [],
   origin = '',
+  trackingHosts = {},
   timeZone = 'UTC',
 }: {
   rows: AssignmentRow[];
@@ -41,8 +42,10 @@ export function AssignmentsTable({
   history: Record<string, AssignmentHistoryEntry[]> | null;
   /** Active rotators attached to campaigns, used to build the partner link. */
   offers?: ActiveRotatorOffer[];
-  /** Public origin without a trailing slash. */
+  /** Public origin without a trailing slash. Used when a campaign has no tracking domain. */
   origin?: string;
+  /** Assigned tracking hostnames keyed by campaign id. */
+  trackingHosts?: Record<string, string>;
   /** Platform timezone for the history from/to filters. */
   timeZone?: string;
 }) {
@@ -242,7 +245,13 @@ export function AssignmentsTable({
                 <b>{selected.effectiveLabel}</b>
               </div>
             </div>
-            <AssignmentPartnerLinks affiliateId={selected.affiliate_id} campaignId={selected.campaign_id} offers={offers} origin={origin} />
+            <AssignmentPartnerLinks
+              affiliateId={selected.affiliate_id}
+              campaignId={selected.campaign_id}
+              offers={offers}
+              origin={origin}
+              trackingHost={trackingHosts[selected.campaign_id] ?? ''}
+            />
             <dl className={styles.kv}>
               <dt>Override</dt>
               <dd>{selected.overrideLabel}</dd>

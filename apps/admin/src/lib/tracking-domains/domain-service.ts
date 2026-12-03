@@ -350,6 +350,38 @@ function embedDomain(value: unknown): CampaignDomainBinding {
   };
 }
 
+/** Hostnames of tracking domains selected on campaigns. Disabled and deleted domains are omitted. */
+export async function activeTrackingHostsByCampaign(campaignIds: readonly string[]): Promise<Record<string, string>> {
+  const ids = [...new Set(campaignIds.filter(Boolean))];
+  if (ids.length === 0) return {};
+  const hosts: Record<string, string> = {};
+  const usable = (domain: CampaignDomainBinding) =>
+    domain && domain.status !== 'disabled' && domain.hostname ? domain.hostname : '';
+  if (useMemory()) {
+    for (const id of ids) {
+      const host = usable(await campaignDomainBinding(id));
+      if (host) hosts[id] = host;
+    }
+    return hosts;
+  }
+  try {
+    const supabase = createServiceClient();
+    const { data, error } = await supabase
+      .from('campaigns')
+      .select('id, tracking_domains(hostname, status, deleted_at)')
+      .in('id', ids)
+      .is('deleted_at', null);
+    if (error || !data) return {};
+    for (const row of data) {
+      const host = usable(embedDomain((row as { tracking_domains?: unknown }).tracking_domains));
+      if (host) hosts[String((row as { id: string }).id)] = host;
+    }
+    return hosts;
+  } catch {
+    return {};
+  }
+}
+
 export async function campaignDomainBinding(campaignId: string | null | undefined): Promise<CampaignDomainBinding> {
   if (!campaignId) return null;
   if (useMemory()) {
