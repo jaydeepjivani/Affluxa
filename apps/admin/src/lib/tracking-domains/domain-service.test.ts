@@ -9,6 +9,7 @@ import { generateTrackingLink } from '@/lib/tracking/tracking-link-service';
 import { TrackingDomainsScreen } from '@/app/tracking-domains/page';
 import { domainClickBreakdown } from './click-stats';
 import {
+  activeTrackingHostsByCampaign,
   bindCampaignDomainForTests,
   createTrackingDomain,
   verifyTrackingDomain,
@@ -131,6 +132,15 @@ describe('tracking domains', () => {
     const blocked = await deleteRecord('tracking-domains', created.value.id, { id: ACTOR, role: 'admin', affiliate_id: null });
     expect(blocked.ok).toBe(false);
     if (!blocked.ok) expect(blocked.status).toBe(409);
+  });
+
+  it('returns the assigned tracking host and omits campaigns without one', async () => {
+    const created = await createTrackingDomain({ hostname: 'go.brand.com' }, ACTOR);
+    if (!created.ok) throw new Error(created.error);
+    bindCampaignDomainForTests(CAMPAIGN, created.value.id, 'solar');
+    await expect(activeTrackingHostsByCampaign([CAMPAIGN, '44444444-4444-4444-8444-444444444444'])).resolves.toEqual({
+      [CAMPAIGN]: 'go.brand.com',
+    });
   });
 
   it('replaces a placeholder CNAME target with the stable Vercel alias', async () => {
