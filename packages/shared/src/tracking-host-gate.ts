@@ -32,11 +32,51 @@ export function appHostsFromEnv(env: Record<string, string | undefined>): string
   return hosts;
 }
 
+/** A real DNS hostname. Placeholders such as your_vercel_domain are rejected. */
+export function usableCnameTarget(value: string | null | undefined): string {
+  const host = normalizeHost(value);
+  if (!host || !host.includes('.') || host.includes('_')) return '';
+  return host;
+}
+
+function deploymentHosts(env: Record<string, string | undefined>): Set<string> {
+  return new Set(
+    [env.VERCEL_URL, env.VERCEL_BRANCH_URL].map((value) => normalizeHost(value)).filter(Boolean),
+  );
+}
+
+/**
+ * Stable host a tracking CNAME should point at.
+ * Skips the per-deployment Vercel URL. That URL changes on every deploy.
+ */
 export function trackingCnameTarget(env: Record<string, string | undefined>): string {
-  const explicit = env.AFFLUXA_TRACKING_CNAME_TARGET?.trim().toLowerCase().replace(/\.$/, '');
+  const explicit = usableCnameTarget(env.AFFLUXA_TRACKING_CNAME_TARGET);
   if (explicit) return explicit;
-  const hosts = appHostsFromEnv(env);
-  return hosts[0] || 'track.affluxa.app';
+  const deployment = deploymentHosts(env);
+  const hosts = appHostsFromEnv(env).map((host) => usableCnameTarget(host)).filter((host) => host && !deployment.has(host));
+  const projectAlias = hosts.find((host) => host.endsWith('.vercel.app'));
+  return projectAlias || hosts[0] || 'track.affluxa.app';
+}
+
+/**
+ * Pick the host Check and verify should expect.
+ * A placeholder saved on the domain is replaced by the stable *.vercel.app alias DNS already returns.
+ */
+export function chooseCnameTarget(input: {
+  stored: string | null | undefined;
+  observed: readonly string[];
+  env: Record<string, string | undefined>;
+}): string {
+  const explicit = usableCnameTarget(input.env.AFFLUXA_TRACKING_CNAME_TARGET);
+  if (explicit) return explicit;
+  const stored = usableCnameTarget(input.stored);
+  if (stored) return stored;
+  const deployment = deploymentHosts(input.env);
+  const alias = input.observed
+    .map((value) => usableCnameTarget(value))
+    .find((host) => host.endsWith('.vercel.app') && !deployment.has(host));
+  if (alias) return alias;
+  return trackingCnameTarget(input.env);
 }
 
 /**

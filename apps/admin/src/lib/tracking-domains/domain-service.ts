@@ -3,8 +3,10 @@ import {
   campaignTrackingBase,
   decideClickHost,
   evaluateDomainChecks,
+  chooseCnameTarget,
   trackingCnameTarget,
   trackingVerificationName,
+  usableCnameTarget,
   validateTrackingHostname,
   type CampaignDomainBinding,
   type DomainCheckReport,
@@ -180,15 +182,22 @@ export async function createTrackingDomain(
 
 export async function updateTrackingDomain(
   id: string,
-  input: { label?: string; is_default?: boolean },
+  input: { label?: string; is_default?: boolean; cname_target?: string },
   actorId: string,
 ): Promise<ServiceResult<TrackingDomainRecord>> {
   const existing = await getTrackingDomain(id);
   if (!existing.ok) return existing;
+  let cnameTarget = existing.value.cname_target;
+  if (input.cname_target != null) {
+    const parsed = usableCnameTarget(input.cname_target);
+    if (!parsed) return { ok: false, error: 'CNAME target must be a hostname such as affluxa-admin.vercel.app.', status: 400 };
+    cnameTarget = parsed;
+  }
   const next: TrackingDomainRecord = {
     ...existing.value,
     label: input.label == null ? existing.value.label : String(input.label).trim().slice(0, 200),
     is_default: input.is_default == null ? existing.value.is_default : Boolean(input.is_default),
+    cname_target: cnameTarget,
     updated_at: new Date().toISOString(),
   };
   if (useMemory()) {
@@ -201,7 +210,7 @@ export async function updateTrackingDomain(
     }
     const { data, error } = await supabase
       .from('tracking_domains')
-      .update({ label: next.label, is_default: next.is_default })
+      .update({ label: next.label, is_default: next.is_default, cname_target: next.cname_target })
       .eq('id', id)
       .is('deleted_at', null)
       .select(SELECT_COLS)
@@ -255,12 +264,17 @@ export async function verifyTrackingDomain(
   const reachable = tls.status === 'pass'
     ? await probes.reachable(existing.value.hostname)
     : { status: 'skipped' as const, detail: 'Skipped until TLS succeeds.' };
+  const cnameTarget = chooseCnameTarget({
+    stored: existing.value.cname_target,
+    observed: cnames,
+    env: process.env,
+  });
   const evaluated = evaluateDomainChecks({
     hostnameOk: hostname.ok,
     hostnameDetail: hostname.ok ? hostname.hostname : hostname.error,
     cnames,
     txtValues,
-    cnameTarget: existing.value.cname_target,
+    cnameTarget,
     verificationToken: existing.value.verification_token,
     verificationName: trackingVerificationName(existing.value.hostname),
     tls,
@@ -276,6 +290,7 @@ export async function verifyTrackingDomain(
   const next: TrackingDomainRecord = {
     ...existing.value,
     status,
+    cname_target: cnameTarget || existing.value.cname_target,
     verified_at: report.ready ? checked_at : existing.value.verified_at,
     last_checked_at: checked_at,
     last_error: report.ready ? null : failed.join(', '),
@@ -289,6 +304,7 @@ export async function verifyTrackingDomain(
       .from('tracking_domains')
       .update({
         status: next.status,
+        cname_target: next.cname_target,
         verified_at: next.verified_at,
         last_checked_at: next.last_checked_at,
         last_error: next.last_error,

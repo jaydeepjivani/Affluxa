@@ -5,8 +5,9 @@ import { formatAffiliateDateTime, loadAdminLocale } from '@/lib/affiliates/affil
 import { ClearAdminShell } from '@/components/clear-admin-shell';
 import { DeleteRecordButton } from '@/components/delete-record-button';
 import { VerifyDomainButton } from '@/components/verify-domain-button';
-import { trackingVerificationName } from '@affluxa/shared';
+import { chooseCnameTarget, trackingVerificationName, usableCnameTarget } from '@affluxa/shared';
 import { getTrackingDomain } from '@/lib/tracking-domains/domain-service';
+import { lookupCname } from '@/lib/tracking-domains/domain-probes';
 import ui from '../../clear-ui.module.css';
 import { disableTrackingDomainAction, updateTrackingDomainAction } from '../actions';
 
@@ -41,6 +42,13 @@ export default async function TrackingDomainDetailPage({ params, searchParams }:
     );
   }
   const domain = result.value;
+  const observedCnames = await lookupCname(domain.hostname);
+  const cnameTarget = chooseCnameTarget({
+    stored: domain.cname_target,
+    observed: observedCnames,
+    env: process.env,
+  });
+  const placeholderTarget = !usableCnameTarget(domain.cname_target);
   const banner = query.error
     ? { ok: false, title: 'Action failed', text: query.error }
     : query.saved
@@ -79,11 +87,14 @@ export default async function TrackingDomainDetailPage({ params, searchParams }:
           <h2 className={ui.cardTitle}>DNS records</h2>
           <p className={ui.note}>
             Add these as two different names. A CNAME and a TXT on {domain.hostname} together make the zone invalid.
+            {placeholderTarget
+              ? ` ${domain.cname_target} is not a hostname. Point the CNAME at ${cnameTarget}, the stable domain under Vercel → Domains, not the Deployment URL.`
+              : ''}
           </p>
           <dl>
             <dt>CNAME</dt>
             <dd className={ui.mono}>
-              {domain.hostname} → {domain.cname_target}
+              {domain.hostname} → {cnameTarget}
             </dd>
             <dt>TXT</dt>
             <dd className={ui.mono}>
@@ -98,6 +109,10 @@ export default async function TrackingDomainDetailPage({ params, searchParams }:
           <label className={ui.field} htmlFor="td-label">
             Label
             <input id="td-label" name="label" defaultValue={domain.label} maxLength={200} className={ui.input} />
+          </label>
+          <label className={ui.field} htmlFor="td-cname">
+            CNAME target
+            <input id="td-cname" name="cname_target" defaultValue={cnameTarget} className={ui.input} />
           </label>
           <label className={ui.field}>
             <input type="checkbox" name="is_default" defaultChecked={domain.is_default} /> Default domain
