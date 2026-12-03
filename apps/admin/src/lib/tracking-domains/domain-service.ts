@@ -4,6 +4,7 @@ import {
   decideClickHost,
   evaluateDomainChecks,
   trackingCnameTarget,
+  trackingVerificationName,
   validateTrackingHostname,
   type CampaignDomainBinding,
   type DomainCheckReport,
@@ -261,6 +262,7 @@ export async function verifyTrackingDomain(
     txtValues,
     cnameTarget: existing.value.cname_target,
     verificationToken: existing.value.verification_token,
+    verificationName: trackingVerificationName(existing.value.hostname),
     tls,
     reachable,
   });

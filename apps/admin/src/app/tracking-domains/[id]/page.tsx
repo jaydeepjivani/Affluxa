@@ -5,6 +5,7 @@ import { formatAffiliateDateTime, loadAdminLocale } from '@/lib/affiliates/affil
 import { ClearAdminShell } from '@/components/clear-admin-shell';
 import { DeleteRecordButton } from '@/components/delete-record-button';
 import { VerifyDomainButton } from '@/components/verify-domain-button';
+import { trackingVerificationName } from '@affluxa/shared';
 import { getTrackingDomain } from '@/lib/tracking-domains/domain-service';
 import ui from '../../clear-ui.module.css';
 import { disableTrackingDomainAction, updateTrackingDomainAction } from '../actions';
@@ -76,7 +77,9 @@ export default async function TrackingDomainDetailPage({ params, searchParams }:
         ) : null}
         <section className={ui.card}>
           <h2 className={ui.cardTitle}>DNS records</h2>
-          <p className={ui.note}>At your DNS host, publish both records, then run Check and verify.</p>
+          <p className={ui.note}>
+            Add these as two different names. A CNAME and a TXT on {domain.hostname} together make the zone invalid.
+          </p>
           <dl>
             <dt>CNAME</dt>
             <dd className={ui.mono}>
@@ -84,7 +87,7 @@ export default async function TrackingDomainDetailPage({ params, searchParams }:
             </dd>
             <dt>TXT</dt>
             <dd className={ui.mono}>
-              {domain.hostname} → {domain.verification_token}
+              {trackingVerificationName(domain.hostname)} → {domain.verification_token}
             </dd>
           </dl>
           <p className={ui.sub}>Last check {domain.last_checked_at ? formatAffiliateDateTime(domain.last_checked_at, locale.timezone) : 'never'} · {locale.timezone}</p>

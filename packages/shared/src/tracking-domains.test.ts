@@ -6,6 +6,7 @@ import {
   summarizeAffiliateClicks,
   summarizeDomainClicks,
   trackingHostGate,
+  trackingVerificationName,
   validateTrackingHostname,
 } from './tracking-domains';
 
@@ -22,6 +23,11 @@ describe('tracking hostnames', () => {
     expect(validateTrackingHostname('https://go.brand.com/r').ok).toBe(false);
   });
 
+  it('puts the TXT record beside the CNAME name so the zone stays valid', () => {
+    expect(trackingVerificationName('go.remodelling.homes')).toBe('go._affluxa-verify.remodelling.homes');
+    expect(trackingVerificationName('Go.Brand.com')).toBe('go._affluxa-verify.brand.com');
+  });
+
   it('builds the rotator base on the assigned domain', () => {
     expect(campaignTrackingBase('go.brand.com', 'solar')).toBe('https://go.brand.com/r/solar');
     expect(campaignTrackingBase('go.brand.com', null)).toBe('https://go.brand.com');
@@ -36,6 +42,7 @@ describe('domain verification checklist', () => {
     txtValues: ['afx_token'],
     cnameTarget: 'track.affluxa.app',
     verificationToken: 'afx_token',
+    verificationName: 'go._affluxa-verify.brand.com',
     tls: { status: 'pass' as const, detail: 'Certificate matches go.brand.com.' },
     reachable: { status: 'pass' as const, detail: 'Host answered the click route.' },
   };
