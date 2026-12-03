@@ -55,6 +55,18 @@ export function trackingOrigin(hostname: string): string {
   return `https://${hostname}`;
 }
 
+/**
+ * TXT name used to prove the domain. It is a sibling of the tracking name, not the same name.
+ * DNS rejects a zone that has a CNAME and any other record, including TXT, on one hostname.
+ * `go.remodelling.homes` CNAME and `go._affluxa-verify.remodelling.homes` TXT can coexist.
+ */
+export function trackingVerificationName(hostname: string): string {
+  const labels = normalizeHost(hostname).split('.').filter(Boolean);
+  if (labels.length < 2) return `_affluxa-verify.${labels.join('.')}`;
+  const [head, ...rest] = labels;
+  return `${head}._affluxa-verify.${rest.join('.')}`;
+}
+
 /** Public partner URL on the campaign domain. Empty slug means the rotator is not ready yet. */
 export function campaignTrackingBase(hostname: string, rotatorSlug: string | null): string {
   const origin = trackingOrigin(hostname);
@@ -69,6 +81,7 @@ export type DomainObservations = {
   txtValues: string[];
   cnameTarget: string;
   verificationToken: string;
+  verificationName: string;
   tls: { status: DomainCheckStatus; detail: string };
   reachable: { status: DomainCheckStatus; detail: string };
 };
@@ -105,7 +118,9 @@ export function evaluateDomainChecks(obs: DomainObservations): Omit<DomainCheckR
       id: 'txt',
       label: 'TXT',
       status: txtOk ? 'pass' : 'fail',
-      detail: txtOk ? 'Verification token is present.' : 'Verification token was not found in TXT records.',
+      detail: txtOk
+        ? `Verification token is present at ${obs.verificationName}.`
+        : `Add the TXT record at ${obs.verificationName}. A TXT on the CNAME name makes the DNS zone invalid.`,
     },
     { id: 'tls', label: 'TLS', status: obs.tls.status, detail: obs.tls.detail },
     { id: 'reachable', label: 'Reachable', status: obs.reachable.status, detail: obs.reachable.detail },

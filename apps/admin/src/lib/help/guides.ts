@@ -507,7 +507,8 @@ export const GUIDES: readonly Guide[] = [
       },
       {
         title: 'Publish DNS',
-        detail: 'Create the CNAME and TXT records shown on the domain page at your DNS host.',
+        detail:
+          'Add the CNAME on the tracking name and the TXT on the separate name shown on the domain page. Both records on the same name make the DNS zone invalid.',
       },
       {
         title: 'Check and verify',

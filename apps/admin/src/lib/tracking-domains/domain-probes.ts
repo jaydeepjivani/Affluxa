@@ -1,6 +1,6 @@
 import { connect } from 'node:tls';
 import { Resolver } from 'node:dns/promises';
-import { TRACKING_PROBE_SLUG, type DomainCheckStatus } from '@affluxa/shared';
+import { TRACKING_PROBE_SLUG, trackingVerificationName, type DomainCheckStatus } from '@affluxa/shared';
 
 export type DomainProbes = {
   cname: (hostname: string) => Promise<string[]>;
@@ -38,7 +38,7 @@ export async function lookupCname(hostname: string): Promise<string[]> {
 
 export async function lookupTxt(hostname: string): Promise<string[]> {
   try {
-    const rows = await withTimeout(resolver.resolveTxt(hostname), 4000, 'TXT lookup');
+    const rows = await withTimeout(resolver.resolveTxt(trackingVerificationName(hostname)), 4000, 'TXT lookup');
     return rows.map((chunks) => chunks.join(''));
   } catch {
     return [];
