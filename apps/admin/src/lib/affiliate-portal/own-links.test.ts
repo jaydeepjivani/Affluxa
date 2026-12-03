@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assembleAffiliateOwnLinks, shouldLoadLiveAffiliateLinks } from './own-links';
+import { applyCampaignTrackingHosts, assembleAffiliateOwnLinks, shouldLoadLiveAffiliateLinks } from './own-links';
 
 const AFF = '11111111-1111-4111-8111-111111111111';
 const CAMP = '22222222-2222-4222-8222-222222222222';
@@ -27,6 +27,18 @@ describe('assembleAffiliateOwnLinks', () => {
     });
     expect(links.campaigns[0]?.tracking_url.startsWith('https://go.brand.com/r/rh-roofing-jj?')).toBe(true);
     expect(links.rotators[0]?.public_url.startsWith('https://go.brand.com/r/rh-roofing-jj?')).toBe(true);
+  });
+
+  it('keeps the default origin when the campaign has no tracking domain', () => {
+    const rows = applyCampaignTrackingHosts(
+      [{ id: CAMP, tracking_host: null }, { id: 'other', tracking_host: 'stale.example' }],
+      { [CAMP]: '' },
+    );
+    expect(rows[0]?.tracking_host).toBeNull();
+    expect(rows[1]?.tracking_host).toBe('stale.example');
+    const assigned = applyCampaignTrackingHosts(rows, { [CAMP]: 'go.remodelling.homes' });
+    expect(assigned[0]?.tracking_host).toBe('go.remodelling.homes');
+    expect(assigned[1]?.tracking_host).toBe('stale.example');
   });
 
   it('lists an assigned campaign with an empty URL when no rotator is attached', () => {
