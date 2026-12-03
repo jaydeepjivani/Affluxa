@@ -30,7 +30,7 @@ export default async function NewLandingPagePage({
 
   return (
     <NewLandingPageScreen
-      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role }}
+      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role, grants: profile.grants }}
       brand={locale.brand}
       error={params.error}
       campaigns={campaigns}
@@ -44,7 +44,7 @@ export function NewLandingPageScreen({
   error,
   campaigns,
 }: {
-  user: { name: string; detail?: string };
+  user: { name: string; detail?: string; grants?: readonly string[] };
   brand: string;
   error?: string;
   campaigns: Awaited<ReturnType<typeof listCampaigns>>;

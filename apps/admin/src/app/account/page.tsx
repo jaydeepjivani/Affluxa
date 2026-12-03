@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { requireAdminSession } from '@/lib/auth/session';
 import { loadAdminLocale } from '@/lib/affiliates/affiliate-view';
-import { permissionLabel, roleTitle } from '@/lib/employees/employee-service';
+import { expandStoredGrants, moduleGrantLabel, roleTitle } from '@/lib/employees/employee-service';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
 import styles from '../clear-ui.module.css';
 import { updateOwnAccountAction } from './actions';
@@ -26,7 +26,7 @@ export default async function AccountPage({
     <ClearAdminShell
       brand={locale.brand}
       activeHref="/account"
-      user={{ name: profile.display_name || profile.email || profile.id, detail: roleTitle(profile.role) }}
+      user={{ name: profile.display_name || profile.email || profile.id, detail: roleTitle(profile.role), grants: profile.grants }}
       crumbs={[{ label: 'Account' }]}
     >
       <div className={styles.page}>
@@ -79,9 +79,9 @@ export default async function AccountPage({
           {profile.role === 'employee' ? (
             <p className={styles.note}>
               Your modules:{' '}
-              {profile.permissions.length === 0
+              {expandStoredGrants(profile.grants).length === 0
                 ? 'none assigned yet.'
-                : profile.permissions.map((permission) => permissionLabel(permission)).join(', ')}
+                : expandStoredGrants(profile.grants).map((grant) => moduleGrantLabel(grant)).join(', ')}
             </p>
           ) : null}
           <div className={styles.formFoot}>

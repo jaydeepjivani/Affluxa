@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { AdminShell, ErrorState, PageHeader } from '@affluxa/ui';
+import { filterAdminNav } from '@/lib/auth/nav-access';
 import { PlatformLinksView } from '@/components/platform-links-view';
 import { requirePermission } from '@/lib/auth/authorize';
 import {
@@ -18,8 +19,9 @@ export default async function PlatformLinksPage({
 }: {
   searchParams: SearchParams;
 }) {
+  let profile;
   try {
-    await requirePermission('admin.access');
+    profile = await requirePermission('admin.access');
   } catch (error) {
     const message = error instanceof Error ? error.message : 'UNAUTHENTICATED';
     if (message === 'UNAUTHENTICATED' || message === 'PROFILE_REQUIRED') {
@@ -48,7 +50,7 @@ export default async function PlatformLinksPage({
   const counts = countByKind(links);
 
   return (
-    <AdminShell>
+    <AdminShell navGroups={filterAdminNav(profile.grants)} accountHref="/account">
       <PageHeader
         title="Platform links"
         description="Every URL used inside AFFLUXA, grouped by product module. The flag marks a screen (UI) or a route handler (API). Bracket segments such as [id] are route parameters."

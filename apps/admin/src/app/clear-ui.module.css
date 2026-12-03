@@ -233,6 +233,37 @@ a.dismiss:hover {
   grid-column: 1 / -1;
 }
 
+.moduleTree {
+  margin: 20px 0 0;
+  padding: 16px 16px 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.moduleTree ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.moduleTree li ul {
+  margin-left: 22px;
+}
+
+.moduleTree label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-weight: 600;
+}
+
+.moduleTree input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--coral-strong, #c2410c);
+}
+
 .field {
   display: flex;
   flex-direction: column;

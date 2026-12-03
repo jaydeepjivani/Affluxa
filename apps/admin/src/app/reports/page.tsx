@@ -59,7 +59,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
 
   return (
     <ReportsScreen
-      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role }}
+      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role, grants: profile.grants }}
       brand={locale.brand}
       params={params}
       catalog={catalog.value}
@@ -79,7 +79,7 @@ export function ReportsScreen({
   whatsapp,
   finance,
 }: {
-  user: { name: string; detail?: string };
+  user: { name: string; detail?: string; grants?: readonly string[] };
   brand: string;
   params: Params;
   catalog: Catalog;

@@ -40,6 +40,7 @@ async function loadProfile(
         ...(profile as SessionProfile),
         company_name: null,
         permissions: [],
+        grants: [],
       });
     }
   } catch {
@@ -60,6 +61,7 @@ async function loadProfile(
     company_name: null,
     is_active: cached.is_active,
     permissions: [],
+    grants: [],
   });
 }
 

@@ -29,7 +29,7 @@ export default async function TrackingDomainDetailPage({ params, searchParams }:
       <ClearAdminShell
         brand={locale.brand}
         activeHref="/tracking-domains"
-        user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role }}
+        user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role, grants: profile.grants }}
         crumbs={[{ label: 'Tracking domains', href: '/tracking-domains' }, { label: 'Domain' }]}
       >
         <div className={ui.page}>
@@ -61,7 +61,7 @@ export default async function TrackingDomainDetailPage({ params, searchParams }:
     <ClearAdminShell
       brand={locale.brand}
       activeHref="/tracking-domains"
-      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role }}
+      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role, grants: profile.grants }}
       crumbs={[{ label: 'Tracking domains', href: '/tracking-domains' }, { label: domain.hostname }]}
     >
       <div className={ui.page}>

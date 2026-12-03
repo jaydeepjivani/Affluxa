@@ -33,7 +33,7 @@ export default async function NewRotatorPage({
 
   return (
     <NewRotatorScreen
-      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role }}
+      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role, grants: profile.grants }}
       brand={locale.brand}
       error={params.error}
       campaigns={refs && refs.campaigns.ok ? refs.campaigns.value.map(({ id, name, status }) => ({ id, name, status })) : []}
@@ -51,7 +51,7 @@ export function NewRotatorScreen({
   timezones,
   action,
 }: {
-  user: { name: string; detail?: string };
+  user: { name: string; detail?: string; grants?: readonly string[] };
   brand: string;
   error?: string;
   campaigns: Ref[];

@@ -36,7 +36,7 @@ export default async function HelpGuidePage({ params }: { params: Params }) {
   return (
     <AdminShell
       activeHref="/help"
-      navGroups={filterAdminNav(profile.permissions)}
+      navGroups={filterAdminNav(profile.grants)}
       accountHref="/account"
       user={{ name: userName, detail: profile.role }}
       topbar={`Help / ${guide.title}`}

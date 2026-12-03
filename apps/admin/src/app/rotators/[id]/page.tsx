@@ -58,7 +58,7 @@ export default async function RotatorDetailPage({
   const { id } = await params;
   const query = await searchParams;
   const [result, locale] = await Promise.all([getRotator(id), loadAdminLocale()]);
-  const user = { name: profile.display_name || profile.email || profile.id, detail: profile.role };
+  const user = { name: profile.display_name || profile.email || profile.id, detail: profile.role, grants: profile.grants };
   if (!result.ok) {
     return <RotatorDetailScreen user={user} brand={locale.brand} result={result} analytics={null} query={query} />;
   }
@@ -114,7 +114,7 @@ export function RotatorDetailScreen({
   timezones = [],
   actions,
 }: {
-  user: { name: string; detail?: string };
+  user: { name: string; detail?: string; grants?: readonly string[] };
   brand: string;
   result: RotatorResult;
   analytics: AnalyticsResult | null;

@@ -27,7 +27,7 @@ export default async function TrackingDomainsPage() {
   const [result, locale] = await Promise.all([listTrackingDomains(), loadAdminLocale()]);
   return (
     <TrackingDomainsScreen
-      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role }}
+      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role, grants: profile.grants }}
       brand={locale.brand}
       timezone={locale.timezone}
       result={result}
@@ -41,7 +41,7 @@ export function TrackingDomainsScreen({
   timezone,
   result,
 }: {
-  user: { name: string; detail?: string };
+  user: { name: string; detail?: string; grants?: readonly string[] };
   brand: string;
   timezone: string;
   result: ListResult;

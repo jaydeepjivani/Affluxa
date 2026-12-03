@@ -70,7 +70,7 @@ export default async function LeadsPage({
 
   return (
     <LeadsListScreen
-      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role }}
+      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role, grants: profile.grants }}
       brand={locale.brand}
       timezone={locale.timezone}
       params={params}
@@ -90,7 +90,7 @@ export function LeadsListScreen({
   campaigns,
   affiliates,
 }: {
-  user: { name: string; detail?: string };
+  user: { name: string; detail?: string; grants?: readonly string[] };
   brand: string;
   timezone: string;
   params: Params;
