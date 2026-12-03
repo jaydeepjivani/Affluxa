@@ -1,5 +1,9 @@
 /** Custom tracking domains: hostname rules, live-check results, and click-host gating. */
 
+import { normalizeHost } from './tracking-host-gate';
+
+export { appHostsFromEnv, normalizeHost, trackingCnameTarget, trackingHostGate } from './tracking-host-gate';
+
 export const TRACKING_DOMAIN_STATUSES = ['pending_dns', 'active', 'disabled'] as const;
 export type TrackingDomainStatus = (typeof TRACKING_DOMAIN_STATUSES)[number];
 
@@ -25,13 +29,6 @@ export type DomainCheckReport = {
 };
 
 const HOSTNAME_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
-
-export function normalizeHost(value: string | null | undefined): string {
-  if (!value) return '';
-  const first = value.split(',')[0]?.trim().toLowerCase() ?? '';
-  if (!first || first.startsWith('[')) return first;
-  return first.replace(/:\d+$/, '').replace(/\.$/, '');
-}
 
 /** Subdomain only (`go.brand.com`). Apex names and URLs are rejected. */
 export function validateTrackingHostname(value: unknown): { ok: true; hostname: string } | { ok: false; error: string } {
@@ -158,41 +155,6 @@ export function decideClickHost(input: {
     return { ok: false, error: 'Tracking link must be opened on the campaign domain.' };
   }
   return { ok: true, tracking_domain_id: domain.id, hostname: domain.hostname };
-}
-
-/** Custom tracking hosts only serve the public click route. The admin app stays on its own host. */
-export function trackingHostGate(input: {
-  host: string | null | undefined;
-  pathname: string;
-  appHosts: readonly string[];
-}): 'app' | 'allow' | 'deny' {
-  const host = normalizeHost(input.host);
-  if (!host || host === 'localhost' || host === '127.0.0.1') return 'app';
-  const apps = new Set(input.appHosts.map((item) => normalizeHost(item)).filter(Boolean));
-  if (apps.has(host)) return 'app';
-  if (input.pathname === '/r' || input.pathname.startsWith('/r/')) return 'allow';
-  return 'deny';
-}
-
-export function appHostsFromEnv(env: Record<string, string | undefined>): string[] {
-  const hosts: string[] = [];
-  for (const key of ['AFFLUXA_PUBLIC_APP_URL', 'NEXT_PUBLIC_APP_URL']) {
-    const raw = env[key]?.trim();
-    if (!raw) continue;
-    try {
-      hosts.push(new URL(raw).hostname);
-    } catch {
-      // ignore unset or relative values
-    }
-  }
-  return hosts;
-}
-
-export function trackingCnameTarget(env: Record<string, string | undefined>): string {
-  const explicit = env.AFFLUXA_TRACKING_CNAME_TARGET?.trim().toLowerCase().replace(/\.$/, '');
-  if (explicit) return explicit;
-  const hosts = appHostsFromEnv(env);
-  return hosts[0] || 'track.affluxa.app';
 }
 
 export type DomainClickRow = {

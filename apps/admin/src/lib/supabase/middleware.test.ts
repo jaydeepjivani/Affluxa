@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { isPublicPath } from './middleware';
 
@@ -18,6 +19,12 @@ describe('admin auth route guards', () => {
   it('allows public rotator redirect paths without session cookies', () => {
     expect(isPublicPath('/r')).toBe(true);
     expect(isPublicPath('/r/us-offers')).toBe(true);
+  });
+
+  it('keeps the edge middleware off the shared package barrel', () => {
+    const source = readFileSync(new URL('./middleware.ts', import.meta.url), 'utf8');
+    expect(source).not.toContain('@affluxa/shared');
+    expect(source).toContain('tracking-host-gate');
   });
 
   it('blocks protected application paths', () => {

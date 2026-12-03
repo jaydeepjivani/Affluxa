@@ -1,0 +1,60 @@
+/**
+ * Edge-safe host checks. This file must not import other modules.
+ * Middleware loads it by path so the edge bundle does not include the shared barrel
+ * or Node built-ins such as node:crypto.
+ */
+
+export function normalizeHost(value: string | null | undefined): string {
+  if (!value) return '';
+  const first = value.split(',')[0]?.trim().toLowerCase() ?? '';
+  if (!first || first.startsWith('[')) return first;
+  return first.replace(/:\d+$/, '').replace(/\.$/, '');
+}
+
+function pushHost(hosts: string[], raw: string | undefined): void {
+  const value = raw?.trim();
+  if (!value) return;
+  try {
+    hosts.push(new URL(value.includes('://') ? value : `https://${value}`).hostname);
+  } catch {
+    // ignore unset or relative values
+  }
+}
+
+export function appHostsFromEnv(env: Record<string, string | undefined>): string[] {
+  const hosts: string[] = [];
+  for (const key of ['AFFLUXA_PUBLIC_APP_URL', 'NEXT_PUBLIC_APP_URL']) {
+    pushHost(hosts, env[key]);
+  }
+  for (const key of ['VERCEL_URL', 'VERCEL_BRANCH_URL', 'VERCEL_PROJECT_PRODUCTION_URL']) {
+    pushHost(hosts, env[key]);
+  }
+  return hosts;
+}
+
+export function trackingCnameTarget(env: Record<string, string | undefined>): string {
+  const explicit = env.AFFLUXA_TRACKING_CNAME_TARGET?.trim().toLowerCase().replace(/\.$/, '');
+  if (explicit) return explicit;
+  const hosts = appHostsFromEnv(env);
+  return hosts[0] || 'track.affluxa.app';
+}
+
+/**
+ * The admin app loads on its own hosts and on any host that is not a registered
+ * tracking domain. Only a registered tracking hostname is limited to `/r`.
+ */
+export function trackingHostGate(input: {
+  host: string | null | undefined;
+  pathname: string;
+  appHosts: readonly string[];
+  trackingHosts?: readonly string[];
+}): 'app' | 'allow' | 'deny' {
+  const host = normalizeHost(input.host);
+  if (!host || host === 'localhost' || host === '127.0.0.1' || host.endsWith('.vercel.app')) return 'app';
+  const apps = new Set(input.appHosts.map((item) => normalizeHost(item)).filter(Boolean));
+  if (apps.has(host)) return 'app';
+  const tracking = new Set((input.trackingHosts ?? []).map((item) => normalizeHost(item)).filter(Boolean));
+  if (!tracking.has(host)) return 'app';
+  if (input.pathname === '/r' || input.pathname.startsWith('/r/')) return 'allow';
+  return 'deny';
+}
