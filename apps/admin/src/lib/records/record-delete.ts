@@ -16,6 +16,7 @@ import {
 import { createClient } from '@/lib/supabase/server';
 import { hasServiceRoleConfigured } from '@/lib/supabase/env';
 import { createServiceClient } from '@/lib/supabase/service';
+import { forgetTrackingDomain, trackingDomainInUse } from '@/lib/tracking-domains/domain-service';
 import { getWhatsAppRuntimeStore } from '@/lib/whatsapp/runtime-store';
 import type { SessionProfile } from '@/lib/auth/session';
 
@@ -52,6 +53,7 @@ export const DELETABLE_RESOURCES: readonly DeletableResource[] = [
   { key: 'rotators', label: 'rotator', table: 'rotators', permission: 'rotators.manage', action: 'rotator.delete', resourceType: 'rotator', listHref: '/rotators' },
   { key: 'rotator-destinations', label: 'rotator destination', table: 'rotator_destinations', permission: 'rotators.manage', action: 'rotator_destination.delete', resourceType: 'rotator_destination', listHref: '/rotators' },
   { key: 'tracking-links', label: 'tracking link', table: 'tracking_link_generations', permission: 'leads.manage', selfPermission: 'affiliate.links.generate', ownerColumn: 'affiliate_id', action: 'tracking_link.delete', resourceType: 'tracking_link', listHref: '/tracking-links' },
+  { key: 'tracking-domains', label: 'tracking domain', table: 'tracking_domains', permission: 'campaigns.manage', action: 'tracking_domain.delete', resourceType: 'tracking_domain', listHref: '/tracking-domains' },
   { key: 'postbacks', label: 'postback', table: 'postback_configs', permission: 'leads.manage', selfPermission: 'affiliate.postbacks.manage_self', ownerColumn: 'affiliate_id', action: 'postback.delete', resourceType: 'postback', listHref: '/postbacks' },
   { key: 'postback-logs', label: 'postback log', table: 'postback_logs', permission: 'leads.manage', selfPermission: 'affiliate.postbacks.manage_self', ownerColumn: 'affiliate_id', action: 'postback_log.delete', resourceType: 'postback_log', listHref: '/postbacks/logs' },
   { key: 'integrations', label: 'integration', table: 'integrations', permission: 'integrations.manage', action: 'integration.delete', resourceType: 'integration', listHref: '/integrations' },
@@ -128,6 +130,8 @@ function forgetMemory(resource: string, id: string): boolean {
     case 'rotator-destinations': {
       return getRotatorMemoryStore().destinations.delete(id);
     }
+    case 'tracking-domains':
+      return forgetTrackingDomain(id);
     case 'tracking-links': {
       const rows = getTrackingLinkStore();
       const next = rows.filter((row) => row.id !== id);
@@ -233,6 +237,9 @@ export async function deleteRecord(
   const recordId = id.trim();
   if (!recordId) {
     return { ok: false, error: 'Record not found.', status: 404 };
+  }
+  if (resource.key === 'tracking-domains' && (await trackingDomainInUse(recordId))) {
+    return { ok: false, error: 'This domain is still selected on a campaign.', status: 409 };
   }
 
   if (databaseWritesEnabled()) {

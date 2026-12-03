@@ -46,6 +46,7 @@ export * from './pagination';
 export * from './lead-projection';
 export * from './lead-admin';
 export * from './tracking-links';
+export * from './tracking-domains';
 export * from './postbacks';
 export * from './integration-auth';
 export * from './integration-payload';

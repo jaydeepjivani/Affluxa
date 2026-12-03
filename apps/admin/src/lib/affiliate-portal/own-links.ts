@@ -7,7 +7,7 @@ import {
   type AffiliateRotatorLink,
 } from '@affluxa/shared';
 
-export type OwnLinkCampaign = { id: string; name: string; status: string };
+export type OwnLinkCampaign = { id: string; name: string; status: string; tracking_host?: string | null };
 export type OwnLinkRotator = { id: string; name: string; slug: string; campaign_id: string };
 
 /**
@@ -29,9 +29,11 @@ export function assembleAffiliateOwnLinks(input: {
   for (const rotator of input.rotators) {
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(rotator.slug)) continue;
     const campaignName = names.get(rotator.campaign_id) ?? rotator.campaign_id;
-    const built = origin
+    const host = input.campaigns.find((campaign) => campaign.id === rotator.campaign_id)?.tracking_host;
+    const base = host ? `https://${host}` : origin;
+    const built = base
       ? buildAffiliateRotatorLink({
-          public_base_url: origin,
+          public_base_url: base,
           session_affiliate_id: input.affiliateId,
           rotator_id: rotator.id,
           rotator_name: rotator.name,

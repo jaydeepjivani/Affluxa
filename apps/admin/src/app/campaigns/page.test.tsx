@@ -23,6 +23,7 @@ const campaign: CampaignRecord = {
   availability_notes: 'Weekdays only',
   starts_at: '2026-11-01T08:00:00.000Z',
   ends_at: null,
+  tracking_domain_id: null,
   created_at: '2026-10-01T10:00:00.000Z',
   updated_at: '2026-11-02T10:00:00.000Z',
 };
@@ -76,7 +77,7 @@ describe('campaign detail', () => {
     const html = detail({ saved: '1' }, { ok: true, value: campaign });
     for (const name of [
       'id', 'name', 'vertical', 'category', 'status', 'payout_amount', 'payout_currency', 'payout_model', 'daily_cap',
-      'total_cap', 'allowed_regions', 'external_campaign_id', 'availability_notes', 'starts_at', 'ends_at',
+      'total_cap', 'allowed_regions', 'external_campaign_id', 'tracking_domain_id', 'availability_notes', 'starts_at', 'ends_at',
     ]) {
       expect(html).toContain(`name="${name}"`);
     }

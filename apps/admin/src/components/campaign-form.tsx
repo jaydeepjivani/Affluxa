@@ -18,11 +18,14 @@ import { campaignPayloadFromForm } from '@/lib/campaigns/campaign-payload';
 import { PAYOUT_MODEL_HINT, parseRegionsPreview } from '@/lib/campaigns/campaign-view';
 import { keepControlledValues } from '@/lib/forms/keep-controlled-values';
 
+type DomainOption = { id: string; hostname: string; status: string };
+
 type Values = {
   name: string;
   vertical: string;
   category: string;
   external_campaign_id: string;
+  tracking_domain_id: string;
   status: string;
   payout_amount: string;
   payout_currency: string;
@@ -39,6 +42,7 @@ function initialValues(campaign?: CampaignRecord): Values {
     vertical: campaign?.vertical ?? '',
     category: campaign?.category ?? '',
     external_campaign_id: campaign?.external_campaign_id ?? '',
+    tracking_domain_id: campaign?.tracking_domain_id ?? '',
     status: campaign?.status ?? 'draft',
     payout_amount: campaign?.payout_amount != null ? String(campaign.payout_amount) : '',
     payout_currency: campaign?.payout_currency ?? 'USD',
@@ -86,6 +90,7 @@ export function CampaignForm({
   footerNote,
   showSummary,
   localDates = { starts_at: '', ends_at: '' },
+  domains = [],
 }: {
   action: (formData: FormData) => Promise<void>;
   campaign?: CampaignRecord;
@@ -97,6 +102,7 @@ export function CampaignForm({
   footerNote?: ReactNode;
   /** New-campaign page: live summary + checks beside the form. */
   showSummary?: boolean;
+  domains?: DomainOption[];
 }) {
   const [saved] = useState(() => initialValues(campaign));
   const [values, setValues] = useState(saved);
@@ -182,6 +188,18 @@ export function CampaignForm({
               className={`${ui.input} ${ui.inputMono}`}
             />
             <span className={ui.fieldHint}>Must be unique · maps leads from CI4</span>
+          </label>
+          <label className={ui.field} htmlFor="cmp-domain">
+            Tracking domain
+            <SearchSelect id="cmp-domain" name="tracking_domain_id" value={values.tracking_domain_id} onChange={set('tracking_domain_id')} className={ui.input}>
+              <option value="">App host (no custom domain)</option>
+              {domains.map((domain) => (
+                <option key={domain.id} value={domain.id}>
+                  {domain.hostname} · {domain.status === 'active' ? 'ready' : domain.status === 'disabled' ? 'disabled' : 'not ready'}
+                </option>
+              ))}
+            </SearchSelect>
+            <span className={ui.fieldHint}>Partner links use this host after it verifies. Pending domains can be saved, but they do not redirect until ready.</span>
           </label>
           <label className={ui.field} htmlFor="cmp-status">
             Status

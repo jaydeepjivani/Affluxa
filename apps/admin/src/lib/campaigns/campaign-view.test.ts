@@ -48,6 +48,7 @@ describe('campaign view helpers', () => {
       availability_notes: '',
       starts_at: null,
       ends_at: null,
+      tracking_domain_id: null,
     });
   });
 });

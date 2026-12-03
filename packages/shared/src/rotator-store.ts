@@ -46,6 +46,8 @@ export type RotatorClickRecord = {
   source: string | null;
   user_agent: string | null;
   created_at: string;
+  tracking_domain_id?: string | null;
+  tracking_hostname?: string | null;
 };
 
 export class RotatorMemoryStore {
@@ -254,6 +256,8 @@ export class RotatorMemoryStore {
     source?: string | null;
     user_agent?: string | null;
     now?: string;
+    tracking_domain_id?: string | null;
+    tracking_hostname?: string | null;
   }): SelectionResult & { click?: RotatorClickRecord; redirect_url?: string } {
     const now = input.now ?? new Date().toISOString();
     const rotator = this.getRotatorBySlug(input.slug);
@@ -361,6 +365,8 @@ export class RotatorMemoryStore {
       source: input.source ?? null,
       user_agent: input.user_agent ?? null,
       created_at: now,
+      tracking_domain_id: input.tracking_domain_id ?? null,
+      tracking_hostname: input.tracking_hostname ?? null,
     };
     this.clicks.push(click);
 

@@ -5,6 +5,7 @@ import { loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { CampaignForm } from '@/components/campaign-form';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
 import ui from '../../clear-ui.module.css';
+import { listTrackingDomains } from '@/lib/tracking-domains/domain-service';
 import { createCampaignAction } from '../actions';
 
 type SearchParams = Promise<{ error?: string }>;
@@ -25,18 +26,23 @@ export default async function NewCampaignPage({
     redirect('/login?error=forbidden');
   }
 
-  const [params, locale] = await Promise.all([searchParams, loadAdminLocale()]);
+  const [params, locale, domains] = await Promise.all([
+    searchParams,
+    loadAdminLocale(),
+    listTrackingDomains().catch(() => ({ ok: false as const, error: 'unavailable' })),
+  ]);
 
   return (
     <NewCampaignScreen
       user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role }}
       brand={locale.brand}
       error={params.error}
+      domains={domains.ok ? domains.value.filter((row) => row.status !== 'disabled').map((row) => ({ id: row.id, hostname: row.hostname, status: row.status })) : []}
     />
   );
 }
 
-export function NewCampaignScreen({ user, brand, error }: { user: { name: string; detail?: string }; brand: string; error?: string }) {
+export function NewCampaignScreen({ user, brand, error, domains = [] }: { user: { name: string; detail?: string }; brand: string; error?: string; domains?: { id: string; hostname: string; status: string }[] }) {
   return (
     <ClearAdminShell
       brand={brand}
@@ -58,7 +64,7 @@ export function NewCampaignScreen({ user, brand, error }: { user: { name: string
             <span>{error}</span>
           </div>
         ) : null}
-        <CampaignForm action={createCampaignAction} submitLabel="Create campaign" cancelHref="/campaigns" showSummary />
+        <CampaignForm action={createCampaignAction} submitLabel="Create campaign" cancelHref="/campaigns" showSummary domains={domains} />
       </div>
     </ClearAdminShell>
   );

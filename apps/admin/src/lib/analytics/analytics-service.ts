@@ -41,6 +41,7 @@ import { getRuntimeIntegrationStore } from '@/lib/integration/runtime-store';
 import { hasServiceRoleConfigured } from '@/lib/supabase/env';
 import { createServiceClient } from '@/lib/supabase/service';
 import { dbPlatformRotatorRollup } from '@/lib/rotators/supabase-rotator-repository';
+import { domainClickBreakdown } from '@/lib/tracking-domains/click-stats';
 
 type ServiceResult<T> =
   | { ok: true; value: T }
@@ -258,6 +259,7 @@ export async function getTrackingAnalyticsReport(options?: {
     period_end: bounds.end,
     postbackLogs: logs,
     rotatorAnalytics,
+    domainClicks: await domainClickBreakdown(bounds),
   });
   return { ok: true, value: report };
 }

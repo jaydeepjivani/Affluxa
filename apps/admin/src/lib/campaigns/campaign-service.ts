@@ -9,6 +9,7 @@ import {
   type PageResult,
 } from '@affluxa/shared';
 import { createClient } from '@/lib/supabase/server';
+import { assertDomainAssignable } from '@/lib/tracking-domains/domain-service';
 
 type ServiceResult<T> =
   | { ok: true; value: T }
@@ -40,13 +41,14 @@ function mapRow(row: Record<string, unknown>): CampaignRecord {
     availability_notes: String(row.availability_notes ?? ''),
     starts_at: (row.starts_at as string | null) ?? null,
     ends_at: (row.ends_at as string | null) ?? null,
+    tracking_domain_id: (row.tracking_domain_id as string | null) ?? null,
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),
   };
 }
 
 const SELECT_COLS =
-  'id, name, vertical, category, status, payout_amount, payout_currency, payout_model, daily_cap, total_cap, allowed_regions, external_campaign_id, availability_notes, starts_at, ends_at, created_at, updated_at';
+  'id, name, vertical, category, status, payout_amount, payout_currency, payout_model, daily_cap, total_cap, allowed_regions, external_campaign_id, availability_notes, starts_at, ends_at, tracking_domain_id, created_at, updated_at';
 
 async function writeAudit(
   actorId: string,
@@ -137,6 +139,8 @@ export async function createCampaign(
   if (!parsed.ok) {
     return { ok: false, error: parsed.error, status: 400 };
   }
+  const domain = await assertDomainAssignable(parsed.value.tracking_domain_id);
+  if (!domain.ok) return domain;
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -186,6 +190,8 @@ export async function updateCampaign(
   if (!parsed.ok) {
     return { ok: false, error: parsed.error, status: 400 };
   }
+  const domain = await assertDomainAssignable(parsed.value.tracking_domain_id);
+  if (!domain.ok) return domain;
 
   if (
     !canTransitionCampaignStatus(existing.value.status, parsed.value.status)

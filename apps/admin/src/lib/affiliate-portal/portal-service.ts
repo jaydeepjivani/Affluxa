@@ -122,13 +122,19 @@ async function loadLiveAffiliateOwnLinks(sessionAffiliateId: string): Promise<Af
     const { createClient } = await import('@/lib/supabase/server');
     const supabase = await createClient();
     const [campaignsResult, rotatorsResult] = await Promise.all([
-      supabase.from('campaigns').select('id, name, status'),
+      supabase.from('campaigns').select('id, name, status, tracking_domains(hostname, status, deleted_at)'),
       supabase.rpc('list_affiliate_rotator_links'),
     ]);
     if (rotatorsResult.error && campaignsResult.error) return null;
-    const campaigns = campaignsResult.error
-      ? []
-      : ((campaignsResult.data ?? []) as Array<{ id: string; name: string; status: string }>);
+    const campaignRows = campaignsResult.error
+      ? ((await supabase.from('campaigns').select('id, name, status')).data ?? [])
+      : (campaignsResult.data ?? []);
+    const campaigns = (campaignRows as Array<{
+          id: string;
+          name: string;
+          status: string;
+          tracking_domains?: { hostname?: string; status?: string; deleted_at?: string | null } | { hostname?: string; status?: string; deleted_at?: string | null }[] | null;
+        }>);
     const rotators = ((rotatorsResult.data ?? []) as Array<Record<string, unknown>>)
       .filter((row) => String(row.status ?? '') === 'active')
       .map((row) => ({
@@ -141,7 +147,16 @@ async function loadLiveAffiliateOwnLinks(sessionAffiliateId: string): Promise<Af
     return assembleAffiliateOwnLinks({
       origin: await resolveAffiliateLinkOrigin(),
       affiliateId: sessionAffiliateId,
-      campaigns: campaigns.map((row) => ({ id: String(row.id), name: String(row.name ?? ''), status: String(row.status ?? '') })),
+      campaigns: campaigns.map((row) => {
+        const domain = Array.isArray(row.tracking_domains) ? row.tracking_domains[0] : row.tracking_domains;
+        const tracking_host = domain && domain.status === 'active' && !domain.deleted_at ? String(domain.hostname ?? '') : '';
+        return {
+          id: String(row.id),
+          name: String(row.name ?? ''),
+          status: String(row.status ?? ''),
+          tracking_host: tracking_host || null,
+        };
+      }),
       rotators,
     });
   } catch {

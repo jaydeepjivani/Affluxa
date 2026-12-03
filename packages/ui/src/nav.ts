@@ -9,6 +9,7 @@ export const ADMIN_NAV = [
   { href: '/leads', label: 'Leads' },
   { href: '/rotators', label: 'Link Rotators' },
   { href: '/tracking-links', label: 'Tracking Links' },
+  { href: '/tracking-domains', label: 'Tracking Domains' },
   { href: '/postbacks', label: 'Postbacks' },
   { href: '/whatsapp', label: 'WhatsApp Notifications' },
   { href: '/notification-logs', label: 'Notification Logs' },
@@ -62,7 +63,7 @@ export const ADMIN_NAV_GROUPS: readonly NavGroup[] = [
   { id: 'overview', label: 'Overview', items: pick('/dashboard', '/reports') },
   { id: 'partners', label: 'Partners', items: pick('/affiliates', '/assignments') },
   { id: 'campaigns', label: 'Campaigns', items: pick('/campaigns', '/landing-pages', '/campaign-parameters') },
-  { id: 'traffic', label: 'Traffic', items: pick('/leads', '/rotators', '/tracking-links', '/postbacks') },
+  { id: 'traffic', label: 'Traffic', items: pick('/leads', '/rotators', '/tracking-links', '/tracking-domains', '/postbacks') },
   { id: 'messaging', label: 'Messaging', items: pick('/whatsapp', '/notification-logs') },
   { id: 'finance', label: 'Finance', items: pick('/invoices', '/payments') },
   {

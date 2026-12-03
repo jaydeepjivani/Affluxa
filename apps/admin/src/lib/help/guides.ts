@@ -492,6 +492,52 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    slug: 'tracking-domains',
+    title: 'Tracking domains',
+    eyebrow: 'Traffic',
+    summary:
+      'Register a subdomain, prove DNS and TLS, then select it on a campaign so partner clicks are counted and redirected on that host.',
+    menuPath: 'Traffic → Tracking Domains',
+    openHref: '/tracking-domains',
+    group: 'traffic',
+    setup: [
+      {
+        title: 'Add the subdomain',
+        detail: 'Tracking Domains → Add. Use a name such as go.brand.com, not the apex domain.',
+      },
+      {
+        title: 'Publish DNS',
+        detail: 'Create the CNAME and TXT records shown on the domain page at your DNS host.',
+      },
+      {
+        title: 'Check and verify',
+        detail:
+          'Use Check and verify. The domain becomes selectable for live links only when hostname, CNAME, TXT, TLS, and reachability all pass. That check does not count as a click.',
+      },
+    ],
+    howItWorks: [
+      {
+        title: 'Campaign chooses the host',
+        detail:
+          'On the campaign, pick an active domain. Partner links and generated tracking links use https://that-domain and ignore any other base URL.',
+      },
+      {
+        title: 'Clicks and reports',
+        detail:
+          'A visit on the assigned domain records a rotator click for that partner and campaign, then redirects to the landing page. Reports group those clicks by domain. The partner sees only their own click total.',
+      },
+    ],
+    linked: [
+      { slug: 'campaigns', label: 'Campaigns', why: 'Select the domain' },
+      { slug: 'assignments', label: 'Assignments', why: 'Partners who may use the link' },
+      { slug: 'rotators', label: 'Rotators', why: 'Destination the click redirects to' },
+      { slug: 'tracking-links', label: 'Tracking links', why: 'Issued on the campaign domain' },
+    ],
+    tips: [
+      'A domain that fails a later check returns to not ready. New campaigns cannot select it until it passes again.',
+    ],
+  },
+  {
     slug: 'rotators',
     title: 'Link rotators',
     eyebrow: 'Traffic',

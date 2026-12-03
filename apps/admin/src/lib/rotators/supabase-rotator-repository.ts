@@ -464,6 +464,8 @@ export async function dbResolveRedirect(input: {
   source?: string | null;
   user_agent?: string | null;
   now?: string;
+  tracking_domain_id?: string | null;
+  tracking_hostname?: string | null;
 }): Promise<SelectionResult & { click?: RotatorClickRecord; redirect_url?: string }> {
   const now = input.now ?? new Date().toISOString();
   const rotator = await dbGetRotatorBySlug(input.slug);
@@ -566,6 +568,8 @@ export async function dbResolveRedirect(input: {
     source: input.source ?? null,
     user_agent: input.user_agent ?? null,
     created_at: now,
+    tracking_domain_id: input.tracking_domain_id ?? null,
+    tracking_hostname: input.tracking_hostname ?? null,
   };
 
   const clickRow: {
@@ -586,6 +590,8 @@ export async function dbResolveRedirect(input: {
     source: string | null;
     user_agent: string | null;
     created_at: string;
+    tracking_domain_id: string | null;
+    tracking_hostname: string | null;
   } = {
     id: click.id,
     click_id: click.click_id,
@@ -604,9 +610,11 @@ export async function dbResolveRedirect(input: {
     source: click.source,
     user_agent: click.user_agent,
     created_at: click.created_at,
+    tracking_domain_id: input.tracking_domain_id ?? null,
+    tracking_hostname: input.tracking_hostname ?? null,
   };
   let clickErr: { message: string } | null = null;
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
     const inserted = await supabase.from('rotator_clicks').insert(clickRow);
     clickErr = inserted.error;
     if (!clickErr) break;
@@ -623,6 +631,16 @@ export async function dbResolveRedirect(input: {
     if (clickErr.message.includes('rotator_clicks_landing_page_id_fkey')) {
       clickRow.landing_page_id = null;
       continue;
+    }
+    if (/tracking_domain_id|tracking_hostname/.test(clickErr.message)) {
+      clickRow.tracking_domain_id = null;
+      clickRow.tracking_hostname = null;
+      const legacy = { ...clickRow };
+      delete (legacy as { tracking_domain_id?: string | null }).tracking_domain_id;
+      delete (legacy as { tracking_hostname?: string | null }).tracking_hostname;
+      const retried = await supabase.from('rotator_clicks').insert(legacy);
+      clickErr = retried.error;
+      break;
     }
     break;
   }

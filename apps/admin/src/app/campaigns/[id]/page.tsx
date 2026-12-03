@@ -22,6 +22,7 @@ import { DeleteRecordButton } from '@/components/delete-record-button';
 import { ClearStatusPill } from '@/components/clear-status-pill';
 import ui from '../../clear-ui.module.css';
 import styles from '../campaigns.module.css';
+import { listTrackingDomains } from '@/lib/tracking-domains/domain-service';
 import { setCampaignStatusAction, updateCampaignAction } from '../actions';
 
 type Query = { error?: string; saved?: string };
@@ -72,7 +73,11 @@ export default async function CampaignDetailPage({
 
   const { id } = await params;
   const query = await searchParams;
-  const [result, locale] = await Promise.all([getCampaign(id), loadAdminLocale()]);
+  const [result, locale, domains] = await Promise.all([
+    getCampaign(id),
+    loadAdminLocale(),
+    listTrackingDomains().catch(() => ({ ok: false as const, error: 'unavailable' })),
+  ]);
   let canAudit = false;
   try {
     canAudit = roleHasPermission(profile.role as AppRole, 'audit.read');
@@ -96,6 +101,13 @@ export default async function CampaignDetailPage({
       linked={linked}
       activity={activity}
       now={new Date().toISOString()}
+      domains={
+        domains.ok
+          ? domains.value
+              .filter((row) => row.status !== 'disabled' || row.id === (result.ok ? result.value.tracking_domain_id : null))
+              .map((row) => ({ id: row.id, hostname: row.hostname, status: row.status }))
+          : []
+      }
     />
   );
 }
@@ -109,6 +121,7 @@ export function CampaignDetailScreen({
   linked,
   activity,
   now,
+  domains = [],
 }: {
   user: { name: string; detail?: string };
   brand: string;
@@ -119,6 +132,7 @@ export function CampaignDetailScreen({
   /** Audit entries; null when the viewer may not read the audit log. */
   activity: AffiliateActivity[] | null;
   now: string;
+  domains?: { id: string; hostname: string; status: string }[];
 }) {
   const crumbs = [{ label: 'Campaigns', href: '/campaigns' }];
 
@@ -200,6 +214,7 @@ export function CampaignDetailScreen({
               submitLabel="Save changes"
               localDates={{ starts_at: toServerLocalInput(campaign.starts_at), ends_at: toServerLocalInput(campaign.ends_at) }}
               footerNote={`Last change ${formatAffiliateDate(campaign.updated_at, timezone)}`}
+              domains={domains}
             />
           </div>
 

@@ -322,6 +322,7 @@ function nameForPath(path: string): string {
   if (path === '/postbacks/dispatch') return 'Manual dispatch (admin test)';
   if (path === '/postbacks/logs') return 'Dispatch logs';
   if (path === '/tracking-links/new') return 'Create tracking link';
+  if (path === '/tracking-domains/new') return 'Add tracking domain';
   if (path === '/integrations/request-logs') return 'Recent request logs';
   if (path === '/integrations/webhook') return 'CI4 webhook API';
   if (path === '/postbacks') return 'Configured postbacks';
@@ -388,9 +389,11 @@ function moduleIdFor(link: { path: string; surface: LinkSurface }): PlatformModu
     matchesPath(path, [
       '/leads',
       '/tracking-links',
+      '/tracking-domains',
       '/postbacks',
       '/api/leads',
       '/api/tracking-links',
+      '/api/tracking-domains',
       '/api/postbacks',
       '/api/affiliate/postbacks',
     ]) ||
