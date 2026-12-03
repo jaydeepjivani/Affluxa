@@ -83,6 +83,17 @@ function campaignLink(campaign: OwnLinkCampaign, trackingUrl: string): Affiliate
   };
 }
 
+/** Prefer the campaign's assigned tracking host. An empty lookup leaves an existing host alone. */
+export function applyCampaignTrackingHosts<T extends { id: string; tracking_host?: string | null }>(
+  campaigns: T[],
+  hosts: Record<string, string>,
+): T[] {
+  return campaigns.map((campaign) => ({
+    ...campaign,
+    tracking_host: hosts[campaign.id] || campaign.tracking_host || null,
+  }));
+}
+
 export function affiliateLinkOrigin(env: Record<string, string | undefined> = process.env): string {
   return (env.AFFLUXA_PUBLIC_APP_URL?.trim() || env.NEXT_PUBLIC_APP_URL?.trim() || '').replace(/\/$/, '');
 }

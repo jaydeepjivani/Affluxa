@@ -26,7 +26,8 @@ import {
   type PostbackConfig,
   type PostbackLog,
 } from '@affluxa/shared';
-import { assembleAffiliateOwnLinks, resolveAffiliateLinkOrigin, shouldLoadLiveAffiliateLinks } from './own-links';
+import { activeTrackingHostsByCampaign } from '@/lib/tracking-domains/domain-service';
+import { applyCampaignTrackingHosts, assembleAffiliateOwnLinks, resolveAffiliateLinkOrigin, shouldLoadLiveAffiliateLinks } from './own-links';
 import {
   syncPortalInvoices,
   toInvoiceSummary,
@@ -144,19 +145,21 @@ async function loadLiveAffiliateOwnLinks(sessionAffiliateId: string): Promise<Af
         campaign_id: String(row.campaign_id ?? ''),
       }))
       .filter((row) => row.campaign_id);
+    const mapped = campaigns.map((row) => {
+      const domain = Array.isArray(row.tracking_domains) ? row.tracking_domains[0] : row.tracking_domains;
+      const tracking_host = domain && domain.status !== 'disabled' && !domain.deleted_at ? String(domain.hostname ?? '') : '';
+      return {
+        id: String(row.id),
+        name: String(row.name ?? ''),
+        status: String(row.status ?? ''),
+        tracking_host: tracking_host || null,
+      };
+    });
+    const hosts = await activeTrackingHostsByCampaign(mapped.map((row) => row.id)).catch(() => ({}));
     return assembleAffiliateOwnLinks({
       origin: await resolveAffiliateLinkOrigin(),
       affiliateId: sessionAffiliateId,
-      campaigns: campaigns.map((row) => {
-        const domain = Array.isArray(row.tracking_domains) ? row.tracking_domains[0] : row.tracking_domains;
-        const tracking_host = domain && domain.status === 'active' && !domain.deleted_at ? String(domain.hostname ?? '') : '';
-        return {
-          id: String(row.id),
-          name: String(row.name ?? ''),
-          status: String(row.status ?? ''),
-          tracking_host: tracking_host || null,
-        };
-      }),
+      campaigns: applyCampaignTrackingHosts(mapped, hosts),
       rotators,
     });
   } catch {
