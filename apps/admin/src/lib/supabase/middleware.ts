@@ -1,4 +1,4 @@
-import { appHostsFromEnv, trackingHostGate } from '@affluxa/shared';
+import { appHostsFromEnv, trackingHostGate } from '@affluxa/shared/tracking-domains';
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
