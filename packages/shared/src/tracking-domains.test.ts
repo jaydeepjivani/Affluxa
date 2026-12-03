@@ -55,6 +55,26 @@ describe('tracking hostnames', () => {
       reachable: { status: 'pass', detail: 'Host answered the click route.' },
     });
     expect(vercelRecord.steps.find((step) => step.id === 'cname')?.status).toBe('pass');
+    expect(
+      chooseCnameTarget({
+        stored: 'cname.vercel-dns.com',
+        observed: ['9ba22cac1a51d152.vercel-dns-016.com'],
+        env: { VERCEL_URL: 'affluxa-admin.vercel.app' },
+      }),
+    ).toBe('9ba22cac1a51d152.vercel-dns-016.com');
+    const projectTarget = evaluateDomainChecks({
+      hostnameOk: true,
+      hostnameDetail: 'go.remodelling.homes',
+      cnames: ['9ba22cac1a51d152.vercel-dns-016.com.'],
+      txtValues: ['afx_token'],
+      cnameTarget: 'cname.vercel-dns.com',
+      verificationToken: 'afx_token',
+      verificationName: 'go._affluxa-verify.remodelling.homes',
+      tls: { status: 'pass', detail: 'Certificate matches.' },
+      reachable: { status: 'pass', detail: 'Host answered the click route.' },
+    });
+    expect(projectTarget.steps.find((step) => step.id === 'cname')?.status).toBe('pass');
+    expect(projectTarget.steps.find((step) => step.id === 'cname')?.detail).toContain('9ba22cac1a51d152.vercel-dns-016.com');
   });
 
   it('puts the TXT record beside the CNAME name so the zone stays valid', () => {

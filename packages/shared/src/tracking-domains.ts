@@ -1,8 +1,8 @@
 /** Custom tracking domains: hostname rules, live-check results, and click-host gating. */
 
-import { normalizeHost, VERCEL_ASSIGNED_CNAME } from './tracking-host-gate';
+import { isVercelAssignedCname, normalizeHost, VERCEL_ASSIGNED_CNAME } from './tracking-host-gate';
 
-export { appHostsFromEnv, chooseCnameTarget, normalizeHost, trackingCnameTarget, trackingHostGate, usableCnameTarget, VERCEL_ASSIGNED_CNAME } from './tracking-host-gate';
+export { appHostsFromEnv, chooseCnameTarget, isVercelAssignedCname, normalizeHost, trackingCnameTarget, trackingHostGate, usableCnameTarget, VERCEL_ASSIGNED_CNAME } from './tracking-host-gate';
 
 export const TRACKING_DOMAIN_STATUSES = ['pending_dns', 'active', 'disabled'] as const;
 export type TrackingDomainStatus = (typeof TRACKING_DOMAIN_STATUSES)[number];
@@ -94,7 +94,7 @@ function normDns(value: string): string {
 export function evaluateDomainChecks(obs: DomainObservations): Omit<DomainCheckReport, 'checked_at'> {
   const target = normDns(obs.cnameTarget);
   const cnames = obs.cnames.map(normDns).filter(Boolean);
-  const matched = cnames.includes(target) ? target : cnames.includes(VERCEL_ASSIGNED_CNAME) ? VERCEL_ASSIGNED_CNAME : '';
+  const matched = cnames.includes(target) ? target : cnames.find((host) => isVercelAssignedCname(host)) ?? '';
   const cnameOk = Boolean(matched);
   const token = obs.verificationToken.trim();
   const txtOk = Boolean(token) && obs.txtValues.some((value) => value.includes(token));

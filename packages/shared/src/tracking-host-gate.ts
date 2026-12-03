@@ -32,8 +32,14 @@ export function appHostsFromEnv(env: Record<string, string | undefined>): string
   return hosts;
 }
 
-/** The single CNAME value Vercel shows when a subdomain is added to a project. */
+/** The generic CNAME value Vercel documents. A project may instead show a unique host such as 9ba22cac1a51d152.vercel-dns-016.com. */
 export const VERCEL_ASSIGNED_CNAME = 'cname.vercel-dns.com';
+
+/** True for cname.vercel-dns.com and for a project-specific *.vercel-dns-NNN.com target. */
+export function isVercelAssignedCname(value: string | null | undefined): boolean {
+  const host = usableCnameTarget(value);
+  return host === VERCEL_ASSIGNED_CNAME || /\.vercel-dns(?:-\d+)?\.com$/.test(host);
+}
 
 function onVercel(env: Record<string, string | undefined>): boolean {
   return env.VERCEL === '1' || Boolean(env.VERCEL_URL) || Boolean(env.VERCEL_PROJECT_PRODUCTION_URL);
@@ -78,7 +84,8 @@ export function chooseCnameTarget(input: {
   const explicit = usableCnameTarget(input.env.AFFLUXA_TRACKING_CNAME_TARGET);
   if (explicit) return explicit;
   const observed = input.observed.map((value) => usableCnameTarget(value)).filter(Boolean);
-  if (observed.includes(VERCEL_ASSIGNED_CNAME)) return VERCEL_ASSIGNED_CNAME;
+  const assigned = observed.find((host) => isVercelAssignedCname(host));
+  if (assigned) return assigned;
   if (onVercel(input.env)) return VERCEL_ASSIGNED_CNAME;
   const stored = usableCnameTarget(input.stored);
   if (stored) return stored;
