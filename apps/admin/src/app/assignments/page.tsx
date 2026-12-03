@@ -1,8 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { buildTableHref, PaginationBar, SearchSelect } from '@affluxa/ui';
-import { roleHasPermission, type AppRole } from '@affluxa/shared';
-import { requirePermission } from '@/lib/auth/authorize';
+import { requirePermission, sessionAllows } from '@/lib/auth/authorize';
 import { listAssignments } from '@/lib/affiliate-campaigns/assignment-service';
 import { loadAssignmentRefs, loadMissingCampaignRefs } from '@/lib/affiliate-campaigns/assignment-refs';
 import { buildAssignmentRows, type AffiliateRef, type CampaignRef } from '@/lib/affiliate-campaigns/assignment-view';
@@ -45,14 +44,6 @@ const STATUS_TABS = [
 ] as const;
 
 const PAGE_SIZES = [10, 25, 50, 100];
-
-function can(role: string, permission: Parameters<typeof roleHasPermission>[1]): boolean {
-  try {
-    return roleHasPermission(role as AppRole, permission);
-  } catch {
-    return false;
-  }
-}
 
 /** Audit entries per assignment id (affiliate_campaign resource). */
 async function loadHistory(timezone: string): Promise<Record<string, AssignmentHistoryEntry[]>> {
@@ -100,7 +91,7 @@ export default async function AssignmentsPage({
       ? listAssignments({ affiliate_id: params.affiliate_id, campaign_id: params.campaign_id })
       : Promise.resolve(null),
     loadAssignmentRefs().catch(() => ({ affiliates: [] as AffiliateRef[], campaigns: { ok: false as const, error: '' } })),
-    can(profile.role, 'audit.read') ? loadHistory(locale.timezone) : Promise.resolve(null),
+    sessionAllows(profile, 'audit.read') ? loadHistory(locale.timezone) : Promise.resolve(null),
     listActiveRotatorOffers().catch(() => []),
     resolveAffiliateLinkOrigin().catch(() => ''),
   ]);

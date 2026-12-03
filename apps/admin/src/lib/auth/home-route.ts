@@ -6,7 +6,7 @@ export const PORTAL_HOME = '/portal/dashboard';
 export type HomeRole = 'admin' | 'affiliate' | null;
 
 export function roleKind(role: string | null | undefined): HomeRole {
-  if (role === 'admin' || role === 'super_admin') return 'admin';
+  if (role === 'admin' || role === 'super_admin' || role === 'employee') return 'admin';
   if (role === 'affiliate') return 'affiliate';
   return null;
 }

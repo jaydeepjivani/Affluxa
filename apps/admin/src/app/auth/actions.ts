@@ -4,6 +4,8 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { currentUserKind } from '@/lib/auth/current-home';
 import { homeFor, safeNextFor } from '@/lib/auth/home-route';
+import { staffDestination } from '@/lib/auth/nav-access';
+import { loadSignedInStaffPermissions } from '@/lib/auth/session';
 
 export type AuthActionState = {
   error?: string;
@@ -33,7 +35,10 @@ export async function signIn(
   // `next` is honoured only inside the user's own area.
   const { kind } = await currentUserKind();
   if (!kind) redirect('/login?error=forbidden');
-  redirect(safeNextFor(kind, next));
+  if (kind === 'affiliate') redirect(safeNextFor(kind, next));
+  const permissions = await loadSignedInStaffPermissions();
+  if (!permissions) redirect('/login?error=forbidden');
+  redirect(staffDestination(permissions, next));
 }
 
 export async function signOut(): Promise<void> {

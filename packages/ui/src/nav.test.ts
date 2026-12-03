@@ -15,7 +15,9 @@ describe('grouped admin navigation', () => {
   it('lists every admin nav item exactly once', async () => {
     const { ADMIN_NAV_GROUPS } = await import('./nav');
     const hrefs = ADMIN_NAV_GROUPS.flatMap((group) => group.items.map((item) => item.href));
-    expect([...hrefs].sort()).toEqual(ADMIN_NAV.map((item) => item.href).sort());
+    // Help stays in the footer (helpHref), not a sidebar group.
+    const sidebarNav = ADMIN_NAV.filter((item) => item.href !== '/help');
+    expect([...hrefs].sort()).toEqual(sidebarNav.map((item) => item.href).sort());
   });
 
   it('marks nested routes active', async () => {

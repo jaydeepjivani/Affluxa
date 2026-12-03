@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { isAssignableLandingPage, roleHasPermission, type AppRole } from '@affluxa/shared';
-import { requirePermission } from '@/lib/auth/authorize';
+import { isAssignableLandingPage } from '@affluxa/shared';
+import { requirePermission, sessionAllows } from '@/lib/auth/authorize';
 import { listCampaigns } from '@/lib/campaigns/campaign-service';
 import { getLandingPage } from '@/lib/landing-pages/landing-page-service';
 import { HEALTH_TONE, LANDING_STATUS_TONE } from '@/lib/landing-pages/landing-page-view';
@@ -53,7 +53,7 @@ export default async function LandingPageDetailPage({
   ]);
   let canAudit = false;
   try {
-    canAudit = roleHasPermission(profile.role as AppRole, 'audit.read');
+    canAudit = sessionAllows(profile, 'audit.read');
   } catch {
     canAudit = false;
   }

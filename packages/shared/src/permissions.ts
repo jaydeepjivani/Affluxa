@@ -18,6 +18,7 @@ export const PERMISSIONS = [
   'system.settings.manage',
   'branding.manage',
   'audit.read',
+  'employees.manage',
   'affiliate.dashboard.read',
   'affiliate.links.read',
   'affiliate.links.generate',
@@ -49,7 +50,9 @@ const ROLE_PERMISSIONS: Record<AppRole, readonly Permission[]> = {
     'system.settings.manage',
     'branding.manage',
     'audit.read',
+    'employees.manage',
   ],
+  employee: [],
   affiliate: [
     'affiliate.dashboard.read',
     'affiliate.links.read',
@@ -65,6 +68,29 @@ const ROLE_PERMISSIONS: Record<AppRole, readonly Permission[]> = {
 
 export function permissionsForRole(role: AppRole): readonly Permission[] {
   return ROLE_PERMISSIONS[role];
+}
+
+/** Permissions an operator can tick on an employee. Affiliate portal grants are never included. */
+export const ASSIGNABLE_STAFF_PERMISSIONS: readonly Permission[] = PERMISSIONS.filter(
+  (permission) => !permission.startsWith('affiliate.'),
+);
+
+/**
+ * admin and super_admin keep the role catalog.
+ * employee receives only the grants stored for that person.
+ */
+export function effectivePermissions(
+  role: AppRole,
+  grants: readonly string[] = [],
+): Permission[] {
+  if (role !== 'employee') return [...permissionsForRole(role)];
+  const allowed = new Set<string>(ASSIGNABLE_STAFF_PERMISSIONS);
+  const resolved: Permission[] = [];
+  for (const grant of grants) {
+    if (!allowed.has(grant) || resolved.includes(grant as Permission)) continue;
+    resolved.push(grant as Permission);
+  }
+  return resolved;
 }
 
 export function roleHasPermission(role: AppRole, permission: Permission): boolean {

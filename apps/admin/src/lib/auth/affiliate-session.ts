@@ -36,7 +36,11 @@ async function loadProfile(
       .maybeSingle();
 
     if (!profileError && profile) {
-      return assertActiveAffiliate(profile as SessionProfile);
+      return assertActiveAffiliate({
+        ...(profile as SessionProfile),
+        company_name: null,
+        permissions: [],
+      });
     }
   } catch {
     // missing env / no DB — use runtime store
@@ -53,7 +57,9 @@ async function loadProfile(
     role: cached.role,
     affiliate_id: cached.affiliate_id,
     display_name: cached.display_name,
+    company_name: null,
     is_active: cached.is_active,
+    permissions: [],
   });
 }
 

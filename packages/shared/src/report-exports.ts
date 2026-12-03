@@ -40,6 +40,8 @@ export type ExportAccessContext = {
   role: AppRole;
   affiliate_id: string | null;
   permission: Permission;
+  /** Employee grants. Ignored for admin, super_admin, and affiliate. */
+  granted?: readonly Permission[];
 };
 
 const AFFILIATE_ALLOWED_REPORTS: ReadonlySet<ExportReportType> = new Set([
@@ -76,11 +78,15 @@ export function assertExportAccess(
   reportType: ExportReportType,
   requestAffiliateId?: string | null,
 ): { ok: true } | { ok: false; error: string } {
-  if (!roleHasPermission(ctx.role, ctx.permission)) {
+  const allowed =
+    ctx.role === 'employee'
+      ? (ctx.granted ?? []).includes(ctx.permission)
+      : roleHasPermission(ctx.role, ctx.permission);
+  if (!allowed) {
     return { ok: false, error: 'FORBIDDEN' };
   }
 
-  if (isAdminRole(ctx.role)) {
+  if (isAdminRole(ctx.role) || ctx.role === 'employee') {
     if (ctx.permission !== 'reports.export' && ctx.permission !== 'reports.read') {
       return { ok: false, error: 'FORBIDDEN' };
     }

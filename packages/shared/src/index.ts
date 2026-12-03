@@ -1,6 +1,6 @@
 /** Shared foundation types for Affluxa (M01.2+). */
 
-export const APP_ROLES = ['super_admin', 'admin', 'affiliate'] as const;
+export const APP_ROLES = ['super_admin', 'admin', 'employee', 'affiliate'] as const;
 export type AppRole = (typeof APP_ROLES)[number];
 
 export const AFFILIATE_COMPANY_STATUSES = ['active', 'suspended', 'inactive'] as const;
@@ -24,6 +24,7 @@ export type Profile = {
   role: AppRole;
   affiliate_id: string | null;
   display_name: string | null;
+  company_name?: string | null;
   email: string | null;
   is_active: boolean;
   created_at: string;
@@ -32,6 +33,11 @@ export type Profile = {
 
 export function isAdminRole(role: AppRole): boolean {
   return role === 'admin' || role === 'super_admin';
+}
+
+/** Admin console identities. Affiliates stay on the partner portal. */
+export function isStaffRole(role: AppRole): boolean {
+  return role === 'admin' || role === 'super_admin' || role === 'employee';
 }
 
 export * from './permissions';

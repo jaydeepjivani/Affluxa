@@ -10,7 +10,7 @@ describe('login page', () => {
   it('keeps the sign-in form contract', async () => {
     const html = await render({});
     expect(html).toContain('Sign in');
-    expect(html).toContain('For Affluxa admins and partners.');
+    expect(html).toContain('For Affluxa admins, employees, and partners.');
     expect(html).toContain('name="email"');
     expect(html).toContain('autoComplete="username"');
     expect(html).toContain('name="password"');

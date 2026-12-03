@@ -156,6 +156,8 @@ a { color: var(--coral-strong); }
 .afx-sidebar-user { display: flex; align-items: center; gap: 10px; padding: 6px 8px; min-width: 0; }
 .afx-sidebar-user > div { flex: 1; min-width: 0; }
 .afx-sidebar-user strong, .afx-sidebar-user small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.afx-sidebar-user a { color: inherit; text-decoration: none; }
+.afx-sidebar-user a:hover strong { text-decoration: underline; }
 .afx-sidebar-user small { color: var(--on-plum-muted); }
 .afx-sidebar-account { flex: none; }
 .afx-avatar { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--amber); color: var(--plum); font-weight: 800; font-size: 13px; flex: none; }

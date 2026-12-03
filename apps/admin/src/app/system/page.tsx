@@ -6,7 +6,7 @@ import {
   type BrandingThemeColors,
   type SystemSettings,
 } from '@affluxa/shared';
-import { requirePermission } from '@/lib/auth/authorize';
+import { requireAnyPermission } from '@/lib/auth/authorize';
 import { listAuditLogsAll } from '@/lib/audit/audit-service';
 import { getBrandingTheme } from '@/lib/system/branding-admin';
 import { getSystemSettings } from '@/lib/system/settings-service';
@@ -67,7 +67,7 @@ export default async function SystemPage({
 }) {
   let profile;
   try {
-    profile = await requirePermission('admin.access');
+    profile = await requireAnyPermission(['system.settings.manage', 'branding.manage']);
   } catch (error) {
     const message = error instanceof Error ? error.message : 'UNAUTHENTICATED';
     if (message === 'UNAUTHENTICATED' || message === 'PROFILE_REQUIRED') {
@@ -100,6 +100,7 @@ export default async function SystemPage({
       userName={userName}
       userId={profile.id}
       role={profile.role}
+      permissions={profile.permissions}
       settings={settings}
       branding={branding}
       assets={assets}
@@ -116,6 +117,7 @@ export function SystemConfigurationScreen({
   userName,
   userId,
   role,
+  permissions,
   settings,
   branding,
   assets = [],
@@ -128,6 +130,7 @@ export function SystemConfigurationScreen({
   userName: string;
   userId?: string;
   role: string;
+  permissions?: readonly string[];
   settings: SystemSettings;
   branding: { colors: BrandingThemeColors; status: string };
   assets?: SystemAssetView[];
@@ -138,6 +141,7 @@ export function SystemConfigurationScreen({
   savedKey?: 'settings' | 'branding';
 }) {
   const can = (permission: Parameters<typeof roleHasPermission>[1]) => {
+    if (permissions) return permissions.includes(permission);
     try {
       return roleHasPermission(role as AppRole, permission);
     } catch {

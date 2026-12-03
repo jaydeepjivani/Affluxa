@@ -414,6 +414,8 @@ function moduleIdFor(link: { path: string; surface: LinkSurface }): PlatformModu
       '/api/landing-pages',
       '/api/campaign-parameter-profiles',
       '/api/campaign-parameter-mappings',
+      '/employees',
+      '/account',
     ])
   ) {
     return 'M02';

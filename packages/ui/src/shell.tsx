@@ -4,8 +4,8 @@ import {
   ADMIN_NAV_GROUPS,
   AFFILIATE_NAV,
   NAV_ICONS,
-  activeNavGroup,
   isNavItemActive,
+  type NavGroup,
   type NavIconName,
 } from './nav';
 import { Mark } from './primitives';
@@ -55,6 +55,8 @@ export function AdminShell({
   logoUrl,
   activeHref,
   user,
+  navGroups,
+  accountHref,
   topbar,
   topbarActions,
   accountAction,
@@ -65,6 +67,10 @@ export function AdminShell({
   logoUrl?: string | null;
   activeHref?: string;
   user?: ShellUser;
+  /** When set, replaces the full admin menu (used to hide screens the person cannot open). */
+  navGroups?: readonly NavGroup[];
+  /** Makes the signed-in name a link, e.g. My profile. */
+  accountHref?: string;
   /** Left side of the topbar, e.g. a breadcrumb or page context. */
   topbar?: ReactNode;
   /** Right side of the topbar, e.g. the theme toggle. */
@@ -76,15 +82,19 @@ export function AdminShell({
   children: ReactNode;
 }) {
   const showTopbar = Boolean(topbar || topbarActions);
-  const openGroup = activeNavGroup(activeHref);
+  const groups = navGroups ?? ADMIN_NAV_GROUPS;
+  const visibleHrefs = new Set(groups.flatMap((group) => group.items.map((item) => item.href)));
+  const tabs = ADMIN_MOBILE_TABS.filter((tab) => visibleHrefs.has(tab.href));
+  const openGroup = groups.find((group) => group.items.some((item) => isNavItemActive(item.href, activeHref))) ?? null;
   const helpActive = helpHref ? isNavItemActive(helpHref, activeHref) : false;
-  const onTab = ADMIN_MOBILE_TABS.some((tab) => isNavItemActive(tab.href, activeHref));
+  const onTab = tabs.some((tab) => isNavItemActive(tab.href, activeHref));
+  const homeHref = visibleHrefs.has('/dashboard') ? '/dashboard' : (accountHref ?? '/account');
   return (
     <div className="afx-admin">
       <aside className="afx-sidebar" aria-label="Admin navigation">
-        <Brand brand={brand} logoUrl={logoUrl} href="/dashboard" />
+        <Brand brand={brand} logoUrl={logoUrl} href={homeHref} />
         <nav className="afx-sidenav">
-          {ADMIN_NAV_GROUPS.map((group) => {
+          {groups.map((group) => {
             const current = openGroup?.id === group.id;
             return (
               <details className="afx-sidenav-group" name="afx-admin-nav" open={current} key={group.id}>
@@ -131,7 +141,11 @@ export function AdminShell({
                   {initials(user.name)}
                 </span>
                 <div>
-                  <strong>{user.name}</strong>
+                  {accountHref ? (
+                    <a href={accountHref}><strong>{user.name}</strong></a>
+                  ) : (
+                    <strong>{user.name}</strong>
+                  )}
                   {user.detail ? <small>{user.detail}</small> : null}
                 </div>
                 {accountAction ? <span className="afx-sidebar-account">{accountAction}</span> : null}
@@ -150,7 +164,7 @@ export function AdminShell({
         <main className="afx-content">{children}</main>
       </div>
       <nav className="afx-tabbar" aria-label="Admin navigation (mobile)">
-        {ADMIN_MOBILE_TABS.map((tab) => {
+        {tabs.map((tab) => {
           const active = isNavItemActive(tab.href, activeHref);
           return (
             <a key={tab.href} href={tab.href} className="afx-tabbar-link" aria-current={active ? 'page' : undefined}>
@@ -167,7 +181,7 @@ export function AdminShell({
           <div className="afx-more-sheet" role="dialog" aria-label="All pages">
             <b className="afx-more-title">All pages</b>
             <div className="afx-more-groups">
-              {ADMIN_NAV_GROUPS.map((group) => (
+              {groups.map((group) => (
                 <div key={group.id} className="afx-more-group">
                   <span className="afx-more-heading">
                     <NavIcon name={group.id} />
