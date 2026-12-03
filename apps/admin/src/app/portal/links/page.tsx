@@ -18,6 +18,7 @@ import { PortalShell } from '@/components/portal-shell';
 import { CopyButton } from '@/components/copy-button';
 import { ShareLinkButton } from '@/components/portal-links-share';
 import { PortalLinkBuilder } from '@/components/portal-links-builder';
+import { affiliateClickCounts } from '@/lib/tracking-domains/click-stats';
 import { generatePortalLinkAction } from './actions';
 import ui from '../../clear-ui.module.css';
 import styles from './links.module.css';
@@ -37,9 +38,10 @@ export default async function PortalLinksPage({ searchParams }: { searchParams: 
   const { profile } = ctx;
 
   // Same permission as GET /api/affiliate/links (with and without ?history=1).
-  const [result, history] = await Promise.all([
+  const [result, history, clickCounts] = await Promise.all([
     listAffiliateOwnLinks(profile.affiliate_id),
     listAffiliateTrackingLinks(profile.affiliate_id).catch(() => null),
+    affiliateClickCounts(profile.affiliate_id).catch(() => ({})),
   ]);
 
   let variants: VariantsByCampaign = { ok: false };
@@ -78,6 +80,7 @@ export default async function PortalLinksPage({ searchParams }: { searchParams: 
       result={result}
       variants={variants}
       generate={roleHasPermission(profile.role, 'affiliate.links.generate') ? generatePortalLinkAction : undefined}
+      clickCounts={clickCounts}
     />
   );
 }
@@ -91,6 +94,7 @@ export function PortalLinksScreen({
   result,
   variants = { ok: false },
   generate,
+  clickCounts = {},
 }: {
   user: { name: string; email?: string | null };
   company: { name: string; detail?: string };
@@ -101,6 +105,7 @@ export function PortalLinksScreen({
   variants?: VariantsByCampaign;
   /** Server action; omitted when the role can't generate links (builder hidden). */
   generate?: (state: GenerateLinkState, formData: FormData) => Promise<GenerateLinkState>;
+  clickCounts?: Record<string, number>;
 }) {
   const query = q.trim();
   const all = result.ok ? result.value : null;
@@ -184,6 +189,9 @@ export function PortalLinksScreen({
                         </div>
                         <span className={ui.sub}>
                           {link.tracking_url ? `Active assignment${link.click_id ? ` · click_id ${link.click_id}` : ''}` : 'Active assignment'}
+                          {typeof clickCounts[link.campaign_id] === 'number'
+                            ? ` · ${clickCounts[link.campaign_id]} ${clickCounts[link.campaign_id] === 1 ? 'click' : 'clicks'}`
+                            : ''}
                         </span>
                         {link.tracking_url ? (
                           <p className={styles.url}>

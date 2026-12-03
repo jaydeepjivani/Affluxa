@@ -48,6 +48,7 @@
 | ADR-044 | Private Storage buckets `branding-private` and `invoices-private` are authoritative for branding uploads and invoice documents; Storage RLS mirrors affiliate folder isolation. | Approved (2026-11-18) |
 | ADR-045 | M09 ingest uses `getIngestStore()` → `SupabaseIntegrationStore` when service-role is configured; `getRuntimeIntegrationStore()` stays memory for admin property accessors. Admin registry/keys/mappings and M03 lead list/detail write/read through service-role with ADR-019 fallback. | Approved (2026-11-18) |
 | ADR-049 | Postback configs/logs and tracking-link generations persist via service-role repositories when configured; in-memory lead runtime stores remain ADR-019 fallback. Secrets stay encrypted at rest (`secret_encrypted`) and are never returned on list/read APIs. | Approved (2026-11-18) |
+| ADR-050 | A campaign may select one tracking subdomain. Partner clicks count and redirect only when the request host is that active domain; verify probes are not clicks. Campaigns without a domain keep app-host rotator links. | Approved (2026-12-03) |
 
 ## Decisions requiring technical confirmation during implementation
 - Exact hosting/runtime for the integration API and redirect engine (provider confirmation; ADR-014 is provisional).

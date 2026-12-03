@@ -1,3 +1,4 @@
+import { appHostsFromEnv, trackingHostGate } from '@affluxa/shared';
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
@@ -20,6 +21,18 @@ export function isPublicPath(pathname: string): boolean {
 }
 
 export async function updateSession(request: NextRequest) {
+  const hostGate = trackingHostGate({
+    host: request.headers.get('x-forwarded-host') ?? request.headers.get('host'),
+    pathname: request.nextUrl.pathname,
+    appHosts: appHostsFromEnv(process.env),
+  });
+  if (hostGate === 'deny') {
+    return NextResponse.json(
+      { error: 'not_found' },
+      { status: 404, headers: { 'Cache-Control': 'no-store', 'X-Affluxa-Tracking': 'host' } },
+    );
+  }
+
   let response = NextResponse.next({
     request: { headers: request.headers },
   });

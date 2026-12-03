@@ -20,6 +20,7 @@ export type CampaignRecord = {
   availability_notes: string;
   starts_at: string | null;
   ends_at: string | null;
+  tracking_domain_id: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -39,6 +40,7 @@ export type CampaignWriteInput = {
   availability_notes: string;
   starts_at: string | null;
   ends_at: string | null;
+  tracking_domain_id: string | null;
 };
 
 export type CampaignValidation =
@@ -167,6 +169,11 @@ export function validateCampaignWrite(input: unknown): CampaignValidation {
     return { ok: false, error: 'availability_notes must be at most 5000 characters.' };
   }
 
+  const trackingRaw = normalizeOptionalText(data.tracking_domain_id);
+  if (trackingRaw && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(trackingRaw)) {
+    return { ok: false, error: 'tracking_domain_id must be a valid UUID.' };
+  }
+
   return {
     ok: true,
     value: {
@@ -184,6 +191,7 @@ export function validateCampaignWrite(input: unknown): CampaignValidation {
       availability_notes,
       starts_at: starts_at.value,
       ends_at: ends_at.value,
+      tracking_domain_id: trackingRaw,
     },
   };
 }

@@ -1,4 +1,5 @@
 import { buildTrackingLink } from '@affluxa/shared';
+import { lookupLockedTrackingBase } from '@/lib/tracking-domains/domain-service';
 import { createClient } from '@/lib/supabase/server';
 import { getTrackingLinkStore } from '@/lib/leads/lead-runtime-store';
 import { hasServiceRoleConfigured } from '@/lib/supabase/env';
@@ -76,7 +77,8 @@ export async function generateTrackingLink(
   const data = input as Record<string, unknown>;
   const affiliate_id = String(data.affiliate_id ?? '').trim();
   const campaign_id = String(data.campaign_id ?? '').trim();
-  const base_url = String(data.base_url ?? '').trim();
+  const lockedBase = await lookupLockedTrackingBase(campaign_id);
+  const base_url = lockedBase ?? String(data.base_url ?? '').trim();
   const landing_page_id =
     data.landing_page_id == null || data.landing_page_id === ''
       ? null

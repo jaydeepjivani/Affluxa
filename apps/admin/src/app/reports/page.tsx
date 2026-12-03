@@ -160,6 +160,31 @@ export function ReportsScreen({
           </table>
         </div>
         <p className={ui.note}>{catalog.rotator_scope_note}</p>
+        {tracking.value.domains?.length ? (
+          <div style={{ overflowX: 'auto', marginTop: 16 }}>
+            <table className={ui.table} style={{ minWidth: 560 }}>
+              <caption className="afx-visually-hidden">Clicks by tracking domain</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Tracking domain</th>
+                  <th scope="col">Clicks</th>
+                  <th scope="col">Partners</th>
+                  <th scope="col">Campaigns</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tracking.value.domains?.map((row) => (
+                  <tr key={row.tracking_domain_id}>
+                    <td>{row.hostname}</td>
+                    <td>{formatCount(row.clicks)}</td>
+                    <td>{formatCount(row.affiliates)}</td>
+                    <td>{formatCount(row.campaigns)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
       </section>
     </>
   );

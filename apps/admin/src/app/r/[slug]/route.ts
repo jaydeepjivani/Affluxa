@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { TRACKING_PROBE_SLUG } from '@affluxa/shared';
 import { resolvePublicRedirect } from '@/lib/rotators/rotator-service';
 
 type Params = { params: Promise<{ slug: string }> };
@@ -9,11 +10,24 @@ type Params = { params: Promise<{ slug: string }> };
  */
 export async function GET(request: Request, { params }: Params) {
   const { slug } = await params;
+  if (slug === TRACKING_PROBE_SLUG) {
+    return NextResponse.json(
+      { ok: true, probe: true },
+      {
+        status: 200,
+        headers: {
+          'Cache-Control': 'no-store',
+          'X-Affluxa-Tracking': 'probe',
+        },
+      },
+    );
+  }
   const url = new URL(request.url);
   const result = await resolvePublicRedirect({
     slug,
     searchParams: url.searchParams,
     userAgent: request.headers.get('user-agent'),
+    requestHost: request.headers.get('x-forwarded-host') ?? request.headers.get('host'),
   });
 
   if (!result.ok) {

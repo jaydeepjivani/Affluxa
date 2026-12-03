@@ -15,6 +15,7 @@ import {
 import type { InvoiceRecord } from './finance';
 import type { LeadProjection, LeadStatus } from './lead-projection';
 import type { PostbackLog } from './postbacks';
+import type { DomainClickBreakdown } from './tracking-domains';
 import {
   analyticsReconciles,
   buildRotatorAnalytics,
@@ -151,6 +152,7 @@ export type TrackingReportSummary = {
     success_rate: number | null;
   };
   rotator: RotatorAnalyticsSummary | null;
+  domains: DomainClickBreakdown[];
   reconciles: boolean;
 };
 
@@ -429,6 +431,7 @@ export function buildTrackingReport(input: {
   period_end?: string | null;
   postbackLogs: PostbackLog[];
   rotatorAnalytics?: RotatorAnalyticsSummary | null;
+  domainClicks?: DomainClickBreakdown[];
 }): TrackingReportSummary {
   const timezone = input.timezone ?? DEFAULT_REPORTING_TIMEZONE;
   const start = input.period_start ?? null;
@@ -460,6 +463,7 @@ export function buildTrackingReport(input: {
       success_rate: denom === 0 ? null : success / denom,
     },
     rotator,
+    domains: input.domainClicks ?? [],
     reconciles: rotator ? analyticsReconciles(rotator) : true,
   };
 }

@@ -9,6 +9,7 @@ import {
   validateRotatorMacroTemplate,
 } from '@affluxa/shared';
 import { createClient } from '@/lib/supabase/server';
+import { gatePublicClick } from '@/lib/tracking-domains/domain-service';
 import { hasServiceRoleConfigured } from '@/lib/supabase/env';
 import {
   dbGetRotator,
@@ -418,6 +419,7 @@ export async function resolvePublicRedirect(input: {
   slug: string;
   searchParams: URLSearchParams;
   userAgent?: string | null;
+  requestHost?: string | null;
 }): Promise<
   | { ok: true; redirect_url: string; click_id: string; status: 302 }
   | { ok: false; error: string; status: number }
@@ -433,10 +435,22 @@ export async function resolvePublicRedirect(input: {
     source: input.searchParams.get('source'),
     user_agent: input.userAgent,
   };
+  const gate = await gatePublicClick({
+    requestHost: input.requestHost ?? null,
+    campaignId: redirectInput.campaign_id,
+    affiliateId: redirectInput.affiliate_id,
+  });
+  if (!gate.ok) return gate;
+
+  const attributed = {
+    ...redirectInput,
+    tracking_domain_id: gate.tracking_domain_id,
+    tracking_hostname: gate.hostname,
+  };
 
   const result = hasServiceRoleConfigured()
-    ? await dbResolveRedirect(redirectInput)
-    : getRotatorMemoryStore().resolveRedirect(redirectInput);
+    ? await dbResolveRedirect(attributed)
+    : getRotatorMemoryStore().resolveRedirect(attributed);
 
   if (!result.ok) {
     const status = result.error === 'rotator_inactive' ? 409 : 503;

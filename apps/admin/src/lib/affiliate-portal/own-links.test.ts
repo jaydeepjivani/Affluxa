@@ -18,6 +18,17 @@ describe('assembleAffiliateOwnLinks', () => {
     expect(links.campaigns[0]?.tracking_url).toBe(url);
   });
 
+  it('uses the campaign tracking domain instead of the app origin', () => {
+    const links = assembleAffiliateOwnLinks({
+      origin: 'https://admin.example.com',
+      affiliateId: AFF,
+      campaigns: [{ id: CAMP, name: 'RH-Roofing-JJ', status: 'active', tracking_host: 'go.brand.com' }],
+      rotators: [{ id: '33333333-3333-4333-8333-333333333333', name: 'RH-Roofing-JJ', slug: 'rh-roofing-jj', campaign_id: CAMP }],
+    });
+    expect(links.campaigns[0]?.tracking_url.startsWith('https://go.brand.com/r/rh-roofing-jj?')).toBe(true);
+    expect(links.rotators[0]?.public_url.startsWith('https://go.brand.com/r/rh-roofing-jj?')).toBe(true);
+  });
+
   it('lists an assigned campaign with an empty URL when no rotator is attached', () => {
     const links = assembleAffiliateOwnLinks({
       origin: 'https://admin.example.com',

@@ -15,7 +15,7 @@ export const AUDIT_RESOURCE_TYPES = [
 ] as const;
 
 /** Action domains shown as quick filters (matched as a substring of the action, like the Action filter). */
-export const AUDIT_DOMAINS = ['affiliate', 'campaign', 'landing_page', 'lead', 'rotator', 'tracking_link', 'postback', 'invoice', 'whatsapp', 'system'] as const;
+export const AUDIT_DOMAINS = ['affiliate', 'campaign', 'landing_page', 'lead', 'rotator', 'tracking_domain', 'tracking_link', 'postback', 'invoice', 'whatsapp', 'system'] as const;
 
 const RESOURCE_PAGES: Record<string, { label: string; href: (id: string) => string }> = {
   affiliate_company: { label: 'affiliate', href: (id) => `/affiliates/${id}` },
@@ -29,6 +29,7 @@ const RESOURCE_PAGES: Record<string, { label: string; href: (id: string) => stri
   invoice: { label: 'invoice', href: (id) => `/invoices/${id}` },
   postback: { label: 'postbacks', href: () => '/postbacks' },
   tracking_link: { label: 'tracking links', href: () => '/tracking-links' },
+  tracking_domain: { label: 'tracking domain', href: (id) => `/tracking-domains/${id}` },
   whatsapp_settings: { label: 'WhatsApp settings', href: () => '/whatsapp' },
   system_settings: { label: 'system settings', href: () => '/system' },
 };
