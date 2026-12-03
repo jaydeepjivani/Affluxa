@@ -508,7 +508,7 @@ export const GUIDES: readonly Guide[] = [
       {
         title: 'Publish DNS',
         detail:
-          'Add the CNAME on the tracking name and the TXT on the separate name shown on the domain page. Both records on the same name make the DNS zone invalid.',
+          'Edit the one CNAME on the tracking name so it points at the target on the domain page, usually cname.vercel-dns.com. Do not add a second CNAME. Put the TXT on the separate name shown beside it.',
       },
       {
         title: 'Check and verify',

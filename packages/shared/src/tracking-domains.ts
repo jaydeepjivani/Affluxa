@@ -1,8 +1,8 @@
 /** Custom tracking domains: hostname rules, live-check results, and click-host gating. */
 
-import { normalizeHost } from './tracking-host-gate';
+import { normalizeHost, VERCEL_ASSIGNED_CNAME } from './tracking-host-gate';
 
-export { appHostsFromEnv, chooseCnameTarget, normalizeHost, trackingCnameTarget, trackingHostGate, usableCnameTarget } from './tracking-host-gate';
+export { appHostsFromEnv, chooseCnameTarget, normalizeHost, trackingCnameTarget, trackingHostGate, usableCnameTarget, VERCEL_ASSIGNED_CNAME } from './tracking-host-gate';
 
 export const TRACKING_DOMAIN_STATUSES = ['pending_dns', 'active', 'disabled'] as const;
 export type TrackingDomainStatus = (typeof TRACKING_DOMAIN_STATUSES)[number];
@@ -94,7 +94,8 @@ function normDns(value: string): string {
 export function evaluateDomainChecks(obs: DomainObservations): Omit<DomainCheckReport, 'checked_at'> {
   const target = normDns(obs.cnameTarget);
   const cnames = obs.cnames.map(normDns).filter(Boolean);
-  const cnameOk = Boolean(target) && cnames.includes(target);
+  const matched = cnames.includes(target) ? target : cnames.includes(VERCEL_ASSIGNED_CNAME) ? VERCEL_ASSIGNED_CNAME : '';
+  const cnameOk = Boolean(matched);
   const token = obs.verificationToken.trim();
   const txtOk = Boolean(token) && obs.txtValues.some((value) => value.includes(token));
   const clickOk = obs.hostnameOk;
@@ -111,8 +112,8 @@ export function evaluateDomainChecks(obs: DomainObservations): Omit<DomainCheckR
       label: 'CNAME',
       status: cnameOk ? 'pass' : 'fail',
       detail: cnameOk
-        ? `CNAME points at ${target}.`
-        : `Expected CNAME ${target || '(not set)'}. DNS returned ${cnames.length ? cnames.join(', ') : 'no CNAME'}.`,
+        ? `CNAME points at ${matched}.`
+        : `Edit the existing CNAME so it points at ${target || VERCEL_ASSIGNED_CNAME}. Do not add a second CNAME on the same name. DNS returned ${cnames.length ? cnames.join(', ') : 'no CNAME'}.`,
     },
     {
       id: 'txt',

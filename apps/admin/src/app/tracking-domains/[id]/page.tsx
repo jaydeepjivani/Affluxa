@@ -86,10 +86,8 @@ export default async function TrackingDomainDetailPage({ params, searchParams }:
         <section className={ui.card}>
           <h2 className={ui.cardTitle}>DNS records</h2>
           <p className={ui.note}>
-            Add these as two different names. A CNAME and a TXT on {domain.hostname} together make the zone invalid.
-            {placeholderTarget
-              ? ` ${domain.cname_target} is not a hostname. Point the CNAME at ${cnameTarget}, the stable domain under Vercel → Domains, not the Deployment URL.`
-              : ''}
+            Keep one CNAME on {domain.hostname}. If Vercel asks for a CNAME on that same name, edit this record and set its target to {cnameTarget}. A second CNAME is rejected by DNS. Put the TXT on the other name below.
+            {placeholderTarget ? ` ${domain.cname_target} is not a hostname.` : ''}
           </p>
           <dl>
             <dt>CNAME</dt>

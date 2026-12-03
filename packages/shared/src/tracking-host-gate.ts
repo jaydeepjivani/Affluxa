@@ -32,6 +32,13 @@ export function appHostsFromEnv(env: Record<string, string | undefined>): string
   return hosts;
 }
 
+/** The single CNAME value Vercel shows when a subdomain is added to a project. */
+export const VERCEL_ASSIGNED_CNAME = 'cname.vercel-dns.com';
+
+function onVercel(env: Record<string, string | undefined>): boolean {
+  return env.VERCEL === '1' || Boolean(env.VERCEL_URL) || Boolean(env.VERCEL_PROJECT_PRODUCTION_URL);
+}
+
 /** A real DNS hostname. Placeholders such as your_vercel_domain are rejected. */
 export function usableCnameTarget(value: string | null | undefined): string {
   const host = normalizeHost(value);
@@ -52,6 +59,7 @@ function deploymentHosts(env: Record<string, string | undefined>): Set<string> {
 export function trackingCnameTarget(env: Record<string, string | undefined>): string {
   const explicit = usableCnameTarget(env.AFFLUXA_TRACKING_CNAME_TARGET);
   if (explicit) return explicit;
+  if (onVercel(env)) return VERCEL_ASSIGNED_CNAME;
   const deployment = deploymentHosts(env);
   const hosts = appHostsFromEnv(env).map((host) => usableCnameTarget(host)).filter((host) => host && !deployment.has(host));
   const projectAlias = hosts.find((host) => host.endsWith('.vercel.app'));
@@ -60,7 +68,7 @@ export function trackingCnameTarget(env: Record<string, string | undefined>): st
 
 /**
  * Pick the host Check and verify should expect.
- * A placeholder saved on the domain is replaced by the stable *.vercel.app alias DNS already returns.
+ * On Vercel the one allowed CNAME points at cname.vercel-dns.com. A placeholder is not used.
  */
 export function chooseCnameTarget(input: {
   stored: string | null | undefined;
@@ -69,12 +77,13 @@ export function chooseCnameTarget(input: {
 }): string {
   const explicit = usableCnameTarget(input.env.AFFLUXA_TRACKING_CNAME_TARGET);
   if (explicit) return explicit;
+  const observed = input.observed.map((value) => usableCnameTarget(value)).filter(Boolean);
+  if (observed.includes(VERCEL_ASSIGNED_CNAME)) return VERCEL_ASSIGNED_CNAME;
+  if (onVercel(input.env)) return VERCEL_ASSIGNED_CNAME;
   const stored = usableCnameTarget(input.stored);
   if (stored) return stored;
   const deployment = deploymentHosts(input.env);
-  const alias = input.observed
-    .map((value) => usableCnameTarget(value))
-    .find((host) => host.endsWith('.vercel.app') && !deployment.has(host));
+  const alias = observed.find((host) => host.endsWith('.vercel.app') && !deployment.has(host));
   if (alias) return alias;
   return trackingCnameTarget(input.env);
 }
