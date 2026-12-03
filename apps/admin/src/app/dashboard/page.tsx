@@ -59,7 +59,7 @@ export default async function DashboardPage({
 
   return (
     <DashboardScreen
-      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role }}
+      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role, grants: profile.grants }}
       brand={locale.brand}
       period={period}
       result={result}
@@ -77,7 +77,7 @@ export function DashboardScreen({
   affiliates,
   campaigns,
 }: {
-  user: { name: string; detail?: string };
+  user: { name: string; detail?: string; grants?: readonly string[] };
   brand: string;
   period: string;
   result: Result;

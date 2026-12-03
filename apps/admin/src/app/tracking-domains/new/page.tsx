@@ -22,7 +22,7 @@ export default async function NewTrackingDomainPage({ searchParams }: { searchPa
     <ClearAdminShell
       brand={locale.brand}
       activeHref="/tracking-domains"
-      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role }}
+      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role, grants: profile.grants }}
       crumbs={[{ label: 'Tracking domains', href: '/tracking-domains' }, { label: 'New domain' }]}
     >
       <div className={ui.page}>

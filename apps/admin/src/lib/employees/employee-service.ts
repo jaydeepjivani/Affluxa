@@ -13,7 +13,8 @@ import {
 } from './employee-shared';
 
 export {
-  EMPLOYEE_PERMISSION_OPTIONS,
+  expandStoredGrants,
+  moduleGrantLabel,
   permissionLabel,
   roleTitle,
   staffChangeError,
@@ -74,7 +75,7 @@ function toRecord(
     email: row.email,
     role: row.role,
     is_active: row.is_active,
-    permissions: effectivePermissions(row.role, grants),
+    permissions: row.role === 'employee' ? [...grants] : [...effectivePermissions(row.role)],
     created_at: row.created_at,
   };
 }
@@ -109,7 +110,7 @@ export async function getStaff(id: string): Promise<ServiceResult<StaffRecord>> 
   return { ok: true, value: found };
 }
 
-async function replaceGrants(profileId: string, role: StaffRole, permissions: readonly Permission[]): Promise<string | null> {
+async function replaceGrants(profileId: string, role: StaffRole, permissions: readonly string[]): Promise<string | null> {
   const service = createServiceClient();
   const { error: deleteError } = await service.from('profile_permissions').delete().eq('profile_id', profileId);
   if (deleteError) return deleteError.message;

@@ -34,7 +34,7 @@ export default async function NewCampaignPage({
 
   return (
     <NewCampaignScreen
-      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role }}
+      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role, grants: profile.grants }}
       brand={locale.brand}
       error={params.error}
       domains={domains.ok ? domains.value.filter((row) => row.status !== 'disabled').map((row) => ({ id: row.id, hostname: row.hostname, status: row.status })) : []}
@@ -42,7 +42,7 @@ export default async function NewCampaignPage({
   );
 }
 
-export function NewCampaignScreen({ user, brand, error, domains = [] }: { user: { name: string; detail?: string }; brand: string; error?: string; domains?: { id: string; hostname: string; status: string }[] }) {
+export function NewCampaignScreen({ user, brand, error, domains = [] }: { user: { name: string; detail?: string; grants?: readonly string[] }; brand: string; error?: string; domains?: { id: string; hostname: string; status: string }[] }) {
   return (
     <ClearAdminShell
       brand={brand}

@@ -35,6 +35,7 @@ describe('employee write validation', () => {
     if (!created.ok) return;
     expect(created.value.email).toBe('ada@example.com');
     expect(created.value.permissions).toEqual(['leads.read']);
+    expect(created.value.permissions).not.toContain('screen:/tracking-links');
   });
 
   it('lets an edit leave the password blank and blocks short replacements', () => {

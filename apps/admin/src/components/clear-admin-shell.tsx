@@ -23,12 +23,12 @@ export function ClearAdminShell({
   children,
 }: {
   activeHref: string;
-  user: { name: string; detail?: string };
+  user: { name: string; detail?: string; grants?: readonly string[] };
   brand?: string;
   crumbs: Crumb[];
   children: ReactNode;
 }) {
-  const permissions = currentRequestPermissions();
+  const permissions = user.grants ?? currentRequestPermissions();
   return (
     <ClearTheme className={styles.shell}>
       <AdminShell

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { requirePermission } from '@/lib/auth/authorize';
 import { loadAdminLocale } from '@/lib/affiliates/affiliate-view';
-import { getStaff, permissionLabel, roleTitle, type StaffRole } from '@/lib/employees/employee-service';
+import { expandStoredGrants, getStaff, moduleGrantLabel, roleTitle, type StaffRole } from '@/lib/employees/employee-service';
 import { EmployeeForm } from '@/components/employee-form';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
 import styles from '../../clear-ui.module.css';
@@ -34,7 +34,7 @@ export default async function EmployeeDetailPage({
     <ClearAdminShell
       brand={locale.brand}
       activeHref="/employees"
-      user={{ name: profile.display_name || profile.email || profile.id, detail: roleTitle(profile.role) }}
+      user={{ name: profile.display_name || profile.email || profile.id, detail: roleTitle(profile.role), grants: profile.grants }}
       crumbs={[{ label: 'Partners' }, { label: 'Employees', href: '/employees' }, { label: result.ok ? result.value.display_name : 'Employee' }]}
     >
       <div className={styles.page}>
@@ -68,9 +68,9 @@ export default async function EmployeeDetailPage({
             {result.value.role === 'employee' ? (
               <p className={styles.note}>
                 Assigned modules:{' '}
-                {result.value.permissions.length === 0
+                {expandStoredGrants(result.value.permissions).length === 0
                   ? 'none yet — they can sign in and open only their profile.'
-                  : result.value.permissions.map((permission) => permissionLabel(permission)).join(', ')}
+                  : expandStoredGrants(result.value.permissions).map((grant) => moduleGrantLabel(grant)).join(', ')}
               </p>
             ) : null}
             <EmployeeForm

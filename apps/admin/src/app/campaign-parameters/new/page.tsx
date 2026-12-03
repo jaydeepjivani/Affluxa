@@ -40,7 +40,7 @@ export default async function NewCampaignParameterProfilePage({
 
   return (
     <NewProfileScreen
-      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role }}
+      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role, grants: profile.grants }}
       brand={locale.brand}
       params={params}
       campaigns={campaigns}
@@ -60,7 +60,7 @@ export function NewProfileScreen({
   campaigns,
   existingProfiles,
 }: {
-  user: { name: string; detail?: string };
+  user: { name: string; detail?: string; grants?: readonly string[] };
   brand: string;
   params: Params;
   campaigns: CampaignsResult;

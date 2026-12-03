@@ -44,7 +44,7 @@ export default async function NewAffiliatePage({
 
   return (
     <NewAffiliateScreen
-      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role }}
+      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role, grants: profile.grants }}
       brand={locale.brand}
       error={params.error}
     />
@@ -56,7 +56,7 @@ export function NewAffiliateScreen({
   brand,
   error,
 }: {
-  user: { name: string; detail?: string };
+  user: { name: string; detail?: string; grants?: readonly string[] };
   brand: string;
   error?: string;
 }) {

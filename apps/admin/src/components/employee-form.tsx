@@ -1,13 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { SearchSelect } from '@affluxa/ui';
-import type { Permission } from '@affluxa/shared';
 import styles from '@/app/clear-ui.module.css';
 import {
-  EMPLOYEE_PERMISSION_OPTIONS,
-  permissionLabel,
+  STAFF_MODULE_TREE,
+  expandStoredGrants,
+  moduleLeaves,
+  type ModuleNode,
   type StaffRecord,
   type StaffRole,
 } from '@/lib/employees/employee-shared';
@@ -26,6 +27,7 @@ export function EmployeeForm({
   cancelHref: string;
 }) {
   const [role, setRole] = useState<StaffRole>(employee?.role ?? 'employee');
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set(expandStoredGrants(employee?.permissions ?? [])));
   const roles: StaffRole[] = actorRole === 'super_admin' ? ['super_admin', 'admin', 'employee'] : ['admin', 'employee'];
   const roleChoices = employee?.role === 'super_admin' && !roles.includes('super_admin') ? (['super_admin', ...roles] as StaffRole[]) : roles;
 
@@ -80,29 +82,18 @@ export function EmployeeForm({
           </SearchSelect>
         </label>
       </div>
-      <fieldset className={styles.field} style={{ marginTop: 16 }} disabled={role !== 'employee'}>
+      <fieldset className={styles.moduleTree} disabled={role !== 'employee'}>
         <legend className={styles.fieldLabel}>Modules</legend>
         <p className={styles.fieldHint}>
           {role === 'employee'
-            ? 'Checked modules are the only screens this person sees after signing in.'
-            : 'Admin and super admin include the full operational set. Switch the role to Employee to choose modules.'}
+            ? 'Tick a module to include its screens. Only ticked screens appear after this person signs in.'
+            : 'Admin and super admin include every module. Switch the role to Employee to choose screens.'}
         </p>
-        <div className={styles.grid2}>
-          {EMPLOYEE_PERMISSION_OPTIONS.map((permission) => (
-            <label key={permission} className={styles.field} htmlFor={`perm-${permission}`}>
-              <span>
-                <input
-                  id={`perm-${permission}`}
-                  type="checkbox"
-                  name="permissions"
-                  value={permission}
-                  defaultChecked={employee?.role === 'employee' && employee.permissions.includes(permission as Permission)}
-                />{' '}
-                {permissionLabel(permission)}
-              </span>
-            </label>
+        <ul>
+          {STAFF_MODULE_TREE.map((node) => (
+            <ModuleBranch key={node.id} node={node} selected={selected} onChange={setSelected} />
           ))}
-        </div>
+        </ul>
       </fieldset>
       <div className={styles.formFoot}>
         <button type="submit" className={styles.btnPrimary}>
@@ -113,5 +104,62 @@ export function EmployeeForm({
         </Link>
       </div>
     </form>
+  );
+}
+
+function leafIds(node: ModuleNode): string[] {
+  return moduleLeaves([node]).map((leaf) => leaf.id);
+}
+
+function ModuleBranch({
+  node,
+  selected,
+  onChange,
+}: {
+  node: ModuleNode;
+  selected: ReadonlySet<string>;
+  onChange: (next: ReadonlySet<string>) => void;
+}) {
+  const ids = useMemo(() => leafIds(node), [node]);
+  const checkedCount = ids.filter((id) => selected.has(id)).length;
+  const allChecked = ids.length > 0 && checkedCount === ids.length;
+  const someChecked = checkedCount > 0 && !allChecked;
+  const box = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (box.current) box.current.indeterminate = someChecked;
+  }, [someChecked]);
+
+  function toggle(on: boolean) {
+    const next = new Set(selected);
+    for (const id of ids) {
+      if (on) next.add(id);
+      else next.delete(id);
+    }
+    onChange(next);
+  }
+
+  const isLeaf = !node.children?.length;
+  return (
+    <li>
+      <label>
+        <input
+          ref={box}
+          id={`perm-${node.id}`}
+          type="checkbox"
+          name={isLeaf ? 'permissions' : undefined}
+          value={isLeaf ? node.id : undefined}
+          checked={isLeaf ? selected.has(node.id) : allChecked}
+          onChange={(event) => toggle(event.target.checked)}
+        />
+        <span>{node.label}</span>
+      </label>
+      {node.children?.length ? (
+        <ul>
+          {node.children.map((child) => (
+            <ModuleBranch key={child.id} node={child} selected={selected} onChange={onChange} />
+          ))}
+        </ul>
+      ) : null}
+    </li>
   );
 }

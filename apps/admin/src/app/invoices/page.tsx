@@ -69,7 +69,7 @@ export default async function InvoicesPage({
 
   return (
     <InvoicesListScreen
-      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role }}
+      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role, grants: profile.grants }}
       brand={locale.brand}
       timezone={locale.timezone}
       now={requestTime()}
@@ -95,7 +95,7 @@ export function InvoicesListScreen({
   timezones,
   actions,
 }: {
-  user: { name: string; detail?: string };
+  user: { name: string; detail?: string; grants?: readonly string[] };
   brand: string;
   timezone: string;
   now: string;

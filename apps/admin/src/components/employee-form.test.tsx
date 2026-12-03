@@ -19,8 +19,12 @@ describe('employee form', () => {
     expect(html).toContain('name="password"');
     expect(html).toContain('name="role"');
     expect(html).toContain('name="status"');
-    expect(html).toContain('value="leads.read"');
-    expect(html).toContain('value="employees.manage"');
+    expect(html).toContain('Landing pages');
+    expect(html).toContain('Campaign parameters');
+    expect(html).toContain('Assignments');
+    expect(html).toContain('Tracking links');
+    expect(html).toContain('>Campaigns<');
+    expect(html).not.toContain('Campaigns, landing pages, assignments');
     expect(html).not.toContain('value="super_admin"');
   });
 });

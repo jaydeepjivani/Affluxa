@@ -101,6 +101,7 @@ export default async function SystemPage({
       userId={profile.id}
       role={profile.role}
       permissions={profile.permissions}
+      grants={profile.grants}
       settings={settings}
       branding={branding}
       assets={assets}
@@ -118,6 +119,7 @@ export function SystemConfigurationScreen({
   userId,
   role,
   permissions,
+  grants,
   settings,
   branding,
   assets = [],
@@ -131,6 +133,7 @@ export function SystemConfigurationScreen({
   userId?: string;
   role: string;
   permissions?: readonly string[];
+  grants?: readonly string[];
   settings: SystemSettings;
   branding: { colors: BrandingThemeColors; status: string };
   assets?: SystemAssetView[];
@@ -152,7 +155,7 @@ export function SystemConfigurationScreen({
     <ClearAdminShell
       brand={settings.system_name}
       activeHref="/system"
-      user={{ name: userName, detail: role }}
+      user={{ name: userName, detail: role, grants }}
       crumbs={[{ label: 'Platform' }, { label: 'System configuration' }]}
     >
       <SystemConfigEditor

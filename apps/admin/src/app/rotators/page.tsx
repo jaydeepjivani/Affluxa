@@ -56,7 +56,7 @@ export default async function RotatorsPage({
 
   return (
     <RotatorsListScreen
-      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role }}
+      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role, grants: profile.grants }}
       brand={locale.brand}
       now={requestTime()}
       params={params}
@@ -74,7 +74,7 @@ export function RotatorsListScreen({
   result,
   countRows,
 }: {
-  user: { name: string; detail?: string };
+  user: { name: string; detail?: string; grants?: readonly string[] };
   brand: string;
   /** Server time (ISO) for each rotator's local time. */
   now: string;

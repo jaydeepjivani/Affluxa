@@ -29,7 +29,7 @@ export default async function NewEmployeePage({
     <ClearAdminShell
       brand={locale.brand}
       activeHref="/employees"
-      user={{ name: profile.display_name || profile.email || profile.id, detail: roleTitle(profile.role) }}
+      user={{ name: profile.display_name || profile.email || profile.id, detail: roleTitle(profile.role), grants: profile.grants }}
       crumbs={[{ label: 'Partners' }, { label: 'Employees', href: '/employees' }, { label: 'New' }]}
     >
       <div className={styles.page}>

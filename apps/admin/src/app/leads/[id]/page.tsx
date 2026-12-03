@@ -35,7 +35,7 @@ export default async function LeadDetailPage({ params }: { params: Params }) {
 
   return (
     <LeadDetailScreen
-      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role }}
+      user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role, grants: profile.grants }}
       brand={locale.brand}
       timezone={locale.timezone}
       result={result}
@@ -49,7 +49,7 @@ export function LeadDetailScreen({
   timezone,
   result,
 }: {
-  user: { name: string; detail?: string };
+  user: { name: string; detail?: string; grants?: readonly string[] };
   brand: string;
   timezone: string;
   result: { ok: true; value: LeadDetail } | { ok: false; error: string; status?: number };
