@@ -91,11 +91,14 @@ describe('click host gate', () => {
     ).toBe(false);
   });
 
-  it('serves only the click route on a customer host', () => {
-    expect(trackingHostGate({ host: 'go.brand.com', pathname: '/r/solar', appHosts: ['admin.example.com'] })).toBe('allow');
-    expect(trackingHostGate({ host: 'go.brand.com', pathname: '/campaigns', appHosts: ['admin.example.com'] })).toBe('deny');
-    expect(trackingHostGate({ host: 'admin.example.com', pathname: '/campaigns', appHosts: ['admin.example.com'] })).toBe('app');
+  it('serves only the click route on a registered tracking host', () => {
+    const trackingHosts = ['go.brand.com'];
+    expect(trackingHostGate({ host: 'go.brand.com', pathname: '/r/solar', appHosts: ['admin.example.com'], trackingHosts })).toBe('allow');
+    expect(trackingHostGate({ host: 'go.brand.com', pathname: '/campaigns', appHosts: ['admin.example.com'], trackingHosts })).toBe('deny');
+    expect(trackingHostGate({ host: 'admin.example.com', pathname: '/campaigns', appHosts: ['admin.example.com'], trackingHosts })).toBe('app');
     expect(trackingHostGate({ host: 'localhost:3000', pathname: '/login', appHosts: [] })).toBe('app');
+    expect(trackingHostGate({ host: 'affluxa-admin.vercel.app', pathname: '/', appHosts: [] })).toBe('app');
+    expect(trackingHostGate({ host: 'admin.customer.com', pathname: '/dashboard', appHosts: [], trackingHosts: [] })).toBe('app');
   });
 });
 

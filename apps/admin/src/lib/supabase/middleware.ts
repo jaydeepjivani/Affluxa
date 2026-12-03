@@ -1,4 +1,5 @@
-import { appHostsFromEnv, trackingHostGate } from '@affluxa/shared/tracking-domains';
+import { appHostsFromEnv, trackingHostGate } from '../../../../../packages/shared/src/tracking-host-gate';
+import { registeredTrackingHosts } from '@/lib/tracking-domains/registered-hosts';
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
@@ -25,6 +26,7 @@ export async function updateSession(request: NextRequest) {
     host: request.headers.get('x-forwarded-host') ?? request.headers.get('host'),
     pathname: request.nextUrl.pathname,
     appHosts: appHostsFromEnv(process.env),
+    trackingHosts: await registeredTrackingHosts(process.env),
   });
   if (hostGate === 'deny') {
     return NextResponse.json(
