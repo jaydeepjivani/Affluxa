@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { roleHasPermission, type AppRole } from '@affluxa/shared';
-import { requirePermission } from '@/lib/auth/authorize';
+import { requirePermission, sessionAllows } from '@/lib/auth/authorize';
 import { getAffiliate } from '@/lib/affiliates/affiliate-service';
 import { listAssignments } from '@/lib/affiliate-campaigns/assignment-service';
 import { listCampaigns } from '@/lib/campaigns/campaign-service';
@@ -34,14 +33,6 @@ type PageProps = {
     reset?: string;
   }>;
 };
-
-function can(role: string, permission: Parameters<typeof roleHasPermission>[1]): boolean {
-  try {
-    return roleHasPermission(role as AppRole, permission);
-  } catch {
-    return false;
-  }
-}
 
 export type AssignmentView = { id: string; campaign: string; payout: string; active: boolean };
 
@@ -94,8 +85,8 @@ export default async function AffiliateDetailPage({
   const [assignments, activity] = result.ok
     ? await Promise.all([
         // Only read other areas' data when the role may see it there too.
-        can(profile.role, 'campaigns.manage') ? loadAssignments(result.value.id) : Promise.resolve(null),
-        can(profile.role, 'audit.read') ? loadAffiliateActivity(result.value.id, locale.timezone) : Promise.resolve([]),
+        sessionAllows(profile, 'campaigns.manage') ? loadAssignments(result.value.id) : Promise.resolve(null),
+        sessionAllows(profile, 'audit.read') ? loadAffiliateActivity(result.value.id, locale.timezone) : Promise.resolve([]),
       ])
     : [null, []];
 

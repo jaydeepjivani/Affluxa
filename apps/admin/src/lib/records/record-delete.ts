@@ -76,13 +76,13 @@ export function getDeletableResource(key: string): DeletableResource | null {
 }
 
 export function actorMayDelete(
-  actor: Pick<SessionProfile, 'role'>,
+  actor: Pick<SessionProfile, 'role'> & { permissions?: readonly Permission[] },
   resource: DeletableResource,
 ): boolean {
-  if (roleHasPermission(actor.role, resource.permission)) return true;
-  return Boolean(
-    resource.selfPermission && roleHasPermission(actor.role, resource.selfPermission),
-  );
+  const allowed = (permission: Permission) =>
+    actor.permissions ? actor.permissions.includes(permission) : roleHasPermission(actor.role, permission);
+  if (allowed(resource.permission)) return true;
+  return Boolean(resource.selfPermission && allowed(resource.selfPermission));
 }
 
 function databaseWritesEnabled(): boolean {
@@ -224,7 +224,7 @@ function forgetMemory(resource: string, id: string): boolean {
 export async function deleteRecord(
   resourceKey: string,
   id: string,
-  actor: Pick<SessionProfile, 'id' | 'role' | 'affiliate_id'>,
+  actor: Pick<SessionProfile, 'id' | 'role' | 'affiliate_id'> & { permissions?: readonly Permission[] },
   metadata: Record<string, unknown> = {},
 ): Promise<ServiceResult<{ id: string; label: string; listHref: string }>> {
   const resource = getDeletableResource(resourceKey);

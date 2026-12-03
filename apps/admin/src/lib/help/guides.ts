@@ -127,7 +127,7 @@ export const GUIDES: readonly Guide[] = [
       {
         title: 'Sign in as admin',
         detail:
-          'Use an admin or super_admin account. Affiliates use the separate Expo portal and never see lead PII.',
+          'Use an admin, super admin, or employee account and the same email and password form. Employees only see the modules assigned to them. Affiliates use the partner portal and never see lead PII.',
       },
       {
         title: 'Confirm system defaults',
@@ -250,6 +250,48 @@ export const GUIDES: readonly Guide[] = [
     tips: [
       'Internal notes are admin-only — never exposed to the partner.',
       'Suspend before unassigning if you need an immediate traffic stop.',
+    ],
+  },
+  {
+    slug: 'employees',
+    title: 'Employees',
+    eyebrow: 'Partners',
+    summary:
+      'Create admin and employee logins with email and password. Employees see only the modules you assign.',
+    menuPath: 'Partners → Employees',
+    openHref: '/employees',
+    group: 'partners',
+    setup: [
+      {
+        title: 'Create the account',
+        detail:
+          'Employees → New. Enter name, company name, email, and a password of at least 8 characters. Choose Admin for full operational access, or Employee and tick the modules they may use.',
+      },
+      {
+        title: 'They sign in on the same page',
+        detail:
+          'The person uses Sign in with that email and password. No separate invite step. Inactive accounts are rejected.',
+      },
+    ],
+    howItWorks: [
+      {
+        title: 'Menus follow the grants',
+        detail:
+          'After login the sidebar lists only screens covered by the assigned permissions. Opening any other address is refused.',
+      },
+      {
+        title: 'Profile is separate from role',
+        detail:
+          'Each person can change their own name, company name, email, and password from their profile. Role, status, and permissions stay with someone who can manage employees.',
+      },
+    ],
+    linked: [
+      { slug: 'audit-logs', label: 'Audit logs', why: 'Create and permission changes' },
+      { slug: 'getting-started', label: 'Getting started', why: 'What each menu is for' },
+    ],
+    tips: [
+      'Keep at least one active super admin.',
+      'Leave the password blank when editing if you do not want to replace it.',
     ],
   },
   {

@@ -5,6 +5,7 @@ describe('shared login routing', () => {
   it('maps roles to homes', () => {
     expect(roleKind('super_admin')).toBe('admin');
     expect(roleKind('admin')).toBe('admin');
+    expect(roleKind('employee')).toBe('admin');
     expect(roleKind('affiliate')).toBe('affiliate');
     expect(roleKind('viewer')).toBeNull();
     expect(homeFor('admin')).toBe('/dashboard');

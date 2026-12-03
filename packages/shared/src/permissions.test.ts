@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   affiliateCanAccessLeads,
   assertServerPermission,
+  effectivePermissions,
   roleHasPermission,
 } from './permissions';
 
@@ -44,6 +45,15 @@ describe('permission model', () => {
     expect(roleHasPermission('admin', 'reports.export')).toBe(true);
     expect(roleHasPermission('affiliate', 'reports.read')).toBe(false);
     expect(roleHasPermission('affiliate', 'reports.export')).toBe(false);
+  });
+
+  it('gives employees only the grants stored for them', () => {
+    expect(roleHasPermission('employee', 'leads.read')).toBe(false);
+    expect(roleHasPermission('admin', 'employees.manage')).toBe(true);
+    expect(effectivePermissions('employee', ['leads.read', 'affiliate.links.read', 'nope'])).toEqual([
+      'leads.read',
+    ]);
+    expect(effectivePermissions('admin', [])).toContain('employees.manage');
   });
 
   it('grants affiliate portal self-service permissions without lead access', () => {

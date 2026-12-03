@@ -11,6 +11,7 @@ export async function GET(request: Request) {
       report_type: reportType,
       role: profile.role,
       affiliate_id: profile.affiliate_id,
+      granted: profile.permissions,
       period: url.searchParams.get('period'),
       timezone: url.searchParams.get('timezone') ?? undefined,
       request_affiliate_id: url.searchParams.get('affiliate_id'),

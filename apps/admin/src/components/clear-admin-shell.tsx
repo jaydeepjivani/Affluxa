@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { Fragment, type ReactNode } from 'react';
 import { AdminShell, NavIcon } from '@affluxa/ui';
 import { signOut } from '@/app/auth/actions';
+import { filterAdminNav } from '@/lib/auth/nav-access';
+import { currentRequestPermissions } from '@/lib/auth/session';
 import styles from '@/app/clear-shell.module.css';
 import { ClearTheme, ClearThemeToggle } from './clear-theme';
 
@@ -26,12 +28,15 @@ export function ClearAdminShell({
   crumbs: Crumb[];
   children: ReactNode;
 }) {
+  const permissions = currentRequestPermissions();
   return (
     <ClearTheme className={styles.shell}>
       <AdminShell
         brand={brand || 'Affluxa'}
         activeHref={activeHref}
         user={user}
+        navGroups={permissions ? filterAdminNav(permissions) : undefined}
+        accountHref="/account"
         topbar={
           <nav aria-label="Breadcrumb" className={styles.topbarCrumb}>
             {crumbs.map((crumb, index) => {

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { CAMPAIGN_STATUSES, roleHasPermission, type AppRole } from '@affluxa/shared';
-import { requirePermission } from '@/lib/auth/authorize';
+import { CAMPAIGN_STATUSES } from '@affluxa/shared';
+import { requirePermission, sessionAllows } from '@/lib/auth/authorize';
 import { getCampaign } from '@/lib/campaigns/campaign-service';
 import { capsLabel, nextStatuses, payoutLabel, runWindow, toneClassName, toServerLocalInput } from '@/lib/campaigns/campaign-view';
 import { listAssignments } from '@/lib/affiliate-campaigns/assignment-service';
@@ -80,7 +80,7 @@ export default async function CampaignDetailPage({
   ]);
   let canAudit = false;
   try {
-    canAudit = roleHasPermission(profile.role as AppRole, 'audit.read');
+    canAudit = sessionAllows(profile, 'audit.read');
   } catch {
     canAudit = false;
   }

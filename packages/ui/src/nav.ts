@@ -2,6 +2,7 @@ export const ADMIN_NAV = [
   { href: '/dashboard', label: 'Dashboard' },
   { href: '/help', label: 'Help & Guides' },
   { href: '/affiliates', label: 'Affiliates' },
+  { href: '/employees', label: 'Employees' },
   { href: '/campaigns', label: 'Campaigns' },
   { href: '/assignments', label: 'Assignments' },
   { href: '/landing-pages', label: 'Landing Pages' },
@@ -61,7 +62,7 @@ function pick(...hrefs: string[]): NavItem[] {
 /** ADMIN_NAV grouped for the sidebar. Every ADMIN_NAV item appears exactly once. */
 export const ADMIN_NAV_GROUPS: readonly NavGroup[] = [
   { id: 'overview', label: 'Overview', items: pick('/dashboard', '/reports') },
-  { id: 'partners', label: 'Partners', items: pick('/affiliates', '/assignments') },
+  { id: 'partners', label: 'Partners', items: pick('/affiliates', '/employees', '/assignments') },
   { id: 'campaigns', label: 'Campaigns', items: pick('/campaigns', '/landing-pages', '/campaign-parameters') },
   { id: 'traffic', label: 'Traffic', items: pick('/leads', '/rotators', '/tracking-links', '/tracking-domains', '/postbacks') },
   { id: 'messaging', label: 'Messaging', items: pick('/whatsapp', '/notification-logs') },

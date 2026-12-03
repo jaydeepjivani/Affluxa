@@ -2,12 +2,13 @@ import { redirect } from 'next/navigation';
 import { AdminShell, Button } from '@affluxa/ui';
 import { signOut } from '@/app/auth/actions';
 import { HelpHubView } from '@/components/help-guides-view';
-import { requirePermission } from '@/lib/auth/authorize';
+import { filterAdminNav } from '@/lib/auth/nav-access';
+import { requireAdminSession } from '@/lib/auth/session';
 
 export default async function HelpPage() {
   let profile;
   try {
-    profile = await requirePermission('admin.access');
+    profile = await requireAdminSession();
   } catch (error) {
     const message = error instanceof Error ? error.message : 'UNAUTHENTICATED';
     if (message === 'UNAUTHENTICATED' || message === 'PROFILE_REQUIRED') {
@@ -24,6 +25,8 @@ export default async function HelpPage() {
   return (
     <AdminShell
       activeHref="/help"
+      navGroups={filterAdminNav(profile.permissions)}
+      accountHref="/account"
       user={{ name: userName, detail: profile.role }}
       topbar="Help & Guides"
       topbarActions={

@@ -77,7 +77,7 @@ export default async function LoginPage({
           Sign in
         </h1>
         <p className={styles.lede}>
-          For Affluxa admins and partners. Use the email your account was invited with — admins open the console, partners their portal.
+          For Affluxa admins, employees, and partners. Sign in with your email and password. Admins and employees open the console. Partners open their portal.
         </p>
       </div>
       {settings.maintenance_mode ? (

@@ -30,6 +30,7 @@ import {
   type ExportReportType,
   type FinanceReportSummary,
   type LeadProjection,
+  type Permission,
   type TrackingReportSummary,
   type WhatsAppReportSummary,
 } from '@affluxa/shared';
@@ -313,6 +314,7 @@ export async function exportReportCsv(input: {
   report_type: string;
   role: AppRole;
   affiliate_id: string | null;
+  granted?: readonly Permission[];
   period?: string | null;
   timezone?: string;
   request_affiliate_id?: string | null;
@@ -332,6 +334,7 @@ export async function exportReportCsv(input: {
       role: input.role,
       affiliate_id: input.affiliate_id,
       permission,
+      granted: input.granted,
     },
     reportType,
     input.request_affiliate_id,
