@@ -291,7 +291,6 @@ export function CampaignParametersScreen({
                 <ul className={styles.profileList} aria-label="Parameter profiles">
                   {page.items.map((row) => (
                     <li key={row.id} className={styles.profileItem}>
-                      <DeleteRecordButton resource="parameter-profiles" id={row.id} name={row.name} kind="parameter profile" />
                       <Link
                         className={styles.profileItem}
                         href={buildTableHref('/campaign-parameters', query, { profile_id: row.id, page: String(page.page) })}
@@ -301,6 +300,7 @@ export function CampaignParametersScreen({
                         <b>{row.name}</b>
                         <ClearStatusPill status={row.status} />
                         <span className={`${ui.sub} ${ui.ellipsis}`}>{nameOf(row.campaign_id)}</span>
+                        <DeleteRecordButton resource="parameter-profiles" id={row.id} name={row.name} kind="parameter profile" />
                       </Link>
                     </li>
                   ))}
