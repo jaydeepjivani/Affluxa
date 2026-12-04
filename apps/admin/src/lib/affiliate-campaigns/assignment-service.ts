@@ -73,15 +73,19 @@ async function assertRefs(
 async function supabasePair(
   affiliateId: string,
   campaignId: string,
-): Promise<{ activated_at: string | null } | null> {
+): Promise<ServiceResult<{ id: string; activated_at: string | null } | null>> {
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('affiliate_campaigns')
-    .select('activated_at')
+    .select('id, activated_at')
     .eq('affiliate_id', affiliateId)
     .eq('campaign_id', campaignId)
+    .is('deleted_at', null)
     .maybeSingle();
-  return data ?? null;
+  if (error) {
+    return { ok: false, error: 'Failed to save assignment.', status: 500 };
+  }
+  return { ok: true, value: data ?? null };
 }
 
 export async function listAssignments(options?: {
@@ -165,23 +169,36 @@ export async function upsertAssignment(
 
   const now = new Date().toISOString();
   const existing = await supabasePair(parsed.value.affiliate_id, parsed.value.campaign_id);
+  if (!existing.ok) return existing;
   const payload = {
     ...parsed.value,
     activated_at:
       parsed.value.status === 'active'
-        ? (existing?.activated_at ?? now)
-        : (existing?.activated_at ?? null),
+        ? (existing.value?.activated_at ?? now)
+        : (existing.value?.activated_at ?? null),
     deactivated_at: parsed.value.status === 'inactive' ? now : null,
   };
 
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('affiliate_campaigns')
-    .upsert(payload, { onConflict: 'affiliate_id,campaign_id' })
-    .select(SELECT_COLS)
-    .maybeSingle();
+  // The live pair is unique only while deleted_at is null, so PostgREST
+  // cannot target that index with ON CONFLICT (affiliate_id, campaign_id).
+  const write = existing.value
+    ? supabase
+        .from('affiliate_campaigns')
+        .update(payload)
+        .eq('id', existing.value.id)
+        .is('deleted_at', null)
+    : supabase.from('affiliate_campaigns').insert(payload);
+  const { data, error } = await write.select(SELECT_COLS).maybeSingle();
 
   if (error || !data) {
+    if (error?.code === '23505') {
+      return {
+        ok: false,
+        error: 'This partner is already assigned to that campaign.',
+        status: 409,
+      };
+    }
     return { ok: false, error: 'Failed to save assignment.', status: 500 };
   }
 
