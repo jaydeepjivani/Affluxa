@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { Fraunces, JetBrains_Mono, Manrope } from 'next/font/google';
 import { TopLoader } from '@affluxa/ui';
 import { themeToCssVariables } from '@affluxa/shared';
+import { requestHostAssetUrl } from '@/lib/system/host-assets';
 import { resolveRequestHostBrand } from '@/lib/system/host-brands';
 import '@affluxa/ui/tokens.css';
 import '@affluxa/ui/styles.css';
@@ -28,7 +29,7 @@ const mono = JetBrains_Mono({
 });
 
 export async function generateMetadata(): Promise<Metadata> {
-  const brand = await resolveRequestHostBrand();
+  const [brand, favicon] = await Promise.all([resolveRequestHostBrand(), requestHostAssetUrl('favicon')]);
   if (!brand) {
     return {
       title: 'AFFLUXA Admin',
@@ -38,7 +39,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: brand.system_name,
     description: brand.description || brand.tagline,
-    icons: brand.favicon_url ? { icon: brand.favicon_url } : undefined,
+    icons: favicon ? { icon: favicon } : brand.favicon_url ? { icon: brand.favicon_url } : undefined,
   };
 }
 

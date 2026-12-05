@@ -29,6 +29,7 @@ export type SettingsDraft = {
 export type DraftTextField = Exclude<keyof SettingsDraft, 'footer_links' | 'maintenance_mode' | 'theme_mode'>;
 
 export type SystemAssetView = {
+  hostname: string;
   asset_key: string;
   content_type: string;
   byte_size: number;

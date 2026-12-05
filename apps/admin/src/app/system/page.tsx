@@ -26,6 +26,7 @@ const SAVED_MESSAGE: Record<string, { text: string; kind: 'settings' | 'branding
   'host-draft': { text: 'Host draft saved. The live site is unchanged until you publish.', kind: 'branding' },
   'host-published': { text: 'Host skin published.', kind: 'branding' },
   'host-reset': { text: 'Host draft reset to the built-in skin.', kind: 'branding' },
+  'host-asset': { text: 'Logo assigned to that host.', kind: 'branding' },
 };
 
 const HISTORY_RESOURCES = ['system_settings', 'branding_theme', 'system_assets', 'host_brands'] as const;
@@ -35,8 +36,9 @@ async function getSystemAssets(): Promise<SystemAssetView[]> {
     const supabase = await createClient();
     const { data } = await supabase
       .from('system_assets')
-      .select('asset_key, content_type, byte_size, updated_at');
+      .select('hostname, asset_key, content_type, byte_size, updated_at');
     return (data ?? []).map((row) => ({
+      hostname: String(row.hostname ?? ''),
       asset_key: String(row.asset_key),
       content_type: String(row.content_type),
       byte_size: Number(row.byte_size) || 0,

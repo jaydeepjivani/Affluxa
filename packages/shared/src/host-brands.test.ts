@@ -5,6 +5,7 @@ import {
   presentSettingsForHost,
   resetHostBrandSections,
   resolveHostBrand,
+  validateHostAsset,
 } from './host-brands';
 import { DEFAULT_SYSTEM_SETTINGS } from './system-settings';
 
@@ -97,5 +98,32 @@ describe('host brand resolver', () => {
     expect(settings.timezone).toBe('Asia/Kolkata');
     expect(settings.currency).toBe('INR');
     expect(presentSettingsForHost(DEFAULT_SYSTEM_SETTINGS, null).system_name).toBe('AFFLUXA');
+  });
+
+  it('accepts an asset only for a known host and a known logo type', () => {
+    const ok = validateHostAsset({
+      hostname: 'CRM.adtekneka.com:443',
+      asset_key: 'logo_email',
+      content_type: 'image/png',
+      byte_size: 2048,
+    });
+    expect(ok.ok).toBe(true);
+    if (ok.ok) expect(ok.value.hostname).toBe('crm.adtekneka.com');
+    expect(
+      validateHostAsset({
+        hostname: 'localhost',
+        asset_key: 'logo_login',
+        content_type: 'image/png',
+        byte_size: 2048,
+      }).ok,
+    ).toBe(false);
+    expect(
+      validateHostAsset({
+        hostname: 'leads.adafftech.com',
+        asset_key: 'logo_login',
+        content_type: 'application/pdf',
+        byte_size: 2048,
+      }).ok,
+    ).toBe(false);
   });
 });

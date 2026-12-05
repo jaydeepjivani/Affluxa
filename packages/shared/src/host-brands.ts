@@ -1,7 +1,10 @@
 import { normalizeHost } from './tracking-host-gate';
 import {
+  BRANDING_ASSET_KEYS,
   DEFAULT_BRANDING_THEME,
+  validateAssetUpload,
   validateBrandingTheme,
+  type BrandingAssetKey,
   type BrandingThemeColors,
 } from './branding';
 import type { SystemSettings } from './system-settings';
@@ -272,6 +275,38 @@ export function presentSettingsForHost(settings: SystemSettings, brand: HostBran
     support_phone: brand.support_phone,
     copyright_text: brand.copyright_text,
   };
+}
+
+/** Asset metadata is stored per hostname. The type and size rules stay on validateAssetUpload. */
+export function validateHostAsset(meta: {
+  hostname: string;
+  asset_key: string;
+  content_type: string;
+  byte_size: number;
+}): { ok: true; value: { hostname: HostBrandHostname; asset_key: BrandingAssetKey; content_type: string; byte_size: number } } | { ok: false; error: string } {
+  const hostname = normalizeHost(meta.hostname);
+  if (!isHostBrandHostname(hostname)) {
+    return { ok: false, error: 'Unknown hostname.' };
+  }
+  const asset = validateAssetUpload({
+    asset_key: meta.asset_key,
+    content_type: meta.content_type,
+    byte_size: meta.byte_size,
+  });
+  if (!asset.ok) return asset;
+  return {
+    ok: true,
+    value: {
+      hostname,
+      asset_key: meta.asset_key as BrandingAssetKey,
+      content_type: meta.content_type,
+      byte_size: meta.byte_size,
+    },
+  };
+}
+
+export function isBrandingAssetKey(value: string): value is BrandingAssetKey {
+  return (BRANDING_ASSET_KEYS as readonly string[]).includes(value);
 }
 
 export function hostBrandsDiffer(left: BrandingThemeColors, right: BrandingThemeColors): boolean {
