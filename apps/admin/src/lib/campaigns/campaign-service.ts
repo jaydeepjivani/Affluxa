@@ -4,6 +4,7 @@ import {
   parsePageParams,
   sanitizeCampaignSearch,
   auditChangeMetadata,
+  isHostBrandHostname,
   validateCampaignWrite,
   type CampaignRecord,
   type CampaignStatus,
