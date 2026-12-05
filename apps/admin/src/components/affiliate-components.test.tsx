@@ -15,6 +15,9 @@ const affiliate: AffiliateAdminRecord = {
   primary_contact_name: 'Sam Visser',
   status: 'suspended',
   external_affiliate_id: 'NW-1042',
+  manager_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  manager_dba: 'North Desk',
+  manager_display_name: 'Ada',
   internal_notes: 'Pays late',
   created_at: '2026-10-01T10:00:00.000Z',
   updated_at: '2026-11-01T10:00:00.000Z',
@@ -43,6 +46,28 @@ describe('AffiliateForm', () => {
     expect(html).toMatch(/<option value="suspended" selected="">/);
     expect(html).toContain('Save changes');
     expect(html).toContain('Discard');
+  });
+
+  it('offers the employee DBA as the manager', () => {
+    const html = renderToStaticMarkup(
+      createElement(AffiliateForm, {
+        action: noop,
+        affiliate,
+        submitLabel: 'Save changes',
+        managers: [{ id: affiliate.manager_id!, label: 'North Desk · Ada' }],
+      }),
+    );
+    expect(html).toContain('name="manager_id"');
+    expect(html).toContain('North Desk · Ada');
+    expect(html).toContain('Unassigned');
+  });
+
+  it('keeps the manager locked for an employee', () => {
+    const html = renderToStaticMarkup(
+      createElement(AffiliateForm, { action: noop, affiliate, submitLabel: 'Save changes', lockManager: true }),
+    );
+    expect(html).toContain('North Desk');
+    expect(html).not.toContain('name="manager_id"');
   });
 
   it('has no id and defaults status to active when creating', () => {

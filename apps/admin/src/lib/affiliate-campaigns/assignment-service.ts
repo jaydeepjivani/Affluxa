@@ -3,6 +3,7 @@ import {
   type AffiliateCampaignRecord,
   type AssignmentStatus,
 } from '@affluxa/shared';
+import { affiliateIsHidden, affiliateListGate, assertAffiliateVisible, resolvePartnerScope } from '@/lib/affiliates/partner-scope';
 import { createClient } from '@/lib/supabase/server';
 
 type ServiceResult<T> =
@@ -93,6 +94,12 @@ export async function listAssignments(options?: {
   campaign_id?: string;
   status?: string;
 }): Promise<ServiceResult<AffiliateCampaignRecord[]>> {
+  if (options?.affiliate_id && !isUuid(options.affiliate_id)) {
+    return { ok: false, error: 'affiliate_id filter is invalid.', status: 400 };
+  }
+  const gate = affiliateListGate(await resolvePartnerScope(), options?.affiliate_id);
+  if (gate.kind === 'empty') return { ok: true, value: [] };
+
   const supabase = await createClient();
   let query = supabase
     .from('affiliate_campaigns')
@@ -100,17 +107,14 @@ export async function listAssignments(options?: {
     .is('deleted_at', null)
     .order('created_at', { ascending: false });
 
+  if (gate.kind === 'eq') query = query.eq('affiliate_id', gate.id);
+  if (gate.kind === 'in') query = query.in('affiliate_id', gate.ids);
+
   if (options?.status) {
     if (!['active', 'inactive'].includes(options.status)) {
       return { ok: false, error: 'status filter is invalid.', status: 400 };
     }
     query = query.eq('status', options.status);
-  }
-  if (options?.affiliate_id) {
-    if (!isUuid(options.affiliate_id)) {
-      return { ok: false, error: 'affiliate_id filter is invalid.', status: 400 };
-    }
-    query = query.eq('affiliate_id', options.affiliate_id);
   }
   if (options?.campaign_id) {
     if (!isUuid(options.campaign_id)) {
@@ -148,7 +152,11 @@ export async function getAssignment(
   if (!data) {
     return { ok: false, error: 'Assignment not found.', status: 404 };
   }
-  return { ok: true, value: mapRow(data as Record<string, unknown>) };
+  const record = mapRow(data as Record<string, unknown>);
+  if (await affiliateIsHidden(record.affiliate_id)) {
+    return { ok: false, error: 'Assignment not found.', status: 404 };
+  }
+  return { ok: true, value: record };
 }
 
 export async function upsertAssignment(
@@ -159,6 +167,8 @@ export async function upsertAssignment(
   if (!parsed.ok) {
     return { ok: false, error: parsed.error, status: 400 };
   }
+  const hidden = await assertAffiliateVisible(parsed.value.affiliate_id);
+  if (hidden) return { ok: false, error: hidden, status: 404 };
   const refError = await assertRefs(
     parsed.value.affiliate_id,
     parsed.value.campaign_id,

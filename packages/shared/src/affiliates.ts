@@ -10,6 +10,11 @@ export type AffiliateAdminRecord = {
   primary_contact_name: string | null;
   status: AffiliateCompanyStatus;
   external_affiliate_id: string | null;
+  /** Employee profile that manages this partner. Null until an admin assigns one. */
+  manager_id: string | null;
+  /** Employee company name (DBA) shown as the manager. */
+  manager_dba: string | null;
+  manager_display_name: string | null;
   internal_notes: string;
   created_at: string;
   updated_at: string;
@@ -32,8 +37,21 @@ export type AffiliateWriteInput = {
   primary_contact_name: string | null;
   status: AffiliateCompanyStatus;
   external_affiliate_id: string | null;
+  /** Null clears the manager. Employees cannot change this; the server assigns them. */
+  manager_id: string | null;
   internal_notes: string;
 };
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/** Label for the manager dropdown and list: the employee DBA, plus their name when it differs. */
+export function managerOptionLabel(companyName: string | null | undefined, displayName: string | null | undefined): string {
+  const dba = (companyName ?? '').trim();
+  const name = (displayName ?? '').trim();
+  if (dba && name && dba.toLowerCase() !== name.toLowerCase()) return `${dba} · ${name}`;
+  return dba || name || 'Employee';
+}
 
 export type AffiliateValidation =
   | { ok: true; value: AffiliateWriteInput }
@@ -87,6 +105,10 @@ export function validateAffiliateWrite(input: unknown): AffiliateValidation {
   }
 
   const external_affiliate_id = normalizeOptionalText(data.external_affiliate_id);
+  const managerRaw = normalizeOptionalText(data.manager_id);
+  if (managerRaw && !UUID_RE.test(managerRaw)) {
+    return { ok: false, error: 'manager_id must be a valid employee id.' };
+  }
 
   return {
     ok: true,
@@ -98,6 +120,7 @@ export function validateAffiliateWrite(input: unknown): AffiliateValidation {
       primary_contact_name: normalizeOptionalText(data.primary_contact_name),
       status: status as AffiliateCompanyStatus,
       external_affiliate_id,
+      manager_id: managerRaw,
       internal_notes,
     },
   };

@@ -13,6 +13,7 @@ import { requirePermission } from '@/lib/auth/authorize';
 import { getWhatsAppSettings, listQueue, listRules, listTemplates } from '@/lib/whatsapp/whatsapp-service';
 import { getWhatsAppRuntimeStore } from '@/lib/whatsapp/runtime-store';
 import { loadAssignmentRefs } from '@/lib/affiliate-campaigns/assignment-refs';
+import { resolvePartnerScope, retainAffiliateRows } from '@/lib/affiliates/partner-scope';
 import { formatAffiliateDateTime, loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { SKIP_REASONS, outcomeLabel } from '@/lib/whatsapp/notification-log-view';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
@@ -74,7 +75,11 @@ export default async function WhatsAppPage({ searchParams }: { searchParams: Sea
     loadAssignmentRefs().catch(() => null),
     loadAdminLocale(),
   ]);
-  const prefs = [...getWhatsAppRuntimeStore().preferences.values()];
+  const prefs = retainAffiliateRows(
+    await resolvePartnerScope(),
+    [...getWhatsAppRuntimeStore().preferences.values()],
+    (row) => row.affiliate_id,
+  );
 
   return (
     <WhatsAppScreen

@@ -12,6 +12,7 @@ import {
   type LeadStatusHistoryEntry,
   type PageResult,
 } from '@affluxa/shared';
+import { affiliateIsHidden, affiliateListGate, resolvePartnerScope, retainAffiliateRows } from '@/lib/affiliates/partner-scope';
 import { createClient } from '@/lib/supabase/server';
 import { hasServiceRoleConfigured } from '@/lib/supabase/env';
 import { createServiceClient } from '@/lib/supabase/service';
@@ -60,13 +61,14 @@ async function listLeadsFromDb(
 ): Promise<PageResult<LeadProjection> | null> {
   if (!hasServiceRoleConfigured()) return null;
   try {
+    const gate = affiliateListGate(await resolvePartnerScope(), query.affiliate_id);
+    if (gate.kind === 'empty') return filterLeadsInMemory([], query);
     const supabase = createServiceClient();
     let builder = supabase.from('leads').select('*').is('deleted_at', null).limit(50_000);
     if (query.status) builder = builder.eq('status', query.status);
     if (query.campaign_id) builder = builder.eq('campaign_id', query.campaign_id);
-    if (query.affiliate_id) {
-      builder = builder.eq('affiliate_id', query.affiliate_id);
-    }
+    if (gate.kind === 'eq') builder = builder.eq('affiliate_id', gate.id);
+    if (gate.kind === 'in') builder = builder.in('affiliate_id', gate.ids);
     if (query.integration_id) {
       builder = builder.eq('integration_id', query.integration_id);
     }
@@ -105,6 +107,7 @@ async function getLeadDetailFromDb(id: string): Promise<LeadDetail | null> {
     if (error || !leadRow) return null;
 
     const lead = mapLeadRow(leadRow as Record<string, unknown>);
+    if (await affiliateIsHidden(lead.affiliate_id)) return null;
     const [statusRes, payoutRes, filterRes] = await Promise.all([
       supabase
         .from('lead_status_history')
@@ -183,7 +186,11 @@ export async function listLeads(
   if (fromDb) {
     return { ok: true, value: fromDb };
   }
-  const page = filterLeadsInMemory(listRuntimeLeads(), parsed.value);
+  const scope = await resolvePartnerScope();
+  const page = filterLeadsInMemory(
+    retainAffiliateRows(scope, listRuntimeLeads(), (lead) => lead.affiliate_id),
+    parsed.value,
+  );
   return { ok: true, value: page };
 }
 
@@ -207,7 +214,7 @@ export async function getLeadDetail(
   }
 
   const lead = getRuntimeLead(id);
-  if (!lead) {
+  if (!lead || (await affiliateIsHidden(lead.affiliate_id))) {
     return { ok: false, error: 'Lead not found.', status: 404 };
   }
 

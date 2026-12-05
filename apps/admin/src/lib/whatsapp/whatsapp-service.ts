@@ -15,6 +15,7 @@ import {
   type NotificationTemplate,
   type WhatsAppSettingsPublic,
 } from '@affluxa/shared';
+import { affiliateListGate, assertAffiliateVisible, resolvePartnerScope, retainAffiliateRows } from '@/lib/affiliates/partner-scope';
 import { createClient } from '@/lib/supabase/server';
 import { hasServiceRoleConfigured } from '@/lib/supabase/env';
 import { encryptSecret, decryptSecret } from '@/lib/integration/secret-crypto';
@@ -358,6 +359,8 @@ export async function adminSetAffiliateNotification(
   },
   actorId: string,
 ): Promise<ServiceResult<AffiliateNotificationSettings>> {
+  const hidden = await assertAffiliateVisible(affiliateId);
+  if (hidden) return { ok: false, error: hidden, status: 404 };
   const store = getWhatsAppRuntimeStore();
   const now = store.nowIso();
   let current = store.preferences.get(affiliateId);
@@ -559,23 +562,35 @@ export async function listNotificationLogs(filters: {
   to?: string;
   limit?: number;
 }) {
+  const gate = affiliateListGate(await resolvePartnerScope(), filters.affiliate_id);
+  if (gate.kind === 'empty') return { ok: true as const, value: [] };
+  const affiliate_id = gate.kind === 'eq' ? gate.id : filters.affiliate_id;
   if (hasServiceRoleConfigured()) {
-    const rows = await dbSearchNotificationLogs(filters);
-    return { ok: true as const, value: rows };
+    const rows = await dbSearchNotificationLogs({ ...filters, affiliate_id });
+    const visible = gate.kind === 'in' ? rows.filter((row) => gate.ids.includes(String(row.affiliate_id))) : rows;
+    return { ok: true as const, value: visible };
   }
   const store = getWhatsAppRuntimeStore();
-  return { ok: true as const, value: store.searchLogs(filters) };
+  const rows = retainAffiliateRows(
+    gate.kind === 'in' ? { mode: 'assigned', managerId: '', affiliateIds: gate.ids } : { mode: 'all' },
+    store.searchLogs({ ...filters, affiliate_id }),
+    (row) => row.affiliate_id,
+  );
+  return { ok: true as const, value: rows };
 }
 
 export async function listQueue(limit = 50) {
+  const scope = await resolvePartnerScope();
   if (hasServiceRoleConfigured()) {
-    const rows = await dbListQueue(limit);
+    const rows = retainAffiliateRows(scope, await dbListQueue(limit), (row) => row.affiliate_id);
     return { ok: true as const, value: rows };
   }
   const store = getWhatsAppRuntimeStore();
-  const rows = [...store.queue.values()]
-    .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
-    .slice(0, limit);
+  const rows = retainAffiliateRows(
+    scope,
+    [...store.queue.values()].sort((a, b) => (a.created_at < b.created_at ? 1 : -1)),
+    (row) => row.affiliate_id,
+  ).slice(0, limit);
   return { ok: true as const, value: rows };
 }
 

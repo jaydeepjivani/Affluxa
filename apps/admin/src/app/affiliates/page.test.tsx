@@ -16,6 +16,9 @@ const base: AffiliateAdminRecord = {
   primary_contact_name: null,
   status: 'active',
   external_affiliate_id: 'NW-1042',
+  manager_id: null,
+  manager_dba: null,
+  manager_display_name: null,
   internal_notes: '',
   created_at: '2026-10-01T10:00:00.000Z',
   updated_at: '2026-11-01T10:00:00.000Z',
@@ -53,6 +56,37 @@ describe('affiliates list', () => {
     expect(html).toContain('href="/affiliates?q=north&amp;pageSize=50&amp;status=active"');
     expect(html).toContain('name="status" value="suspended"');
     expect(html).toMatch(/All<span[^>]*>2<\/span>/);
+  });
+
+  it('filters and sorts by the manager DBA for admin', () => {
+    const html = list(
+      { manager: 'emp-1', sort: 'manager' },
+      {
+        ok: true,
+        value: [
+          { ...rows[1], manager_dba: 'Bravo Desk' },
+          { ...base, manager_dba: 'Alpha Desk' },
+        ],
+      },
+      null,
+    );
+    const withFilter = renderToStaticMarkup(
+      createElement(AffiliatesListScreen, {
+        user,
+        brand: 'AFFLUXA',
+        timezone: 'Europe/Amsterdam',
+        params: {},
+        result: { ok: true, value: rows },
+        allStatuses: null,
+        showManagerFilter: true,
+        managers: [{ id: 'emp-1', label: 'North Desk · Ada' }],
+      }),
+    );
+    expect(withFilter).toContain('name="manager"');
+    expect(withFilter).toContain('North Desk · Ada');
+    expect(withFilter).toContain('Unassigned');
+    expect(html).toContain('Alpha Desk');
+    expect(html.indexOf('Alpha Desk')).toBeLessThan(html.indexOf('Bravo Desk'));
   });
 
   it('distinguishes empty, no-match and error states', () => {
