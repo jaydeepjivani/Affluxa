@@ -3,14 +3,17 @@ import {
   paginateArray,
   parsePageParams,
   sanitizeCampaignSearch,
+  isHostBrandHostname,
   validateCampaignWrite,
   type CampaignRecord,
   type CampaignStatus,
+  type HostBrandHostname,
   type PageResult,
 } from '@affluxa/shared';
 import { clearRefCache } from '@/lib/affiliate-campaigns/ref-cache';
 import { createClient } from '@/lib/supabase/server';
 import { assertDomainAssignable } from '@/lib/tracking-domains/domain-service';
+import { resolveCampaignHostScope } from '@/lib/campaigns/campaign-host-scope';
 
 type ServiceResult<T> =
   | { ok: true; value: T }
@@ -43,13 +46,16 @@ function mapRow(row: Record<string, unknown>): CampaignRecord {
     starts_at: (row.starts_at as string | null) ?? null,
     ends_at: (row.ends_at as string | null) ?? null,
     tracking_domain_id: (row.tracking_domain_id as string | null) ?? null,
+    hostname: isHostBrandHostname(String(row.hostname ?? ''))
+      ? (row.hostname as HostBrandHostname)
+      : null,
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),
   };
 }
 
 const SELECT_COLS =
-  'id, name, vertical, category, status, payout_amount, payout_currency, payout_model, daily_cap, total_cap, allowed_regions, external_campaign_id, availability_notes, starts_at, ends_at, tracking_domain_id, created_at, updated_at';
+  'id, name, vertical, category, status, payout_amount, payout_currency, payout_model, daily_cap, total_cap, allowed_regions, external_campaign_id, availability_notes, starts_at, ends_at, tracking_domain_id, hostname, created_at, updated_at';
 
 async function writeAudit(
   actorId: string,
@@ -73,6 +79,7 @@ export async function listCampaigns(options?: {
   q?: string;
   page?: string;
   pageSize?: string;
+  hostname?: string;
 }): Promise<ServiceResult<PageResult<CampaignRecord>>> {
   const supabase = await createClient();
   let query = supabase
@@ -86,6 +93,12 @@ export async function listCampaigns(options?: {
       return { ok: false, error: 'status filter is invalid.', status: 400 };
     }
     query = query.eq('status', options.status);
+  }
+  if (options?.hostname) {
+    if (!isHostBrandHostname(options.hostname)) {
+      return { ok: false, error: 'hostname filter is invalid.', status: 400 };
+    }
+    query = query.eq('hostname', options.hostname);
   }
   if (options?.q) {
     const q = sanitizeCampaignSearch(options.q);
@@ -108,6 +121,23 @@ export async function listCampaigns(options?: {
       parsePageParams({ page: options?.page, pageSize: options?.pageSize }),
     ),
   };
+}
+
+/** Dropdowns and non-admin lists. Admin and super admin still receive every campaign. */
+export async function listCampaignsForActor(
+  options?: Parameters<typeof listCampaigns>[0],
+): Promise<ServiceResult<PageResult<CampaignRecord>>> {
+  const scope = await resolveCampaignHostScope();
+  if (scope.mode === 'none') {
+    return {
+      ok: true,
+      value: paginateArray([], parsePageParams({ page: options?.page, pageSize: options?.pageSize })),
+    };
+  }
+  return listCampaigns({
+    ...options,
+    hostname: scope.mode === 'host' ? scope.hostname : options?.hostname,
+  });
 }
 
 export async function getCampaign(
@@ -164,6 +194,7 @@ export async function createCampaign(
   const auditError = await writeAudit(actorId, 'campaign.create', data.id, {
     status: data.status,
     name: data.name,
+    hostname: data.hostname,
   });
   if (auditError) {
     return {

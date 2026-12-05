@@ -57,9 +57,6 @@ export function LoginForm({ next, product = 'Affluxa' }: { next: string; product
       <div className={styles.field}>
         <span className={styles.fieldHead}>
           <label htmlFor="login-password">Password</label>
-          <a className={styles.textLink} href="/reset-password">
-            Forgot password?
-          </a>
         </span>
         <span className={invalid ? `${styles.inputWrap} ${styles.isInvalid}` : styles.inputWrap}>
           <input
@@ -86,6 +83,7 @@ export function LoginForm({ next, product = 'Affluxa' }: { next: string; product
             {showPassword ? 'Hide' : 'Show'}
           </button>
         </span>
+        <span className={styles.helper}>Forgot your password? Contact an admin or super admin.</span>
         {capsLock ? (
           <span id="login-caps" className={styles.hint} role="status">
             Caps Lock is on

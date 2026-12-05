@@ -1,5 +1,6 @@
 import { affiliateListGate, resolvePartnerScope } from '@/lib/affiliates/partner-scope';
-import { listCampaigns } from '@/lib/campaigns/campaign-service';
+import { resolveCampaignHostScope } from '@/lib/campaigns/campaign-host-scope';
+import { listCampaignsForActor } from '@/lib/campaigns/campaign-service';
 import { readVerifiedUser } from '@/lib/auth/verified-user';
 import { createClient } from '@/lib/supabase/server';
 import type { AffiliateRef, CampaignRef } from './assignment-view';
@@ -7,7 +8,7 @@ import { readRefCache, writeRefCache } from './ref-cache';
 
 export type CampaignsResult = { ok: true; value: CampaignRef[]; total: number } | { ok: false; error: string };
 
-const CAMPAIGN_REF_COLS = 'id, name, status, payout_amount, payout_currency, payout_model';
+const CAMPAIGN_REF_COLS = 'id, name, status, payout_amount, payout_currency, payout_model, hostname';
 
 function toCampaignRef(row: Record<string, unknown>): CampaignRef {
   return {
@@ -30,8 +31,14 @@ export async function loadMissingCampaignRefs(known: CampaignRef[], ids: string[
   if (!missing.length) return known;
   try {
     const supabase = await createClient();
+    const scope = await resolveCampaignHostScope();
     const { data } = await supabase.from('campaigns').select(CAMPAIGN_REF_COLS).in('id', missing);
-    return [...known, ...(data ?? []).map((row) => toCampaignRef(row as Record<string, unknown>))];
+    const rows = (data ?? []).filter((row) => {
+      if (scope.mode === 'all') return true;
+      if (scope.mode === 'none') return false;
+      return String((row as { hostname?: string }).hostname ?? '') === scope.hostname;
+    });
+    return [...known, ...rows.map((row) => toCampaignRef(row as Record<string, unknown>))];
   } catch {
     return known;
   }
@@ -57,7 +64,7 @@ export async function loadAssignmentRefs(): Promise<{ affiliates: AffiliateRef[]
   if (gate.kind === 'in') affiliateQuery = affiliateQuery.in('id', gate.ids);
   const [{ data: affiliates }, campaigns] = await Promise.all([
     gate.kind === 'empty' ? Promise.resolve({ data: [] }) : affiliateQuery,
-    listCampaigns({ pageSize: '100' }),
+    listCampaignsForActor({ pageSize: '100' }),
   ]);
   const value: { affiliates: AffiliateRef[]; campaigns: CampaignsResult } = {
     affiliates: (affiliates ?? []).map((row) => ({

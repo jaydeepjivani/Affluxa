@@ -4,6 +4,7 @@ import {
   type AssignmentStatus,
 } from '@affluxa/shared';
 import { affiliateIsHidden, affiliateListGate, assertAffiliateVisible, resolvePartnerScope } from '@/lib/affiliates/partner-scope';
+import { hostnameBlocked } from '@/lib/campaigns/campaign-host-scope';
 import { createClient } from '@/lib/supabase/server';
 
 type ServiceResult<T> =
@@ -64,10 +65,13 @@ async function assertRefs(
   const supabase = await createClient();
   const [{ data: affiliate }, { data: campaign }] = await Promise.all([
     supabase.from('affiliate_companies').select('id').eq('id', affiliateId).maybeSingle(),
-    supabase.from('campaigns').select('id').eq('id', campaignId).maybeSingle(),
+    supabase.from('campaigns').select('id, hostname').eq('id', campaignId).maybeSingle(),
   ]);
   if (!affiliate) return 'affiliate_id does not exist.';
   if (!campaign) return 'campaign_id does not exist.';
+  if (await hostnameBlocked((campaign as { hostname?: string | null }).hostname)) {
+    return 'campaign_id does not exist.';
+  }
   return null;
 }
 

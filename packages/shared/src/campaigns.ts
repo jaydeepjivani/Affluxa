@@ -1,3 +1,6 @@
+import { isHostBrandHostname, type HostBrandHostname } from './host-brands';
+import { normalizeHost } from './tracking-host-gate';
+
 export const CAMPAIGN_STATUSES = ['draft', 'active', 'paused', 'archived'] as const;
 export type CampaignStatus = (typeof CAMPAIGN_STATUSES)[number];
 
@@ -21,6 +24,8 @@ export type CampaignRecord = {
   starts_at: string | null;
   ends_at: string | null;
   tracking_domain_id: string | null;
+  /** Company host this campaign is offered on. Null until an admin sets one. */
+  hostname: HostBrandHostname | null;
   created_at: string;
   updated_at: string;
 };
@@ -41,6 +46,7 @@ export type CampaignWriteInput = {
   starts_at: string | null;
   ends_at: string | null;
   tracking_domain_id: string | null;
+  hostname: HostBrandHostname;
 };
 
 export type CampaignValidation =
@@ -174,6 +180,12 @@ export function validateCampaignWrite(input: unknown): CampaignValidation {
     return { ok: false, error: 'tracking_domain_id must be a valid UUID.' };
   }
 
+  const hostname = normalizeHost(normalizeOptionalText(data.hostname) ?? '');
+  if (!hostname) return { ok: false, error: 'hostname is required.' };
+  if (!isHostBrandHostname(hostname)) {
+    return { ok: false, error: 'hostname must be a company host.' };
+  }
+
   return {
     ok: true,
     value: {
@@ -192,6 +204,7 @@ export function validateCampaignWrite(input: unknown): CampaignValidation {
       starts_at: starts_at.value,
       ends_at: ends_at.value,
       tracking_domain_id: trackingRaw,
+      hostname,
     },
   };
 }

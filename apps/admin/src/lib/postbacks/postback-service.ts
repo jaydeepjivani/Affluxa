@@ -8,6 +8,7 @@ import {
   type PostbackMacroContext,
 } from '@affluxa/shared';
 import { affiliateIsHidden, affiliateListGate, assertAffiliateVisible, resolvePartnerScope } from '@/lib/affiliates/partner-scope';
+import { anyCampaignHiddenFromActor } from '@/lib/campaigns/campaign-host-scope';
 import { createClient } from '@/lib/supabase/server';
 import {
   getPostbackConfigStore,
@@ -111,6 +112,9 @@ export async function createPostbackConfig(
   if (!parsed.ok) return { ok: false, error: parsed.error, status: 400 };
   const hidden = await assertAffiliateVisible(parsed.value.affiliate_id);
   if (hidden) return { ok: false, error: hidden, status: 404 };
+  if (await anyCampaignHiddenFromActor([parsed.value.campaign_id])) {
+    return { ok: false, error: 'Campaign not found.', status: 404 };
+  }
 
   const now = new Date().toISOString();
   const record: StoredPostback = {
@@ -172,6 +176,9 @@ export async function updatePostbackConfig(
   };
   const parsed = validatePostbackConfigWrite(merged);
   if (!parsed.ok) return { ok: false, error: parsed.error, status: 400 };
+  if (await anyCampaignHiddenFromActor([parsed.value.campaign_id])) {
+    return { ok: false, error: 'Campaign not found.', status: 404 };
+  }
 
   const updated: StoredPostback = {
     ...current,

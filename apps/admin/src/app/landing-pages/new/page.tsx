@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { requirePermission } from '@/lib/auth/authorize';
-import { listCampaigns } from '@/lib/campaigns/campaign-service';
+import { listCampaignsForActor } from '@/lib/campaigns/campaign-service';
 import { loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
 import { LandingPageForm } from '@/components/landing-page-form';
@@ -26,7 +26,7 @@ export default async function NewLandingPagePage({
     redirect('/login?error=forbidden');
   }
 
-  const [params, campaigns, locale] = await Promise.all([searchParams, listCampaigns({ pageSize: '100' }), loadAdminLocale()]);
+  const [params, campaigns, locale] = await Promise.all([searchParams, listCampaignsForActor({ pageSize: '100' }), loadAdminLocale()]);
 
   return (
     <NewLandingPageScreen
@@ -47,7 +47,7 @@ export function NewLandingPageScreen({
   user: { name: string; detail?: string; grants?: readonly string[] };
   brand: string;
   error?: string;
-  campaigns: Awaited<ReturnType<typeof listCampaigns>>;
+  campaigns: Awaited<ReturnType<typeof listCampaignsForActor>>;
 }) {
   return (
     <ClearAdminShell

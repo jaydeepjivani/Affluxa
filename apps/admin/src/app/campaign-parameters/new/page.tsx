@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { requirePermission } from '@/lib/auth/authorize';
-import { listCampaigns } from '@/lib/campaigns/campaign-service';
+import { listCampaignsForActor } from '@/lib/campaigns/campaign-service';
 import { listProfiles } from '@/lib/campaign-parameters/parameter-service';
 import { loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { CampaignParameterProfileForm } from '@/components/campaign-parameter-profile-form';
@@ -11,7 +11,7 @@ import { createProfileAction } from '../actions';
 
 type Params = { campaign_id?: string; error?: string };
 type SearchParams = Promise<Params>;
-type CampaignsResult = Awaited<ReturnType<typeof listCampaigns>>;
+type CampaignsResult = Awaited<ReturnType<typeof listCampaignsForActor>>;
 type ExistingProfile = { id: string; campaign_id: string; name: string; status: string };
 
 export default async function NewCampaignParameterProfilePage({
@@ -32,7 +32,7 @@ export default async function NewCampaignParameterProfilePage({
 
   const params = await searchParams;
   const [campaigns, profiles, locale] = await Promise.all([
-    listCampaigns({ pageSize: '100' }),
+    listCampaignsForActor({ pageSize: '100' }),
     // Every profile, for the copy list and the campaign's existing-profile list.
     listProfiles().catch(() => null),
     loadAdminLocale(),
@@ -46,7 +46,9 @@ export default async function NewCampaignParameterProfilePage({
       campaigns={campaigns}
       existingProfiles={
         profiles && profiles.ok
-          ? profiles.value.map(({ id, campaign_id, name, status }) => ({ id, campaign_id, name, status }))
+          ? profiles.value
+              .filter((row) => campaigns.ok && campaigns.value.items.some((campaign) => campaign.id === row.campaign_id))
+              .map(({ id, campaign_id, name, status }) => ({ id, campaign_id, name, status }))
           : []
       }
     />

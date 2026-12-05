@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { CAMPAIGN_STATUSES } from '@affluxa/shared';
 import { requirePermission, sessionAllows } from '@/lib/auth/authorize';
 import { getCampaign } from '@/lib/campaigns/campaign-service';
-import { capsLabel, nextStatuses, payoutLabel, runWindow, toneClassName, toServerLocalInput } from '@/lib/campaigns/campaign-view';
+import { campaignHostLabel, capsLabel, nextStatuses, payoutLabel, runWindow, toneClassName, toServerLocalInput } from '@/lib/campaigns/campaign-view';
 import { listAssignments } from '@/lib/affiliate-campaigns/assignment-service';
 import { listProfiles } from '@/lib/campaign-parameters/parameter-service';
 import { listLandingPages } from '@/lib/landing-pages/landing-page-service';
@@ -182,6 +182,7 @@ export function CampaignDetailScreen({
               <ClearStatusPill status={campaign.status} large />
             </div>
             <p className={ui.meta}>
+              <span>Host: {campaignHostLabel(campaign.hostname)}</span>
               <span>Status: {campaign.status}</span>
               <span>
                 External ID <span className={ui.mono}>{campaign.external_campaign_id ?? '—'}</span>

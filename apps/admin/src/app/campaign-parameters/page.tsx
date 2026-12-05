@@ -11,7 +11,7 @@ import {
 import { requirePermission } from '@/lib/auth/authorize';
 import { listMappings, listProfiles } from '@/lib/campaign-parameters/parameter-service';
 import { isCanonicalKey } from '@/lib/campaign-parameters/parameter-view';
-import { listCampaigns } from '@/lib/campaigns/campaign-service';
+import { listCampaignsForActor } from '@/lib/campaigns/campaign-service';
 import { loadMissingCampaignRefs } from '@/lib/affiliate-campaigns/assignment-refs';
 import type { CampaignRef } from '@/lib/affiliate-campaigns/assignment-view';
 import { listLandingPages } from '@/lib/landing-pages/landing-page-service';
@@ -64,7 +64,7 @@ export default async function CampaignParametersPage({
   const [profiles, mappings, campaignList, locale] = await Promise.all([
     listProfiles(params.campaign_id),
     params.profile_id ? listMappings(params.profile_id) : Promise.resolve(null),
-    listCampaigns({ pageSize: '100' }).catch(() => null),
+    listCampaignsForActor({ pageSize: '100' }).catch(() => null),
     loadAdminLocale(),
   ]);
   const known: CampaignRef[] =

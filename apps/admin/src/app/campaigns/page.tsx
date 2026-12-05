@@ -3,9 +3,9 @@ import { redirect } from 'next/navigation';
 import { buildTableHref, PaginationBar, SearchSelect } from '@affluxa/ui';
 import { CAMPAIGN_STATUSES, type CampaignRecord } from '@affluxa/shared';
 import { requirePermission } from '@/lib/auth/authorize';
-import { listCampaigns } from '@/lib/campaigns/campaign-service';
-import { countCampaignsByStatus } from '@/lib/campaigns/campaign-counts';
-import { capsLabel, payoutLabel, runWindow } from '@/lib/campaigns/campaign-view';
+import { listCampaignsForActor } from '@/lib/campaigns/campaign-service';
+import { countCampaignsForActor } from '@/lib/campaigns/campaign-counts';
+import { campaignHostLabel, capsLabel, payoutLabel, runWindow } from '@/lib/campaigns/campaign-view';
 import { formatAffiliateDate, loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { tableHrefFactory } from '@/lib/table-query';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
@@ -23,7 +23,7 @@ type Params = {
 
 type SearchParams = Promise<Params>;
 
-type ListResult = Awaited<ReturnType<typeof listCampaigns>>;
+type ListResult = Awaited<ReturnType<typeof listCampaignsForActor>>;
 
 const STATUS_TABS = [{ value: '', label: 'All' }, ...CAMPAIGN_STATUSES.map((status) => ({ value: status, label: status.charAt(0).toUpperCase() + status.slice(1) }))];
 const PAGE_SIZES = [10, 25, 50, 100];
@@ -47,7 +47,7 @@ export default async function CampaignsPage({
 
   const params = await searchParams;
   const [result, locale, counts] = await Promise.all([
-    listCampaigns({
+    listCampaignsForActor({
       q: params.q,
       status: params.status,
       page: params.page,
@@ -55,7 +55,7 @@ export default async function CampaignsPage({
     }),
     loadAdminLocale(),
     // Totals per status (same search) for the tabs and summary cards.
-    countCampaignsByStatus(params.q),
+    countCampaignsForActor(params.q),
   ]);
 
   return (
@@ -256,7 +256,10 @@ export function CampaignsListScreen({
                               <Link href={`/campaigns/${campaign.id}`} className={`${styles.nameLink} ${ui.ellipsis}`}>
                                 {campaign.name}
                               </Link>
-                              <span className={`${ui.sub} ${ui.mono} ${ui.ellipsis}`}>{campaign.external_campaign_id ?? 'No external ID'}</span>
+                              <span className={`${ui.sub} ${ui.ellipsis}`}>
+                                {campaignHostLabel(campaign.hostname)}
+                                {campaign.external_campaign_id ? ` · ${campaign.external_campaign_id}` : ''}
+                              </span>
                             </span>
                           </td>
                           <td className={ui.colContact}>
