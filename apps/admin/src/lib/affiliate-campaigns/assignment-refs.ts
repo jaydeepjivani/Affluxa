@@ -1,7 +1,9 @@
 import { affiliateListGate, resolvePartnerScope } from '@/lib/affiliates/partner-scope';
 import { listCampaigns } from '@/lib/campaigns/campaign-service';
+import { readVerifiedUser } from '@/lib/auth/verified-user';
 import { createClient } from '@/lib/supabase/server';
 import type { AffiliateRef, CampaignRef } from './assignment-view';
+import { readRefCache, writeRefCache } from './ref-cache';
 
 export type CampaignsResult = { ok: true; value: CampaignRef[]; total: number } | { ok: false; error: string };
 
@@ -39,9 +41,17 @@ export async function loadMissingCampaignRefs(known: CampaignRef[], ids: string[
  * Affiliates (id, name, status — ordered by name) and the first 100 campaigns:
  * the same queries /assignments/new has always used to fill its pickers.
  */
+const REF_TTL_MS = 30_000;
+
 export async function loadAssignmentRefs(): Promise<{ affiliates: AffiliateRef[]; campaigns: CampaignsResult }> {
-  const gate = affiliateListGate(await resolvePartnerScope());
   const supabase = await createClient();
+  const user = await readVerifiedUser(supabase);
+  const cacheKey = user ? `refs:${user.id}` : null;
+  if (cacheKey) {
+    const cached = readRefCache<{ affiliates: AffiliateRef[]; campaigns: CampaignsResult }>(cacheKey, REF_TTL_MS);
+    if (cached) return cached;
+  }
+  const gate = affiliateListGate(await resolvePartnerScope());
   let affiliateQuery = supabase.from('affiliate_companies').select('id, name, status').order('name', { ascending: true });
   if (gate.kind === 'eq') affiliateQuery = affiliateQuery.eq('id', gate.id);
   if (gate.kind === 'in') affiliateQuery = affiliateQuery.in('id', gate.ids);
@@ -49,7 +59,7 @@ export async function loadAssignmentRefs(): Promise<{ affiliates: AffiliateRef[]
     gate.kind === 'empty' ? Promise.resolve({ data: [] }) : affiliateQuery,
     listCampaigns({ pageSize: '100' }),
   ]);
-  return {
+  const value: { affiliates: AffiliateRef[]; campaigns: CampaignsResult } = {
     affiliates: (affiliates ?? []).map((row) => ({
       id: String(row.id),
       name: String(row.name),
@@ -70,4 +80,6 @@ export async function loadAssignmentRefs(): Promise<{ affiliates: AffiliateRef[]
         }
       : { ok: false, error: campaigns.error },
   };
+  if (cacheKey) writeRefCache(cacheKey, value);
+  return value;
 }

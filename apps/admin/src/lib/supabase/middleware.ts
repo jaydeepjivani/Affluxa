@@ -1,4 +1,5 @@
 import { appHostsFromEnv, hostSkipsTrackingLookup, trackingHostGate } from '../../../../../packages/shared/src/tracking-host-gate';
+import { readVerifiedUser } from '@/lib/auth/verified-user';
 import { registeredTrackingHosts } from '@/lib/tracking-domains/registered-hosts';
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
@@ -82,9 +83,7 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await readVerifiedUser(supabase);
 
   const { pathname } = request.nextUrl;
 

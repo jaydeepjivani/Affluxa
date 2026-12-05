@@ -5,7 +5,15 @@ import {
 } from '@affluxa/shared';
 import { createClient } from '@/lib/supabase/server';
 
+const SETTINGS_TTL_MS = 30_000;
+let settingsCache: { at: number; value: SystemSettings } | null = null;
+
+export function clearSystemSettingsCache(): void {
+  settingsCache = null;
+}
+
 export async function getSystemSettings(): Promise<SystemSettings> {
+  if (settingsCache && settingsCache.at + SETTINGS_TTL_MS > Date.now()) return settingsCache.value;
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('system_settings')
@@ -20,7 +28,9 @@ export async function getSystemSettings(): Promise<SystemSettings> {
   }
 
   const parsed = validateSystemSettings(data);
-  return parsed.ok ? parsed.value : DEFAULT_SYSTEM_SETTINGS;
+  if (!parsed.ok) return DEFAULT_SYSTEM_SETTINGS;
+  settingsCache = { at: Date.now(), value: parsed.value };
+  return parsed.value;
 }
 
 export async function updateSystemSettings(
@@ -66,5 +76,6 @@ export async function updateSystemSettings(
     metadata: { keys: Object.keys(parsed.value) },
   });
 
+  clearSystemSettingsCache();
   return { ok: true, value: parsed.value };
 }

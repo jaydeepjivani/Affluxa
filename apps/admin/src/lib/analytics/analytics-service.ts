@@ -174,11 +174,63 @@ export function listMetricCatalog() {
   };
 }
 
+const ANALYTICS_LEAD_COLUMNS =
+  'id, integration_id, external_lead_id, affiliate_id, campaign_id, status, payout, currency, source_occurred_at, accepted_at, sold_at, created_at, tracking';
+
+function quotedInstant(value: string): string {
+  return `"${value.replace(/"/g, '')}"`;
+}
+
+/**
+ * Leads for one report. A dated period asks the database for rows that might
+ * fall inside it, then the existing aggregator applies the exact bounds.
+ * Memory rows stay in the result so tests and the runtime store still count.
+ */
+async function leadsForAnalytics(
+  bounds: { start: string | null; end: string | null },
+  affiliateIds?: string[],
+): Promise<LeadProjection[]> {
+  const memory = listRuntimeLeads().filter((lead) => {
+    if (!affiliateIds) return true;
+    return lead.affiliate_id != null && affiliateIds.includes(lead.affiliate_id);
+  });
+  if (!hasServiceRoleConfigured()) return memory;
+  try {
+    const supabase = createServiceClient();
+    let query = supabase.from('leads').select(ANALYTICS_LEAD_COLUMNS).is('deleted_at', null);
+    if (affiliateIds && affiliateIds.length > 0) query = query.in('affiliate_id', affiliateIds);
+    if (affiliateIds && affiliateIds.length === 0) return memory;
+    if (bounds.start) {
+      const start = quotedInstant(bounds.start);
+      query = query.or(
+        ['source_occurred_at', 'accepted_at', 'sold_at', 'created_at']
+          .map((column) => `${column}.gte.${start}`)
+          .join(','),
+      );
+    }
+    const { data, error } = await query.limit(50_000);
+    if (error || !data) return memory;
+    const merged = new Map<string, LeadProjection>();
+    for (const lead of memory) merged.set(`${lead.integration_id}:${lead.external_lead_id}`, lead);
+    for (const row of data as LeadProjection[]) {
+      const lead: LeadProjection = {
+        ...row,
+        tracking: row.tracking ?? {},
+        fields: {},
+        metadata: row.metadata ?? {},
+      };
+      merged.set(`${lead.integration_id}:${lead.external_lead_id}`, lead);
+    }
+    return [...merged.values()];
+  } catch {
+    return memory;
+  }
+}
+
 export async function getAdminDashboardSummary(options?: {
   period?: string | null;
   timezone?: string;
 }): Promise<ServiceResult<AdminDashboardSummary>> {
-  await hydrateLeadsForAnalytics();
   const scope = await resolvePartnerScope();
   const portal = getAffiliatePortalStore();
   const timezone = resolveReportingTimezone(
@@ -186,7 +238,11 @@ export async function getAdminDashboardSummary(options?: {
   );
   const period = resolvePeriod(options?.period);
   const bounds = periodBounds(period, timezone);
-  const leads = retainAffiliateRows(scope, listRuntimeLeads(), (lead) => lead.affiliate_id);
+  const leads = retainAffiliateRows(
+    scope,
+    await leadsForAnalytics(bounds, scope.mode === 'assigned' ? scope.affiliateIds : undefined),
+    (lead) => lead.affiliate_id,
+  );
   const financeStore = getFinanceRuntimeStore();
   const waStore = getWhatsAppRuntimeStore();
   const whatsapp = buildWhatsAppReport({
@@ -231,15 +287,15 @@ export async function getAffiliateReport(input: {
   if (await affiliateIsHidden(input.affiliate_id)) {
     return { ok: false, error: 'Affiliate not found.', status: 404 };
   }
-  await hydrateLeadsForAnalytics();
   const portal = getAffiliatePortalStore();
   const period = resolvePeriod(input.period);
+  const timezone = resolveReportingTimezone(input.timezone ?? portal.timezone);
   const report = buildAffiliateAggregateReport({
     affiliate_id: input.affiliate_id,
     period,
-    timezone: resolveReportingTimezone(input.timezone ?? portal.timezone),
+    timezone,
     currency: portal.currency,
-    leads: listRuntimeLeads(),
+    leads: await leadsForAnalytics(periodBounds(period, timezone), [input.affiliate_id]),
   });
   if (!report.privacy_ok) {
     return { ok: false, error: 'Aggregate privacy check failed.', status: 500 };

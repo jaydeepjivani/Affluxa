@@ -1,7 +1,9 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { cache } from 'react';
 import { effectivePermissions, isStaffRole, type AppRole, type Permission } from '@affluxa/shared';
 import { impliedPermissions } from '@/lib/employees/employee-shared';
 import { createClient } from '@/lib/supabase/server';
+import { readVerifiedUser } from './verified-user';
 
 export type SessionProfile = {
   id: string;
@@ -38,14 +40,11 @@ async function loadStoredGrants(
   return (data ?? []).map((row) => String(row.permission));
 }
 
-export async function requireAdminSession(): Promise<SessionProfile> {
+async function loadAdminSession(): Promise<SessionProfile> {
   const supabase = await createClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
+  const user = await readVerifiedUser(supabase);
 
-  if (error || !user) {
+  if (!user) {
     throw new Error('UNAUTHENTICATED');
   }
 
@@ -85,6 +84,9 @@ export async function requireAdminSession(): Promise<SessionProfile> {
   requestPermissions.enterWith(grants);
   return session;
 }
+
+/** One profile load per request. Role and grants are still read from the database on that request. */
+export const requireAdminSession = cache(loadAdminSession);
 
 /** Permissions of the signed-in staff user, used to choose a landing screen after login. */
 export async function loadSignedInStaffPermissions(): Promise<string[] | null> {

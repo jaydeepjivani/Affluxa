@@ -8,6 +8,7 @@ import {
   type CampaignStatus,
   type PageResult,
 } from '@affluxa/shared';
+import { clearRefCache } from '@/lib/affiliate-campaigns/ref-cache';
 import { createClient } from '@/lib/supabase/server';
 import { assertDomainAssignable } from '@/lib/tracking-domains/domain-service';
 
@@ -172,6 +173,7 @@ export async function createCampaign(
     };
   }
 
+  clearRefCache();
   return { ok: true, value: mapRow(data as Record<string, unknown>) };
 }
 
@@ -238,6 +240,7 @@ export async function updateCampaign(
     };
   }
 
+  clearRefCache();
   return { ok: true, value: mapRow(data as Record<string, unknown>) };
 }
 

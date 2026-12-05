@@ -60,7 +60,13 @@ export async function dbListInvoices(filter?: {
 }): Promise<InvoiceRecord[] | null> {
   try {
     if (filter?.affiliate_ids && filter.affiliate_ids.length === 0) return [];
-    let query = client().from('affiliate_invoices').select('*').is('deleted_at', null).order('created_at', {
+    let query = client()
+      .from('affiliate_invoices')
+      .select(
+        'id, invoice_reference, affiliate_id, period_start, period_end, timezone, currency, amount, approved_amount, invoice_status, payment_status, payment_date, payment_reference, notes, rejection_reason, ledger_event_count, generated_by, reviewed_by, reviewed_at, created_at, updated_at',
+      )
+      .is('deleted_at', null)
+      .order('created_at', {
       ascending: false,
     });
     if (filter?.affiliate_id) query = query.eq('affiliate_id', filter.affiliate_id);
