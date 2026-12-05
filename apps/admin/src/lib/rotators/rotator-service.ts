@@ -8,6 +8,7 @@ import {
   validateRotatorDestinationWrite,
   validateRotatorMacroTemplate,
 } from '@affluxa/shared';
+import { anyCampaignHiddenFromActor } from '@/lib/campaigns/campaign-host-scope';
 import { createClient } from '@/lib/supabase/server';
 import { gatePublicClick } from '@/lib/tracking-domains/domain-service';
 import { hasServiceRoleConfigured } from '@/lib/supabase/env';
@@ -140,10 +141,20 @@ export async function getRotator(
   return { ok: true, value: { ...rotator, destinations, campaign_ids } };
 }
 
+function campaignIdsFromInput(input: unknown): string[] {
+  if (!input || typeof input !== 'object' || !Array.isArray((input as { campaign_ids?: unknown }).campaign_ids)) {
+    return [];
+  }
+  return (input as { campaign_ids: unknown[] }).campaign_ids.map((id) => String(id));
+}
+
 export async function createRotator(
   input: unknown,
   actorId: string,
 ): Promise<ServiceResult<RotatorRecord>> {
+  if (await anyCampaignHiddenFromActor(campaignIdsFromInput(input))) {
+    return { ok: false, error: 'Campaign not found.', status: 404 };
+  }
   const store = getRotatorMemoryStore();
   const result = store.createRotator(input);
   if (!result.ok) {
@@ -175,6 +186,9 @@ export async function updateRotator(
   input: unknown,
   actorId: string,
 ): Promise<ServiceResult<RotatorRecord>> {
+  if (await anyCampaignHiddenFromActor(campaignIdsFromInput(input))) {
+    return { ok: false, error: 'Campaign not found.', status: 404 };
+  }
   const store = getRotatorMemoryStore();
   // Prefer live row when memory is cold after process restart.
   if (hasServiceRoleConfigured() && !store.getRotator(id)) {

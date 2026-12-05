@@ -5,7 +5,7 @@ import { LANDING_PAGE_STATUSES, isAssignableLandingPage, type LandingPageRecord 
 import { requirePermission } from '@/lib/auth/authorize';
 import { listLandingPages } from '@/lib/landing-pages/landing-page-service';
 import { HEALTH_TONE, LANDING_STATUS_TONE, assignabilityReason, hostAndPath } from '@/lib/landing-pages/landing-page-view';
-import { listCampaigns } from '@/lib/campaigns/campaign-service';
+import { listCampaignsForActor } from '@/lib/campaigns/campaign-service';
 import { loadMissingCampaignRefs } from '@/lib/affiliate-campaigns/assignment-refs';
 import type { CampaignRef } from '@/lib/affiliate-campaigns/assignment-view';
 import { formatAffiliateDate, loadAdminLocale } from '@/lib/affiliates/affiliate-view';
@@ -59,7 +59,7 @@ export default async function LandingPagesPage({
     narrowed
       ? listLandingPages({ q: params.q, campaign_id: params.campaign_id, assignable_only: params.assignable_only === '1' })
       : Promise.resolve(null),
-    listCampaigns({ pageSize: '100' }).catch(() => null),
+    listCampaignsForActor({ pageSize: '100' }).catch(() => null),
     loadAdminLocale(),
   ]);
   const known: CampaignRef[] =

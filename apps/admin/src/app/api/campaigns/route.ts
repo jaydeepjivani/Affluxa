@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requirePermission } from '@/lib/auth/authorize';
-import { createCampaign, listCampaigns } from '@/lib/campaigns/campaign-service';
+import { createCampaign, listCampaignsForActor } from '@/lib/campaigns/campaign-service';
 
 function errorStatus(message: string, fallback = 403): number {
   if (message === 'UNAUTHENTICATED') return 401;
@@ -12,7 +12,7 @@ export async function GET(request: Request) {
   try {
     await requirePermission('campaigns.manage');
     const url = new URL(request.url);
-    const result = await listCampaigns({
+    const result = await listCampaignsForActor({
       status: url.searchParams.get('status') ?? undefined,
       q: url.searchParams.get('q') ?? undefined,
       page: url.searchParams.get('page') ?? undefined,

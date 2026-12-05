@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { isAssignableLandingPage } from '@affluxa/shared';
 import { requirePermission, sessionAllows } from '@/lib/auth/authorize';
-import { listCampaigns } from '@/lib/campaigns/campaign-service';
+import { listCampaignsForActor } from '@/lib/campaigns/campaign-service';
 import { getLandingPage } from '@/lib/landing-pages/landing-page-service';
 import { HEALTH_TONE, LANDING_STATUS_TONE } from '@/lib/landing-pages/landing-page-view';
 import {
@@ -48,7 +48,7 @@ export default async function LandingPageDetailPage({
   const query = await searchParams;
   const [pageResult, campaigns, locale] = await Promise.all([
     getLandingPage(id),
-    listCampaigns({ pageSize: '100' }),
+    listCampaignsForActor({ pageSize: '100' }),
     loadAdminLocale(),
   ]);
   let canAudit = false;
@@ -86,7 +86,7 @@ export function LandingPageDetailScreen({
   timezone: string;
   query: Query;
   pageResult: Awaited<ReturnType<typeof getLandingPage>>;
-  campaigns: Awaited<ReturnType<typeof listCampaigns>>;
+  campaigns: Awaited<ReturnType<typeof listCampaignsForActor>>;
   activity: AffiliateActivity[] | null;
 }) {
   const crumbs = [

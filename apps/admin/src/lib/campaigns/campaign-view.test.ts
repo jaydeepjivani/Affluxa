@@ -49,6 +49,7 @@ describe('campaign view helpers', () => {
       starts_at: null,
       ends_at: null,
       tracking_domain_id: null,
+      hostname: '',
     });
   });
 });

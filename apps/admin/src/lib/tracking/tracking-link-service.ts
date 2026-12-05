@@ -1,5 +1,6 @@
 import { buildTrackingLink } from '@affluxa/shared';
 import { affiliateIsHidden, affiliateListGate, assertAffiliateVisible, resolvePartnerScope } from '@/lib/affiliates/partner-scope';
+import { anyCampaignHiddenFromActor } from '@/lib/campaigns/campaign-host-scope';
 import { lookupLockedTrackingBase } from '@/lib/tracking-domains/domain-service';
 import { createClient } from '@/lib/supabase/server';
 import { getTrackingLinkStore } from '@/lib/leads/lead-runtime-store';
@@ -88,6 +89,9 @@ export async function generateTrackingLink(
   const hidden = await assertAffiliateVisible(affiliate_id);
   if (hidden) return { ok: false, error: hidden, status: 404 };
   const campaign_id = String(data.campaign_id ?? '').trim();
+  if (await anyCampaignHiddenFromActor([campaign_id])) {
+    return { ok: false, error: 'Campaign not found.', status: 404 };
+  }
   const lockedBase = await lookupLockedTrackingBase(campaign_id);
   const base_url = lockedBase ?? String(data.base_url ?? '').trim();
   const landing_page_id =

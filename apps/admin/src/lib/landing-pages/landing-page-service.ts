@@ -5,6 +5,7 @@ import {
   type LandingPageRecord,
   type LandingPageStatus,
 } from '@affluxa/shared';
+import { hostnameBlocked } from '@/lib/campaigns/campaign-host-scope';
 import { createClient } from '@/lib/supabase/server';
 
 type ServiceResult<T> =
@@ -59,11 +60,14 @@ async function assertCampaignExists(campaignId: string): Promise<string | null> 
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('campaigns')
-    .select('id')
+    .select('id, hostname')
     .eq('id', campaignId)
     .maybeSingle();
   if (error) return 'Failed to validate campaign association.';
   if (!data) return 'campaign_id does not reference an existing campaign.';
+  if (await hostnameBlocked((data as { hostname?: string | null }).hostname)) {
+    return 'campaign_id does not reference an existing campaign.';
+  }
   return null;
 }
 
