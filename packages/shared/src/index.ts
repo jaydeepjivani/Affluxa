@@ -43,6 +43,7 @@ export function isStaffRole(role: AppRole): boolean {
 export * from './permissions';
 export * from './system-settings';
 export * from './branding';
+export * from './host-brands';
 export * from './affiliates';
 export * from './campaigns';
 export * from './landing-pages';

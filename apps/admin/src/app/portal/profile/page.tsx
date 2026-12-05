@@ -44,6 +44,7 @@ export function PortalProfileScreen({
   query: Query;
   actions: { updateName: Action; changePassword: Action };
 }) {
+  const product = shell.brand || 'Affluxa';
   const profileError = query.error && query.form !== 'password' ? query.error : null;
   const passwordError = query.error && query.form === 'password' ? passwordErrorText(query.error) : null;
 
@@ -52,7 +53,7 @@ export function PortalProfileScreen({
     body = (
       <div className={ui.errorBox} role="alert">
         <b>We couldn&apos;t load your profile</b>
-        <p>Try again in a moment. If this keeps happening, contact your Affluxa account manager.</p>
+        <p>Try again in a moment. If this keeps happening, contact your {product} account manager.</p>
         <p className={ui.sub}>{result.error}</p>
       </div>
     );
@@ -84,7 +85,7 @@ export function PortalProfileScreen({
                 <span>{profileError}</span>
               </p>
             ) : null}
-            <PortalDisplayNameForm key={profile.display_name ?? ''} action={actions.updateName} saved={profile.display_name ?? ''} email={profile.email} />
+            <PortalDisplayNameForm key={profile.display_name ?? ''} action={actions.updateName} saved={profile.display_name ?? ''} email={profile.email} product={product} />
           </section>
 
           <section className={ui.card} aria-labelledby="pf-password" id="password">
@@ -109,7 +110,7 @@ export function PortalProfileScreen({
                 Company
               </h2>
               <span className={styles.lock}>
-                <span aria-hidden="true">🔒</span> Managed by Affluxa
+                <span aria-hidden="true">🔒</span> Managed by {product}
               </span>
             </div>
             <dl className={ui.kv}>
@@ -117,7 +118,7 @@ export function PortalProfileScreen({
                 <FragmentRow key={row.label} label={row.label} value={row.value} />
               ))}
             </dl>
-            <p className={ui.note}>To change company details, contact your Affluxa account manager.</p>
+            <p className={ui.note}>To change company details, contact your {product} account manager.</p>
           </section>
 
           <section className={ui.card} aria-labelledby="pf-account">

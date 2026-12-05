@@ -100,6 +100,7 @@ export function PortalInvoicesScreen({
   query: Query;
   actions: { upload: Action };
 }) {
+  const product = shell.brand || 'Affluxa';
   const rows = result.ok ? sortInvoices(result.value) : [];
   const action = invoiceNeedingUpload(rows);
   const selected = detail?.ok ? detail.value : null;
@@ -124,7 +125,7 @@ export function PortalInvoicesScreen({
     body = (
       <div className={ui.empty}>
         <b>No invoices yet</b>
-        <p>Affluxa creates a settlement statement at the start of each month for the leads sold in the month before. It will show up here with the amount to invoice.</p>
+        <p>{product} creates a settlement statement at the start of each month for the leads sold in the month before. It will show up here with the amount to invoice.</p>
       </div>
     );
   } else {
@@ -255,7 +256,7 @@ export function PortalInvoicesScreen({
         {query.uploaded ? (
           <p className={`${ui.banner} ${ui.bannerOk}`} role="status">
             <b>Invoice uploaded.</b>
-            <span>Affluxa will review it — you&apos;ll see the status change here.</span>
+            <span>{product} will review it — you&apos;ll see the status change here.</span>
           </p>
         ) : null}
         {query.error ? (

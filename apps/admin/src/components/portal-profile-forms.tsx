@@ -25,7 +25,17 @@ function Submit({ label, pendingLabel, disabled = false }: { label: string; pend
  * updateDisplayNameAction; checked with validateAffiliateProfileUpdate first. The sign-in
  * email is shown read-only and is not part of the form data.
  */
-export function PortalDisplayNameForm({ action, saved, email }: { action: Action; saved: string; email: string | null }) {
+export function PortalDisplayNameForm({
+  action,
+  saved,
+  email,
+  product = 'Affluxa',
+}: {
+  action: Action;
+  saved: string;
+  email: string | null;
+  product?: string;
+}) {
   const [name, setName] = useState(saved);
   const [error, setError] = useState<string | null>(null);
   const dirty = name !== saved;
@@ -62,7 +72,7 @@ export function PortalDisplayNameForm({ action, saved, email }: { action: Action
           className={ui.input}
         />
         <span id="pf-name-hint" className={error ? ui.fieldError : ui.fieldHint}>
-          {error ?? 'Shown in the portal and on messages from Affluxa. Leave empty to use your sign-in email.'}
+          {error ?? `Shown in the portal and on messages from ${product}. Leave empty to use your sign-in email.`}
         </span>
       </label>
       <label className={ui.field} htmlFor="pf-email">
