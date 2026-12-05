@@ -7,6 +7,7 @@ import { headers } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 import { getSupabasePublicEnv } from '@/lib/supabase/env';
 import type { SessionProfile } from './session';
+import { readVerifiedUser } from './verified-user';
 import { getAffiliatePortalStore } from '@/lib/affiliate-portal/portal-runtime-store';
 
 export type AffiliateSessionProfile = SessionProfile & {
@@ -120,12 +121,9 @@ export async function requireAffiliateSession(): Promise<AffiliateSessionProfile
   }
 
   const supabase = await createClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
+  const user = await readVerifiedUser(supabase);
 
-  if (error || !user) {
+  if (!user) {
     throw new Error('UNAUTHENTICATED');
   }
 

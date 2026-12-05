@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { readVerifiedUser } from './verified-user';
 import { getAffiliatePortalStore } from '@/lib/affiliate-portal/portal-runtime-store';
 import { roleKind, type HomeRole } from './home-route';
 
@@ -9,9 +10,7 @@ import { roleKind, type HomeRole } from './home-route';
 export async function currentUserKind(): Promise<{ signedIn: boolean; kind: HomeRole }> {
   try {
     const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await readVerifiedUser(supabase);
     if (!user) return { signedIn: false, kind: null };
     const { data: profile } = await supabase.from('profiles').select('role, is_active, affiliate_id').eq('id', user.id).maybeSingle();
     if (profile) {

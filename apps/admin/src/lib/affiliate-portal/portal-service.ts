@@ -618,6 +618,10 @@ export async function updateAffiliateProfile(
  * F5: Password changes require live Supabase Auth. Never report success
  * without provider confirmation.
  */
+function emailFromClaims(claims: { email?: unknown } | null | undefined): string {
+  return typeof claims?.email === 'string' ? claims.email : '';
+}
+
 export async function changeAffiliatePassword(
   input: unknown,
 ): Promise<ServiceResult<{ ok: true }>> {
@@ -640,7 +644,7 @@ export async function changeAffiliatePassword(
     const { createClient } = await import('@/lib/supabase/server');
     const supabase = await createClient();
     const { error: signInError } = await supabase.auth.signInWithPassword({
-      email: (await supabase.auth.getUser()).data.user?.email ?? '',
+      email: emailFromClaims((await supabase.auth.getClaims()).data?.claims),
       password: parsed.value.current_password,
     });
     if (signInError) {
