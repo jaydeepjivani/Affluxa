@@ -15,6 +15,8 @@ export type RotatorRecord = {
   status: RotatorStatus;
   timezone: string;
   notes: string;
+  /** 9-digit public code. The partner path still uses the slug. */
+  short_code?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -31,6 +33,8 @@ export type RotatorDestinationRecord = {
   current_weight: number;
   sort_order: number;
   destination_url: string;
+  /** 9-digit public code forwarded to the landing page. */
+  short_code?: string | null;
   created_at: string;
   updated_at: string;
 };

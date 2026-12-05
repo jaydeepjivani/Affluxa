@@ -1,5 +1,7 @@
 /** M04.2 — Approved rotator destination macros and URL rendering. */
 
+import { isShortCode, publicTrackingRef } from './short-codes';
+
 export const APPROVED_ROTATOR_MACROS = [
   'affiliate_id',
   'campaign_id',
@@ -13,6 +15,11 @@ export const APPROVED_ROTATOR_MACROS = [
   'destination_id',
   'landing_page_id',
   'timestamp',
+  'affiliate_code',
+  'campaign_code',
+  'rotator_code',
+  'destination_code',
+  'landing_page_code',
 ] as const;
 
 export type ApprovedRotatorMacro = (typeof APPROVED_ROTATOR_MACROS)[number];
@@ -30,6 +37,12 @@ export type RotatorMacroContext = {
   destination_id?: string | null;
   landing_page_id?: string | null;
   timestamp?: string | null;
+  /** 9-digit public codes. When set, id macros in the landing URL use these. */
+  affiliate_code?: string | null;
+  campaign_code?: string | null;
+  rotator_code?: string | null;
+  destination_code?: string | null;
+  landing_page_code?: string | null;
 };
 
 const MACRO_TOKEN_RE = /\{([a-z0-9_]+)\}/gi;
@@ -79,19 +92,29 @@ export function renderRotatorMacros(
   const validated = validateRotatorMacroTemplate(template);
   if (!validated.ok) return validated;
 
+  const affiliate = publicTrackingRef(context.affiliate_id ?? '', context.affiliate_code);
+  const campaign = publicTrackingRef(context.campaign_id ?? '', context.campaign_code);
+  const rotator = publicTrackingRef(context.rotator_id ?? '', context.rotator_code);
+  const destination = publicTrackingRef(context.destination_id ?? '', context.destination_code);
+  const landingPage = publicTrackingRef(context.landing_page_id ?? '', context.landing_page_code);
   const map: Record<ApprovedRotatorMacro, string> = {
-    affiliate_id: encodeMacroValue(context.affiliate_id),
-    campaign_id: encodeMacroValue(context.campaign_id),
-    rotator_id: encodeMacroValue(context.rotator_id),
+    affiliate_id: encodeMacroValue(affiliate),
+    campaign_id: encodeMacroValue(campaign),
+    rotator_id: encodeMacroValue(rotator),
     click_id: encodeMacroValue(context.click_id),
     subid: encodeMacroValue(context.subid),
     subid1: encodeMacroValue(context.subid1),
     subid2: encodeMacroValue(context.subid2),
     subid3: encodeMacroValue(context.subid3),
     source: encodeMacroValue(context.source),
-    destination_id: encodeMacroValue(context.destination_id),
-    landing_page_id: encodeMacroValue(context.landing_page_id),
+    destination_id: encodeMacroValue(destination),
+    landing_page_id: encodeMacroValue(landingPage),
     timestamp: encodeMacroValue(context.timestamp),
+    affiliate_code: encodeMacroValue(context.affiliate_code),
+    campaign_code: encodeMacroValue(context.campaign_code),
+    rotator_code: encodeMacroValue(context.rotator_code),
+    destination_code: encodeMacroValue(context.destination_code),
+    landing_page_code: encodeMacroValue(context.landing_page_code),
   };
 
   let out = template;
@@ -121,10 +144,15 @@ export type CampaignRedirectMapping = {
  */
 export function trackingValuesForRedirect(context: RotatorMacroContext): Record<string, string> {
   const sub1 = context.subid1 || context.subid || '';
+  const affiliate = publicTrackingRef(context.affiliate_id ?? '', context.affiliate_code);
+  const campaign = publicTrackingRef(context.campaign_id ?? '', context.campaign_code);
+  const rotator = publicTrackingRef(context.rotator_id ?? '', context.rotator_code);
+  const destination = publicTrackingRef(context.destination_id ?? '', context.destination_code);
+  const landingPage = publicTrackingRef(context.landing_page_id ?? '', context.landing_page_code);
   return {
     click_id: context.click_id ?? '',
-    affiliate_id: context.affiliate_id ?? '',
-    campaign_id: context.campaign_id ?? '',
+    affiliate_id: affiliate,
+    campaign_id: campaign,
     source: context.source ?? '',
     subid: context.subid ?? '',
     subid1: context.subid1 ?? '',
@@ -133,10 +161,15 @@ export function trackingValuesForRedirect(context: RotatorMacroContext): Record<
     sub1,
     sub2: context.subid2 ?? '',
     sub3: context.subid3 ?? '',
-    rotator_id: context.rotator_id ?? '',
-    destination_id: context.destination_id ?? '',
-    landing_page_id: context.landing_page_id ?? '',
+    rotator_id: rotator,
+    destination_id: destination,
+    landing_page_id: landingPage,
     timestamp: context.timestamp ?? '',
+    affiliate_code: isShortCode(context.affiliate_code) ? String(context.affiliate_code).trim() : '',
+    campaign_code: isShortCode(context.campaign_code) ? String(context.campaign_code).trim() : '',
+    rotator_code: isShortCode(context.rotator_code) ? String(context.rotator_code).trim() : '',
+    destination_code: isShortCode(context.destination_code) ? String(context.destination_code).trim() : '',
+    landing_page_code: isShortCode(context.landing_page_code) ? String(context.landing_page_code).trim() : '',
   };
 }
 

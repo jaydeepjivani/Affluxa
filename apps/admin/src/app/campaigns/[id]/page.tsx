@@ -187,6 +187,9 @@ export function CampaignDetailScreen({
               <span>
                 External ID <span className={ui.mono}>{campaign.external_campaign_id ?? '—'}</span>
               </span>
+              <span>
+                Public code <span className={ui.mono}>{campaign.short_code ?? '—'}</span>
+              </span>
               <span>Created {formatAffiliateDate(campaign.created_at, timezone)}</span>
               <span className={ui.mono}>{campaign.id.slice(0, 8)}</span>
             </p>

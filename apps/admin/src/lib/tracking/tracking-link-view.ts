@@ -38,6 +38,8 @@ export function previewTrackingLink(input: {
   base_url: string;
   affiliate_id: string;
   campaign_id: string;
+  affiliate_code?: string | null;
+  campaign_code?: string | null;
 } & Partial<Record<OptionalParam, string>>): TrackingPreview {
   const base = input.base_url.trim();
   if (!base || !input.affiliate_id.trim() || !input.campaign_id.trim()) {

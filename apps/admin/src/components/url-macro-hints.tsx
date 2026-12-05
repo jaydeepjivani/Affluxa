@@ -16,17 +16,22 @@ type MacroChip = {
 
 const ROTATOR_NOTES: Partial<Record<(typeof APPROVED_ROTATOR_MACROS)[number], string>> =
   {
-    affiliate_id: 'Affiliate UUID',
-    campaign_id: 'Campaign UUID',
-    rotator_id: 'Rotator UUID',
+    affiliate_id: '9-digit partner code',
+    campaign_id: '9-digit campaign code',
+    rotator_id: '9-digit rotator code',
+    affiliate_code: '9-digit partner code',
+    campaign_code: '9-digit campaign code',
+    rotator_code: '9-digit rotator code',
+    destination_code: '9-digit destination code',
+    landing_page_code: '9-digit landing page code',
     click_id: 'Generated click id',
     subid: 'Primary sub-id',
     subid1: 'Sub-id 1',
     subid2: 'Sub-id 2',
     subid3: 'Sub-id 3',
     source: 'Traffic source',
-    destination_id: 'Destination UUID',
-    landing_page_id: 'Landing page UUID',
+    destination_id: '9-digit destination code',
+    landing_page_id: '9-digit landing page code',
     timestamp: 'Unix / ISO timestamp',
   };
 

@@ -1,14 +1,14 @@
 'use client';
 
-import { partnerRotatorPath } from '@affluxa/shared';
+import { partnerRotatorPath, publicTrackingRef } from '@affluxa/shared';
 import ui from '@/app/clear-ui.module.css';
 import local from '@/app/assignments/assignments.module.css';
 import type { ActiveRotatorOffer } from '@/lib/rotators/rotator-service';
 import { CopyButton } from './copy-button';
 
-const PARAMS: Array<{ key: string; value: (affiliateId: string, campaignId: string) => string; filled: boolean; note: string }> = [
-  { key: 'affiliate_id', value: (affiliateId) => affiliateId, filled: true, note: 'This partner' },
-  { key: 'campaign_id', value: (_affiliateId, campaignId) => campaignId, filled: true, note: 'This campaign' },
+const PARAMS: Array<{ key: string; value: (affiliateRef: string, campaignRef: string) => string; filled: boolean; note: string }> = [
+  { key: 'affiliate_id', value: (affiliateRef) => affiliateRef, filled: true, note: 'This partner, 9-digit code' },
+  { key: 'campaign_id', value: (_affiliateRef, campaignRef) => campaignRef, filled: true, note: 'This campaign, 9-digit code' },
   { key: 'subid1', value: () => '{sub1}', filled: false, note: 'Partner replaces {sub1}' },
   { key: 'subid2', value: () => '{sub2}', filled: false, note: 'Partner replaces {sub2}' },
   { key: 'subid3', value: () => '{sub3}', filled: false, note: 'Partner replaces {sub3}' },
@@ -18,18 +18,24 @@ const PARAMS: Array<{ key: string; value: (affiliateId: string, campaignId: stri
 export function AssignmentPartnerLinks({
   affiliateId,
   campaignId,
+  affiliateCode = null,
+  campaignCode = null,
   offers,
   origin,
   trackingHost = '',
 }: {
   affiliateId: string;
   campaignId: string;
+  affiliateCode?: string | null;
+  campaignCode?: string | null;
   offers: ActiveRotatorOffer[];
   /** Public origin without a trailing slash. Used when the campaign has no tracking domain. */
   origin: string;
   /** Assigned tracking hostname. Empty falls back to origin. */
   trackingHost?: string;
 }) {
+  const affiliateRef = publicTrackingRef(affiliateId, affiliateCode);
+  const campaignRef = publicTrackingRef(campaignId, campaignCode);
   const mine = offers.filter((offer) => offer.campaign_id === campaignId && offer.slug);
 
   return (
@@ -43,7 +49,7 @@ export function AssignmentPartnerLinks({
         </p>
       ) : (
         mine.map((offer) => {
-          const path = partnerRotatorPath(offer.slug, affiliateId, campaignId);
+          const path = partnerRotatorPath(offer.slug, affiliateId, campaignId, affiliateCode, campaignCode);
           const href = trackingHost ? `https://${trackingHost}${path}` : origin ? `${origin}${path}` : path;
           return (
             <div key={offer.id} className={local.partnerLink}>
@@ -55,7 +61,7 @@ export function AssignmentPartnerLinks({
                   <span key={param.key} style={{ display: 'contents' }}>
                     <dt>{param.key}</dt>
                     <dd className={ui.mono}>
-                      {param.value(affiliateId, campaignId)}
+                      {param.value(affiliateRef, campaignRef)}
                       <span className={ui.sub}> · {param.note}</span>
                     </dd>
                   </span>

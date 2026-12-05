@@ -25,6 +25,8 @@ export type LandingPageRecord = {
   health_checked_at: string | null;
   health_notes: string;
   external_landing_page_id: string | null;
+  /** 9-digit public code forwarded on clicks. */
+  short_code?: string | null;
   created_at: string;
   updated_at: string;
 };

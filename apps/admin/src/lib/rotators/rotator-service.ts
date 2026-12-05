@@ -2,6 +2,7 @@ import {
   auditChangeMetadata,
   businessDateForTimezone,
   getRotatorMemoryStore,
+  isShortCode,
   sanitizeRotatorSearch,
   type RotatorAnalyticsSummary,
   type RotatorDestinationRecord,
@@ -22,6 +23,7 @@ import {
   dbListRotators,
   dbReplaceDestinationParams,
   dbResolveRedirect,
+  resolvePublicEntityId,
   dbRotatorAnalytics,
   dbUpdateRotator,
   dbUpsertDestination,
@@ -173,6 +175,10 @@ export async function createRotator(
       const status = persisted.error.includes('already exists') ? 409 : 500;
       return { ok: false, error: persisted.error, status };
     }
+    if (persisted.short_code) {
+      result.value.short_code = persisted.short_code;
+      store.rotators.set(result.value.id, result.value);
+    }
   }
 
   await writeAudit(actorId, 'rotator.create', result.value.id, auditChangeMetadata(null, {
@@ -305,6 +311,10 @@ export async function upsertDestination(
     const persisted = await dbUpsertDestination(result.value);
     if (!persisted.ok) {
       return { ok: false, error: persisted.error, status: 500 };
+    }
+    if (persisted.short_code) {
+      result.value.short_code = persisted.short_code;
+      store.destinations.set(result.value.id, result.value);
     }
   }
 
@@ -458,6 +468,19 @@ export async function getRotatorAnalytics(
   return { ok: true, value: summary };
 }
 
+/** UUID stays a UUID. A 9-digit code becomes the row id when the database is available. */
+async function canonicalPublicId(
+  table: 'affiliate_companies' | 'campaigns',
+  value: string | null,
+): Promise<string | null> {
+  const raw = String(value ?? '').trim();
+  if (!raw) return null;
+  if (UUID_RE.test(raw)) return raw.toLowerCase();
+  if (!isShortCode(raw)) return null;
+  if (!hasServiceRoleConfigured()) return raw;
+  return resolvePublicEntityId(table, raw);
+}
+
 export async function resolvePublicRedirect(input: {
   slug: string;
   searchParams: URLSearchParams;
@@ -467,10 +490,16 @@ export async function resolvePublicRedirect(input: {
   | { ok: true; redirect_url: string; click_id: string; status: 302 }
   | { ok: false; error: string; status: number }
 > {
+  const rawAffiliate = input.searchParams.get('affiliate_id');
+  const rawCampaign = input.searchParams.get('campaign_id');
+  const affiliate_id = await canonicalPublicId('affiliate_companies', rawAffiliate);
+  const campaign_id = await canonicalPublicId('campaigns', rawCampaign);
   const redirectInput = {
     slug: input.slug,
-    affiliate_id: input.searchParams.get('affiliate_id'),
-    campaign_id: input.searchParams.get('campaign_id'),
+    affiliate_id,
+    campaign_id,
+    affiliate_code: isShortCode(rawAffiliate) ? rawAffiliate : null,
+    campaign_code: isShortCode(rawCampaign) ? rawCampaign : null,
     subid: input.searchParams.get('subid') ?? input.searchParams.get('sub1'),
     subid1: input.searchParams.get('subid1') ?? input.searchParams.get('sub2'),
     subid2: input.searchParams.get('subid2') ?? input.searchParams.get('sub3'),

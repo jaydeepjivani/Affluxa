@@ -186,6 +186,9 @@ export function AffiliateDetailScreen({
               <span>
                 External ID <span className={styles.mono}>{affiliate.external_affiliate_id ?? '—'}</span>
               </span>
+              <span>
+                Public code <span className={styles.mono}>{affiliate.short_code ?? '—'}</span>
+              </span>
               <span>Created {formatAffiliateDate(affiliate.created_at, locale.timezone)}</span>
               <span className={styles.mono}>{affiliate.id.slice(0, 8)}</span>
             </p>

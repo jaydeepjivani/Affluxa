@@ -14,6 +14,7 @@ import { DESTINATION_STATUS_TONE, cap, percent, targetShares } from '@/lib/rotat
 export type DestinationRow = {
   id: string;
   label: string;
+  short_code?: string | null;
   landing_page_id: string;
   landingPageLabel: string | null;
   destination_url: string;
@@ -34,15 +35,20 @@ const SWATCHES = ['oklch(0.55 0.2 275)', 'oklch(0.62 0.15 200)', 'oklch(0.66 0.1
 export const swatch = (index: number) => SWATCHES[index % SWATCHES.length];
 
 const MACRO_NOTES: Record<string, string> = {
-  affiliate_id: 'Affiliate UUID',
-  campaign_id: 'Campaign UUID',
-  rotator_id: 'Rotator UUID',
+  affiliate_id: '9-digit partner code',
+  campaign_id: '9-digit campaign code',
+  rotator_id: '9-digit rotator code',
   click_id: 'Generated click id',
   subid: 'Primary sub-id',
   source: 'Traffic source',
-  destination_id: 'Destination UUID',
-  landing_page_id: 'Landing page UUID',
+  destination_id: '9-digit destination code',
+  landing_page_id: '9-digit landing page code',
   timestamp: 'Unix / ISO timestamp',
+  affiliate_code: '9-digit partner code',
+  campaign_code: '9-digit campaign code',
+  rotator_code: '9-digit rotator code',
+  destination_code: '9-digit destination code',
+  landing_page_code: '9-digit landing page code',
 };
 
 type Draft = {
@@ -287,6 +293,7 @@ export function RotatorDestinations({
                         <span className={`${ui.sub} ${ui.mono} ${ui.ellipsis}`} title={row.destination_url}>
                           {row.destination_url}
                         </span>
+                        {row.short_code ? <span className={`${ui.sub} ${ui.mono}`}>Code {row.short_code}</span> : null}
                         {row.landingPageLabel ? <span className={`${ui.sub} ${ui.ellipsis}`}>LP · {row.landingPageLabel}</span> : null}
                       </span>
                     </td>

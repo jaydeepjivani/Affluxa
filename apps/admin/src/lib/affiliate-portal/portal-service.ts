@@ -122,9 +122,10 @@ async function loadLiveAffiliateOwnLinks(sessionAffiliateId: string): Promise<Af
   try {
     const { createClient } = await import('@/lib/supabase/server');
     const supabase = await createClient();
-    const [campaignsResult, rotatorsResult] = await Promise.all([
-      supabase.from('campaigns').select('id, name, status, tracking_domains(hostname, status, deleted_at)'),
+    const [campaignsResult, rotatorsResult, companyResult] = await Promise.all([
+      supabase.from('campaigns').select('id, name, status, short_code, tracking_domains(hostname, status, deleted_at)'),
       supabase.rpc('list_affiliate_rotator_links'),
+      supabase.from('affiliate_companies').select('short_code').eq('id', sessionAffiliateId).maybeSingle(),
     ]);
     if (rotatorsResult.error && campaignsResult.error) return null;
     const campaignRows = campaignsResult.error
@@ -134,6 +135,7 @@ async function loadLiveAffiliateOwnLinks(sessionAffiliateId: string): Promise<Af
           id: string;
           name: string;
           status: string;
+          short_code?: string | null;
           tracking_domains?: { hostname?: string; status?: string; deleted_at?: string | null } | { hostname?: string; status?: string; deleted_at?: string | null }[] | null;
         }>);
     const rotators = ((rotatorsResult.data ?? []) as Array<Record<string, unknown>>)
@@ -143,6 +145,7 @@ async function loadLiveAffiliateOwnLinks(sessionAffiliateId: string): Promise<Af
         name: String(row.name ?? ''),
         slug: String(row.slug ?? ''),
         campaign_id: String(row.campaign_id ?? ''),
+        short_code: row.short_code == null ? null : String(row.short_code),
       }))
       .filter((row) => row.campaign_id);
     const mapped = campaigns.map((row) => {
@@ -153,12 +156,15 @@ async function loadLiveAffiliateOwnLinks(sessionAffiliateId: string): Promise<Af
         name: String(row.name ?? ''),
         status: String(row.status ?? ''),
         tracking_host: tracking_host || null,
+        short_code: row.short_code == null ? null : String(row.short_code),
       };
     });
     const hosts = await activeTrackingHostsByCampaign(mapped.map((row) => row.id)).catch(() => ({}));
+    const affiliateCode = companyResult.error ? null : (companyResult.data?.short_code ?? null);
     return assembleAffiliateOwnLinks({
       origin: await resolveAffiliateLinkOrigin(),
       affiliateId: sessionAffiliateId,
+      affiliateCode: affiliateCode == null ? null : String(affiliateCode),
       campaigns: applyCampaignTrackingHosts(mapped, hosts),
       rotators,
     });

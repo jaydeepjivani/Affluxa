@@ -55,6 +55,28 @@ describe('affiliate portal helpers', () => {
     expect(result.value).not.toHaveProperty('destinations');
   });
 
+  it('puts 9-digit codes in the partner rotator link', () => {
+    const result = buildAffiliateRotatorLink({
+      public_base_url: 'https://go.example.com',
+      session_affiliate_id: AFFILIATE,
+      rotator_id: '44444444-4444-4444-8444-444444444444',
+      rotator_name: 'Main',
+      rotator_slug: 'main-offer',
+      campaign_id: CAMPAIGN,
+      campaign_name: 'Demo',
+      affiliate_code: '482910337',
+      campaign_code: '109284756',
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.public_url).toBe(
+      'https://go.example.com/r/main-offer?affiliate_id=482910337&campaign_id=109284756&subid1={sub1}&subid2={sub2}&subid3={sub3}',
+    );
+    expect(result.value).not.toHaveProperty('weight');
+    expect(result.value).not.toHaveProperty('daily_cap');
+    expect(result.value).not.toHaveProperty('destinations');
+  });
+
   it('rejects lead-detail shaped payloads', () => {
     expect(rejectLeadDetailPayload({ fields: { phone: '1' } }).ok).toBe(false);
     expect(rejectLeadDetailPayload({ sent: 1 }).ok).toBe(true);

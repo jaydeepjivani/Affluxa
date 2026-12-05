@@ -5,8 +5,8 @@ import type { AffiliateCampaignRecord, CampaignRecord } from '@affluxa/shared';
  * mirror of the permissions-JSON rules in validateAffiliateCampaignWrite.
  */
 
-export type AffiliateRef = { id: string; name: string; status: string };
-export type CampaignRef = Pick<CampaignRecord, 'id' | 'name' | 'status' | 'payout_amount' | 'payout_currency' | 'payout_model'>;
+export type AffiliateRef = { id: string; name: string; status: string; short_code?: string | null };
+export type CampaignRef = Pick<CampaignRecord, 'id' | 'name' | 'status' | 'payout_amount' | 'payout_currency' | 'payout_model' | 'short_code'>;
 
 export type AssignmentRow = AffiliateCampaignRecord & {
   affiliate: AffiliateRef | null;

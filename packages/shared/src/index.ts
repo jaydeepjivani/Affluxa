@@ -15,6 +15,8 @@ export type AffiliateCompany = {
   primary_contact_name?: string | null;
   status: AffiliateCompanyStatus;
   external_affiliate_id: string | null;
+  /** 9-digit public code used in tracking links. */
+  short_code?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -52,6 +54,7 @@ export * from './campaign-parameters';
 export * from './pagination';
 export * from './lead-projection';
 export * from './lead-admin';
+export * from './short-codes';
 export * from './tracking-links';
 export * from './tracking-domains';
 export * from './postbacks';

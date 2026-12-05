@@ -1,4 +1,5 @@
 import { CANONICAL_TRACKING_PARAMS } from './campaign-parameters';
+import { publicTrackingRef } from './short-codes';
 
 export type TrackingLinkInput = {
   base_url: string;
@@ -12,6 +13,9 @@ export type TrackingLinkInput = {
   sub5?: string | null;
   source?: string | null;
   extra?: Record<string, string>;
+  /** 9-digit public codes. When set, the URL uses these instead of the UUIDs. */
+  affiliate_code?: string | null;
+  campaign_code?: string | null;
 };
 
 export type TrackingLinkResult = {
@@ -74,9 +78,11 @@ export function buildTrackingLink(
   }
 
   const click_id = normalizeOptional(input.click_id) ?? generateClickId();
+  const affiliateRef = publicTrackingRef(affiliate_id, input.affiliate_code);
+  const campaignRef = publicTrackingRef(campaign_id, input.campaign_code);
   const params: Record<string, string> = {
-    affiliate_id,
-    campaign_id,
+    affiliate_id: affiliateRef,
+    campaign_id: campaignRef,
     click_id,
   };
 
@@ -109,8 +115,8 @@ export function buildTrackingLink(
 
   // Ensure locked identity cannot be overridden by pre-existing query params
   // that somehow survived (URLSearchParams.set already overwrites).
-  url.searchParams.set('affiliate_id', affiliate_id);
-  url.searchParams.set('campaign_id', campaign_id);
+  url.searchParams.set('affiliate_id', affiliateRef);
+  url.searchParams.set('campaign_id', campaignRef);
   url.searchParams.set('click_id', click_id);
 
   return {
@@ -130,10 +136,12 @@ export function buildTrackingLink(
 export function trackingLinkAffiliateMatches(
   urlString: string,
   authorizedAffiliateId: string,
+  authorizedAffiliateCode?: string | null,
 ): boolean {
   try {
     const url = new URL(urlString);
-    return url.searchParams.get('affiliate_id') === authorizedAffiliateId;
+    const param = url.searchParams.get('affiliate_id');
+    return param === publicTrackingRef(authorizedAffiliateId, authorizedAffiliateCode);
   } catch {
     return false;
   }

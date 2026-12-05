@@ -50,13 +50,14 @@ function mapRow(row: Record<string, unknown>): CampaignRecord {
     hostname: isHostBrandHostname(String(row.hostname ?? ''))
       ? (row.hostname as HostBrandHostname)
       : null,
+    short_code: row.short_code == null ? null : String(row.short_code),
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),
   };
 }
 
 const SELECT_COLS =
-  'id, name, vertical, category, status, payout_amount, payout_currency, payout_model, daily_cap, total_cap, allowed_regions, external_campaign_id, availability_notes, starts_at, ends_at, tracking_domain_id, hostname, created_at, updated_at';
+  'id, name, vertical, category, status, payout_amount, payout_currency, payout_model, daily_cap, total_cap, allowed_regions, external_campaign_id, availability_notes, starts_at, ends_at, tracking_domain_id, hostname, short_code, created_at, updated_at';
 
 async function writeAudit(
   actorId: string,

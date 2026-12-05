@@ -140,6 +140,9 @@ export function LandingPageDetailScreen({
               <span>
                 External ID <span className={ui.mono}>{page.external_landing_page_id ?? '—'}</span>
               </span>
+              <span>
+                Public code <span className={ui.mono}>{page.short_code ?? '—'}</span>
+              </span>
               <span className={ui.mono}>{page.id.slice(0, 8)}</span>
             </p>
           </div>

@@ -53,6 +53,20 @@ describe('assembleAffiliateOwnLinks', () => {
     expect(links.rotators).toHaveLength(0);
   });
 
+  it('uses 9-digit public codes in the copied link', () => {
+    const links = assembleAffiliateOwnLinks({
+      origin: 'https://admin.example.com',
+      affiliateId: AFF,
+      affiliateCode: '482910337',
+      campaigns: [{ id: CAMP, name: 'RH-Roofing-JJ', status: 'active', short_code: '109284756' }],
+      rotators: [{ id: '33333333-3333-4333-8333-333333333333', name: 'RH-Roofing-JJ', slug: 'rh-roofing-jj', campaign_id: CAMP }],
+    });
+    const url = 'https://admin.example.com/r/rh-roofing-jj?affiliate_id=482910337&campaign_id=109284756&subid1={sub1}&subid2={sub2}&subid3={sub3}';
+    expect(links.rotators[0]?.public_url).toBe(url);
+    expect(links.campaigns[0]?.tracking_url).toBe(url);
+    expect(links.rotators[0]?.public_url).not.toContain(AFF);
+  });
+
   it('keeps unit tests on the memory store', () => {
     expect(shouldLoadLiveAffiliateLinks({ VITEST: 'true', NEXT_PUBLIC_SUPABASE_URL: 'https://db.example', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon' })).toBe(false);
     expect(
