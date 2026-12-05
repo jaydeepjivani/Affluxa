@@ -57,14 +57,25 @@ function resolvePeriod(raw: string | null | undefined): AffiliateMetricPeriod {
  * Prefer live leads table via service role when configured.
  * Falls back to integration/runtime memory leads (ADR-042).
  */
+const LEAD_HYDRATE_MS = 20_000;
+let leadHydratedAt = 0;
+
+/** Test hook. Production hydration is reused briefly so period changes do not reload every lead. */
+export function resetAnalyticsLeadHydrationForTests(): void {
+  leadHydratedAt = 0;
+}
+
 export async function hydrateLeadsForAnalytics(): Promise<'db' | 'memory'> {
   if (!hasServiceRoleConfigured()) return 'memory';
+  if (leadHydratedAt > Date.now() - LEAD_HYDRATE_MS && getRuntimeIntegrationStore().leads.size > 0) {
+    return 'db';
+  }
   try {
     const supabase = createServiceClient();
     const { data, error } = await supabase
       .from('leads')
       .select(
-        'id, integration_id, external_lead_id, affiliate_id, campaign_id, status, payout, currency, tracking, source_occurred_at, accepted_at, sold_at, created_at, updated_at, fields, metadata, region, country, filter_reason, campaign_external_id, affiliate_external_id, last_event_id, last_event_occurred_at',
+        'id, integration_id, external_lead_id, affiliate_id, campaign_id, status, payout, currency, tracking, source_occurred_at, accepted_at, sold_at, created_at, updated_at, metadata, region, country, filter_reason, campaign_external_id, affiliate_external_id, last_event_id, last_event_occurred_at',
       )
       .is('deleted_at', null)
       .limit(50_000);
@@ -79,6 +90,7 @@ export async function hydrateLeadsForAnalytics(): Promise<'db' | 'memory'> {
         metadata: row.metadata ?? {},
       });
     }
+    leadHydratedAt = Date.now();
     return 'db';
   } catch {
     return 'memory';

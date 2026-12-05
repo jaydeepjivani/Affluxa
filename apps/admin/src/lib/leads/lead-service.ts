@@ -56,6 +56,65 @@ async function writeAudit(
   }
 }
 
+type LeadQuery = {
+  eq: (column: string, value: string) => LeadQuery;
+  ilike: (column: string, pattern: string) => LeadQuery;
+  gte: (column: string, value: string) => LeadQuery;
+  lte: (column: string, value: string) => LeadQuery;
+  filter: (column: string, operator: string, value: string) => LeadQuery;
+  or: (filters: string) => LeadQuery;
+  order: (column: string, options: { ascending: boolean; nullsFirst?: boolean }) => LeadQuery;
+  range: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null; count: number | null }>;
+  limit: (count: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+};
+
+function applyLeadFilters<T extends LeadQuery>(builder: T, query: LeadListQuery): T {
+  let next = builder;
+  if (query.status) next = next.eq('status', query.status) as T;
+  if (query.campaign_id) next = next.eq('campaign_id', query.campaign_id) as T;
+  if (query.affiliate_id) next = next.eq('affiliate_id', query.affiliate_id) as T;
+  if (query.integration_id) next = next.eq('integration_id', query.integration_id) as T;
+  if (query.region) next = next.ilike('region', query.region) as T;
+  if (query.country) next = next.eq('country', query.country) as T;
+  if (query.external_lead_id) {
+    next = next.ilike('external_lead_id', `%${query.external_lead_id}%`) as T;
+  }
+  if (query.from) next = next.gte('source_occurred_at', query.from) as T;
+  if (query.to) next = next.lte('source_occurred_at', query.to) as T;
+  if (query.click_id) {
+    next = next.filter('tracking->>click_id', 'ilike', `%${query.click_id}%`) as T;
+  }
+  if (query.q) {
+    const pattern = `"%${query.q.replace(/"/g, '')}%"`;
+    const columns = [
+      'external_lead_id',
+      'campaign_external_id',
+      'affiliate_external_id',
+      'region',
+      'country',
+      'filter_reason',
+      'id',
+      'tracking->>click_id',
+      'tracking->>subid',
+      'tracking->>subid1',
+    ];
+    next = next.or(columns.map((column) => `${column}.ilike.${pattern}`).join(',')) as T;
+  }
+  return next;
+}
+
+function pageOf(query: LeadListQuery, rows: Record<string, unknown>[], total: number): PageResult<LeadProjection> {
+  const totalPages = Math.max(1, Math.ceil(total / query.pageSize));
+  const page = Math.min(query.page, totalPages);
+  return {
+    items: rows.map(mapLeadRow),
+    page,
+    pageSize: query.pageSize,
+    total,
+    totalPages,
+  };
+}
+
 async function listLeadsFromDb(
   query: LeadListQuery,
 ): Promise<PageResult<LeadProjection> | null> {
@@ -84,11 +143,13 @@ async function listLeadsFromDb(
       builder = builder.lte('source_occurred_at', query.to);
     }
 
-    const { data, error } = await builder;
-    if (error || !data) return null;
-    const leads = (data as Record<string, unknown>[]).map(mapLeadRow);
-    // Apply remaining filters (q / click_id / edge cases) in memory for parity.
-    return filterLeadsInMemory(leads, query);
+    // The paged filter can miss a PostgREST operator. The scan keeps the old result.
+    const scanned = await applyLeadFilters(
+      supabase.from('leads').select('*').is('deleted_at', null).limit(50_000) as unknown as LeadQuery,
+      query,
+    ).limit(50_000);
+    if (scanned.error || !Array.isArray(scanned.data)) return null;
+    return filterLeadsInMemory((scanned.data as Record<string, unknown>[]).map(mapLeadRow), query);
   } catch {
     return null;
   }

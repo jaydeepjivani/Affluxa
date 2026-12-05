@@ -1,20 +1,23 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-
-const QUIET_MS = 400;
-const ARM_MS = 12000;
-const GIVE_UP_MS = 20000;
+import {
+  ARM_CANCEL_MS,
+  FOLLOW_MS,
+  GESTURE_MS,
+  GIVE_UP_MS,
+  QUIET_MS,
+  shouldTrackFetch,
+} from './top-loader-policy';
 
 /**
  * Processing bar fixed to the top of every page.
  *
  * A link, a submit, or the browser back button shows it immediately. A button
- * shows it once that click starts a request. It stays up while a response
- * body is still being read and, for a navigation, until Next has committed
- * the new page — that commit is the history write in useInsertionEffect,
- * which runs only after the new tree is in the document. The bar then waits
- * until the document stops changing and a frame has been painted.
+ * shows it once that click starts a request. The bar stays up while that
+ * request's body is still being read, then leaves after a short quiet period.
+ * Later RSC calls in the same gesture are Next.js full prefetches (they omit
+ * the prefetch header) and do not keep the bar up.
  */
 export function TopLoader() {
   const [active, setActive] = useState(false);
@@ -26,11 +29,18 @@ export function TopLoader() {
     let generation = 0;
     const mine = generation;
     let fetches = 0;
-    let pendingNav = false;
-    let visible = false;
+    let userFetches = 0;
+    let eventTurn = false;
     let gestureUntil = 0;
+    let followUntil = 0;
+    let expectNavigation = false;
+    let seenNavigation = false;
+    let navigationCommitted = false;
+    let visible = false;
+    let armTimer = 0;
     let quietTimer = 0;
     let giveUpTimer = 0;
+    let eventTimer = 0;
 
     const shown = (value: boolean) => {
       if (mine !== generation) return;
@@ -39,59 +49,92 @@ export function TopLoader() {
     };
 
     const finish = () => {
+      window.clearTimeout(armTimer);
       window.clearTimeout(quietTimer);
       window.clearTimeout(giveUpTimer);
-      pendingNav = false;
-      gestureUntil = 0;
       fetches = 0;
+      userFetches = 0;
+      gestureUntil = 0;
+      followUntil = 0;
+      expectNavigation = false;
+      seenNavigation = false;
+      navigationCommitted = false;
       shown(false);
     };
 
     const hold = () => {
       shown(true);
       window.clearTimeout(giveUpTimer);
-      giveUpTimer = window.setTimeout(finish, GIVE_UP_MS);
+      giveUpTimer = window.setTimeout(() => {
+        if (fetches > 0) {
+          hold();
+          return;
+        }
+        finish();
+      }, GIVE_UP_MS);
     };
 
-    const tryFinish = () => {
-      if (!visible || fetches > 0 || pendingNav) return;
+    const scheduleQuiet = () => {
+      if (!visible || fetches > 0) return;
       window.clearTimeout(quietTimer);
       quietTimer = window.setTimeout(() => {
-        if (!visible || fetches > 0 || pendingNav) return;
+        if (!visible || fetches > 0) return;
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
-            if (!visible || fetches > 0 || pendingNav) return;
+            if (!visible || fetches > 0) return;
             finish();
           });
         });
       }, QUIET_MS);
     };
 
-    const arm = (navigation: boolean) => {
-      if (navigation) pendingNav = true;
-      gestureUntil = Date.now() + ARM_MS;
-      hold();
+    const beginTurn = () => {
+      eventTurn = true;
+      gestureUntil = Date.now() + GESTURE_MS;
+      window.clearTimeout(eventTimer);
+      eventTimer = window.setTimeout(() => {
+        eventTurn = false;
+      }, 0);
     };
 
-    const releaseFetch = () => {
+    const arm = (navigation: boolean) => {
+      beginTurn();
+      if (navigation) {
+        expectNavigation = true;
+        seenNavigation = false;
+        navigationCommitted = false;
+      }
+      hold();
+      window.clearTimeout(armTimer);
+      armTimer = window.setTimeout(() => {
+        if (fetches === 0) finish();
+      }, ARM_CANCEL_MS);
+    };
+
+    const release = (userFetch: boolean) => {
       if (mine !== generation) return;
       fetches = Math.max(0, fetches - 1);
-      tryFinish();
+      if (userFetch) userFetches = Math.max(0, userFetches - 1);
+      if (userFetch && fetches === 0) followUntil = Date.now() + FOLLOW_MS;
+      scheduleQuiet();
     };
 
-    const watchBody = (response: Response) => {
-      if (!response.body) {
-        releaseFetch();
-        return;
-      }
+    const watchBody = (response: Response, userFetch: boolean) => {
       let settled = false;
       const once = () => {
         if (settled) return;
         settled = true;
-        releaseFetch();
+        window.clearTimeout(unreadTimer);
+        release(userFetch);
       };
+      const unreadTimer = window.setTimeout(once, 0);
+      if (!response.body) {
+        once();
+        return;
+      }
       const read = response.body.getReader.bind(response.body);
       response.body.getReader = ((...args: unknown[]) => {
+        window.clearTimeout(unreadTimer);
         const reader = read(...(args as []));
         const originalRead = reader.read.bind(reader);
         reader.read = async () => {
@@ -110,6 +153,7 @@ export function TopLoader() {
         const original = response[method].bind(response);
         const wrapped = response as Response & Record<(typeof method), () => Promise<unknown>>;
         wrapped[method] = async () => {
+          window.clearTimeout(unreadTimer);
           try {
             return await original();
           } finally {
@@ -128,34 +172,47 @@ export function TopLoader() {
     };
 
     window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-      const request = Date.now() < gestureUntil ? headerRequest(input, init) : null;
+      const interested = eventTurn || userFetches > 0 || Date.now() < gestureUntil || Date.now() < followUntil;
+      if (!interested || mine !== generation) return originalFetch(input, init);
+      const request = headerRequest(input, init);
       const url = request ? new URL(request.url, location.href) : null;
-      const tracked =
+      const headers = request?.headers;
+      const track =
         request !== null &&
         url !== null &&
-        url.origin === location.origin &&
-        !url.pathname.startsWith('/_next/static') &&
-        !url.pathname.startsWith('/_next/image') &&
-        !request.headers.get('next-router-prefetch') &&
-        !request.headers.get('next-router-segment-prefetch') &&
-        !request.headers.get('next-hmr-refresh') &&
-        request.headers.get('purpose') !== 'prefetch';
-      if (!tracked || mine !== generation) return originalFetch(input, init);
-      gestureUntil = Date.now() + ARM_MS;
-      window.clearTimeout(quietTimer);
-      if (request.headers.get('rsc') === '1' || request.headers.has('next-action')) {
-        pendingNav = true;
-        hold();
-        return originalFetch(input, init);
-      }
+        headers !== undefined &&
+        shouldTrackFetch({
+          sameOrigin: url.origin === location.origin,
+          staticAsset: url.pathname.startsWith('/_next/static') || url.pathname.startsWith('/_next/image'),
+          prefetch:
+            headers.has('next-router-prefetch') ||
+            headers.has('next-router-segment-prefetch') ||
+            headers.get('purpose') === 'prefetch' ||
+            headers.has('next-hmr-refresh'),
+          rsc: headers.get('rsc') === '1',
+          action: headers.has('next-action'),
+          eventTurn,
+          gestureOpen: Date.now() < gestureUntil,
+          followUp: Date.now() < followUntil,
+          expectNavigation,
+          seenNavigation,
+          navigationCommitted,
+          userFetchInFlight: userFetches > 0,
+        });
+      if (!track || !request) return originalFetch(input, init);
+      const userFetch = headers?.get('rsc') !== '1' && !headers?.has('next-action');
+      if (!userFetch) seenNavigation = true;
       fetches += 1;
+      if (userFetch) userFetches += 1;
+      window.clearTimeout(armTimer);
+      window.clearTimeout(quietTimer);
       hold();
       try {
         const response = await originalFetch(input, init);
-        watchBody(response);
+        watchBody(response, userFetch);
         return response;
       } catch (error) {
-        releaseFetch();
+        release(userFetch);
         throw error;
       }
     };
@@ -180,9 +237,9 @@ export function TopLoader() {
         const form = control.form ?? target.closest('form');
         const method = (form instanceof HTMLFormElement ? form.method : 'get').toLowerCase();
         arm(method === 'get');
-      } else if (type === 'button') {
-        gestureUntil = Date.now() + ARM_MS;
+        return;
       }
+      if (type === 'button') beginTurn();
     };
 
     const onSubmit = (event: Event) => {
@@ -192,20 +249,10 @@ export function TopLoader() {
     };
 
     const noteCommit = () => {
-      if (!pendingNav) return;
-      pendingNav = false;
-      tryFinish();
+      if (!visible || !seenNavigation) return;
+      navigationCommitted = true;
+      scheduleQuiet();
     };
-
-    const observer = new MutationObserver((records) => {
-      if (!visible || fetches > 0 || pendingNav) return;
-      const outside = records.some((record) => {
-        const node = record.target instanceof Element ? record.target : record.target.parentElement;
-        return !node?.closest('.afx-toploader');
-      });
-      if (outside) tryFinish();
-    });
-    observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
     const onPop = () => arm(true);
     document.addEventListener('click', onClick, true);
@@ -222,9 +269,10 @@ export function TopLoader() {
 
     return () => {
       generation += 1;
-      observer.disconnect();
+      window.clearTimeout(armTimer);
       window.clearTimeout(quietTimer);
       window.clearTimeout(giveUpTimer);
+      window.clearTimeout(eventTimer);
       document.removeEventListener('click', onClick, true);
       document.removeEventListener('submit', onSubmit, true);
       window.removeEventListener('popstate', onPop);

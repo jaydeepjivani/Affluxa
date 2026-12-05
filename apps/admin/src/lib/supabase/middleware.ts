@@ -1,4 +1,4 @@
-import { appHostsFromEnv, trackingHostGate } from '../../../../../packages/shared/src/tracking-host-gate';
+import { appHostsFromEnv, hostSkipsTrackingLookup, trackingHostGate } from '../../../../../packages/shared/src/tracking-host-gate';
 import { registeredTrackingHosts } from '@/lib/tracking-domains/registered-hosts';
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
@@ -22,11 +22,13 @@ export function isPublicPath(pathname: string): boolean {
 }
 
 export async function updateSession(request: NextRequest) {
+  const requestHost = request.headers.get('x-forwarded-host') ?? request.headers.get('host');
+  const appHosts = appHostsFromEnv(process.env);
   const hostGate = trackingHostGate({
-    host: request.headers.get('x-forwarded-host') ?? request.headers.get('host'),
+    host: requestHost,
     pathname: request.nextUrl.pathname,
-    appHosts: appHostsFromEnv(process.env),
-    trackingHosts: await registeredTrackingHosts(process.env),
+    appHosts,
+    trackingHosts: hostSkipsTrackingLookup(requestHost, appHosts) ? [] : await registeredTrackingHosts(process.env),
   });
   if (hostGate === 'deny') {
     return NextResponse.json(
