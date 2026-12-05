@@ -27,6 +27,28 @@ describe('campaign parameter validation', () => {
     ).toBe(true);
   });
 
+  it('treats a blank copy source as no copy and rejects a bad id', () => {
+    const blank = validateParameterProfileWrite({
+      campaign_id: campaignId,
+      name: 'Default',
+      source_profile_id: '  ',
+    });
+    expect(blank.ok && blank.value.source_profile_id).toBeUndefined();
+    expect(
+      validateParameterProfileWrite({
+        campaign_id: campaignId,
+        name: 'Default',
+        source_profile_id: 'not-a-uuid',
+      }),
+    ).toEqual({ ok: false, error: 'source_profile_id must be a valid UUID.' });
+    const copied = validateParameterProfileWrite({
+      campaign_id: campaignId,
+      name: 'Default',
+      source_profile_id: profileId,
+    });
+    expect(copied.ok && copied.value.source_profile_id).toBe(profileId);
+  });
+
   it('protects reserved/internal keys and macros', () => {
     expect(isReservedInternalKey('lead_email')).toBe(true);
     expect(isReservedInternalKey('service_role')).toBe(true);

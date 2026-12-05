@@ -26,8 +26,9 @@ function CreateButton() {
 }
 
 /**
- * New parameter profile. Posts campaign_id, name, status, description to
- * createProfileAction as before; shows the campaign's existing profiles beside it.
+ * New parameter profile. Posts campaign_id, name, status, description, and an
+ * optional source_profile_id. When a source is chosen, that profile's mappings
+ * are created on the new profile. Existing profiles for the campaign stay listed beside the form.
  */
 export function CampaignParameterProfileForm({
   action,
@@ -45,14 +46,22 @@ export function CampaignParameterProfileForm({
   const [name, setName] = useState('');
   const [status, setStatus] = useState('draft');
   const [description, setDescription] = useState('');
+  const [sourceProfileId, setSourceProfileId] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const campaign = campaigns.find((c) => c.id === campaignId) ?? null;
   const siblings = existingProfiles.filter((p) => p.campaign_id === campaignId);
+  const source = siblings.find((profile) => profile.id === sourceProfileId) ?? null;
   const duplicate = siblings.some((p) => p.name.trim().toLowerCase() === name.trim().toLowerCase() && name.trim());
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
-    const result = validateParameterProfileWrite({ campaign_id: campaignId, name, status, description });
+    const result = validateParameterProfileWrite({
+      campaign_id: campaignId,
+      name,
+      status,
+      description,
+      source_profile_id: sourceProfileId,
+    });
     if (!result.ok) {
       event.preventDefault();
       setError(result.error);
@@ -77,6 +86,7 @@ export function CampaignParameterProfileForm({
             value={campaignId}
             onChange={(event) => {
               setCampaignId(event.target.value);
+              setSourceProfileId('');
               setError(null);
             }}
             className={ui.input}
@@ -94,6 +104,35 @@ export function CampaignParameterProfileForm({
           {campaign?.status && campaign.status !== 'active' ? (
             <span className={ui.fieldHint}>This campaign is {campaign.status}; the profile only applies once it’s active.</span>
           ) : null}
+        </label>
+        <label className={ui.field} htmlFor="prof-copy">
+          Copy mappings from
+          <SearchSelect
+            id="prof-copy"
+            name="source_profile_id"
+            value={sourceProfileId}
+            onChange={(event) => {
+              setSourceProfileId(event.target.value);
+              setError(null);
+            }}
+            className={ui.input}
+          >
+            <option value="">Don&apos;t copy</option>
+            {siblings.map((profile) => (
+              <option key={profile.id} value={profile.id}>
+                {profile.name} ({profile.status})
+              </option>
+            ))}
+          </SearchSelect>
+          <span className={ui.fieldHint}>
+            {source
+              ? `All parameter mappings from ${source.name} will be created on this profile.`
+              : campaign
+                ? siblings.length
+                  ? 'Leave empty to start with no mappings.'
+                  : 'This campaign has no profiles to copy yet.'
+                : 'Select a campaign to copy from one of its profiles.'}
+          </span>
         </label>
         <label className={ui.field} htmlFor="prof-name">
           <span className={ui.fieldLabel}>
@@ -148,7 +187,9 @@ export function CampaignParameterProfileForm({
           <Link href="/campaign-parameters" className={ui.btn}>
             Cancel
           </Link>
-          <span className={`${ui.note} ${ui.pushRight}`}>Add mappings after creating it</span>
+          <span className={`${ui.note} ${ui.pushRight}`}>
+            {source ? `Mappings from ${source.name} will be copied` : 'Add mappings after creating it'}
+          </span>
         </div>
       </form>
 

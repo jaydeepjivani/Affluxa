@@ -93,10 +93,38 @@ describe('new profile', () => {
 
   it('posts campaign_id, name, status, description and preselects ?campaign_id', () => {
     const html = render({ campaign_id: CAMP }, { ok: true, value: page });
-    for (const name of ['campaign_id', 'name', 'status', 'description']) expect(html).toContain(`name="${name}"`);
+    for (const name of ['campaign_id', 'name', 'status', 'description', 'source_profile_id']) {
+      expect(html).toContain(`name="${name}"`);
+    }
     expect(html).toMatch(new RegExp(`<option value="${CAMP}" selected="">`));
     expect(html).toMatch(/name="status" checked="" value="draft"/);
     expect(html).toContain('Default tracking');
+    expect(html).toContain('Copy mappings from');
+    expect(html).toContain('Don&#x27;t copy');
+    expect(html).toContain(`value="${profile.id}"`);
+    expect(html).toContain('Leave empty to start with no mappings.');
+  });
+
+  it('offers copy sources only from the selected campaign', () => {
+    const html = renderToStaticMarkup(
+      createElement(NewProfileScreen, {
+        user,
+        brand: 'AFFLUXA',
+        params: { campaign_id: CAMP },
+        campaigns: { ok: true, value: page } as Parameters<typeof NewProfileScreen>[0]['campaigns'],
+        existingProfiles: [
+          { id: profile.id, campaign_id: CAMP, name: profile.name, status: profile.status },
+          {
+            id: '66666666-6666-4666-8666-666666666666',
+            campaign_id: '99999999-9999-4999-8999-999999999999',
+            name: 'Other campaign map',
+            status: 'draft',
+          },
+        ],
+      }),
+    );
+    expect(html).toContain('Default tracking (active)');
+    expect(html).not.toContain('Other campaign map');
   });
 
   it('shows error, unavailable and no-campaign states', () => {

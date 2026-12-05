@@ -54,6 +54,8 @@ export type ParameterProfileWriteInput = {
   name: string;
   status: ParameterProfileStatus;
   description: string;
+  /** Existing profile whose mappings are copied onto this new profile. Not stored. */
+  source_profile_id?: string;
 };
 
 export type ParameterMappingWriteInput = {
@@ -104,6 +106,14 @@ export function validateParameterProfileWrite(
   if (!(PARAMETER_PROFILE_STATUSES as readonly string[]).includes(status)) {
     return { ok: false, error: 'status is invalid.' };
   }
+  const sourceRaw = data.source_profile_id;
+  let source_profile_id: string | undefined;
+  if (sourceRaw != null && String(sourceRaw).trim() !== '') {
+    source_profile_id = String(sourceRaw).trim();
+    if (!isUuid(source_profile_id)) {
+      return { ok: false, error: 'source_profile_id must be a valid UUID.' };
+    }
+  }
   return {
     ok: true,
     value: {
@@ -111,6 +121,7 @@ export function validateParameterProfileWrite(
       name,
       status: status as ParameterProfileStatus,
       description: String(data.description ?? ''),
+      ...(source_profile_id ? { source_profile_id } : {}),
     },
   };
 }

@@ -85,26 +85,71 @@ export async function listProfiles(
   };
 }
 
+type MappingCopyRow = {
+  landing_page_id: string | null;
+  source_key: string;
+  destination_param: string;
+  macro_template: string | null;
+  is_required: boolean;
+  sort_order: number;
+};
+
 export async function createProfile(
   input: unknown,
   actorId: string,
 ): Promise<ServiceResult<ParameterProfileRecord>> {
   const parsed = validateParameterProfileWrite(input);
   if (!parsed.ok) return { ok: false, error: parsed.error, status: 400 };
+  const { source_profile_id: sourceProfileId, ...profileInsert } = parsed.value;
 
   const supabase = await createClient();
   const { data: campaign } = await supabase
     .from('campaigns')
     .select('id')
-    .eq('id', parsed.value.campaign_id)
+    .eq('id', profileInsert.campaign_id)
     .maybeSingle();
   if (!campaign) {
     return { ok: false, error: 'campaign_id does not exist.', status: 400 };
   }
 
+  let mappingsToCopy: MappingCopyRow[] = [];
+  if (sourceProfileId) {
+    const { data: source, error: sourceError } = await supabase
+      .from('campaign_parameter_profiles')
+      .select('id, campaign_id')
+      .eq('id', sourceProfileId)
+      .is('deleted_at', null)
+      .maybeSingle();
+    if (sourceError) {
+      return { ok: false, error: 'Failed to load the profile to copy.', status: 500 };
+    }
+    if (!source) {
+      return { ok: false, error: 'Copy source profile does not exist.', status: 400 };
+    }
+    if (String(source.campaign_id) !== profileInsert.campaign_id) {
+      return {
+        ok: false,
+        error: 'Copy source must belong to the same campaign.',
+        status: 400,
+      };
+    }
+    const { data: mappings, error: mappingsError } = await supabase
+      .from('campaign_parameter_mappings')
+      .select(
+        'landing_page_id, source_key, destination_param, macro_template, is_required, sort_order',
+      )
+      .eq('profile_id', sourceProfileId)
+      .is('deleted_at', null)
+      .order('sort_order', { ascending: true });
+    if (mappingsError) {
+      return { ok: false, error: 'Failed to load mappings to copy.', status: 500 };
+    }
+    mappingsToCopy = (mappings ?? []) as MappingCopyRow[];
+  }
+
   const { data, error } = await supabase
     .from('campaign_parameter_profiles')
-    .insert(parsed.value)
+    .insert(profileInsert)
     .select('*')
     .maybeSingle();
   if (error || !data) {
@@ -117,12 +162,49 @@ export async function createProfile(
       status: error?.code === '23505' ? 409 : 500,
     };
   }
+
+  if (mappingsToCopy.length > 0) {
+    const { error: copyError } = await supabase.from('campaign_parameter_mappings').insert(
+      mappingsToCopy.map((row) => ({
+        profile_id: data.id,
+        landing_page_id: row.landing_page_id,
+        source_key: row.source_key,
+        destination_param: row.destination_param,
+        macro_template: row.macro_template,
+        is_required: row.is_required,
+        sort_order: row.sort_order,
+      })),
+    );
+    if (copyError) {
+      const { error: deleteError } = await supabase
+        .from('campaign_parameter_profiles')
+        .delete()
+        .eq('id', data.id);
+      return {
+        ok: false,
+        error: deleteError
+          ? 'Failed to copy parameter mappings. The new profile was left in place; delete it before trying again.'
+          : 'Failed to copy parameter mappings.',
+        status: 500,
+      };
+    }
+  }
+
   const auditError = await writeAudit(
     actorId,
     'campaign_parameter_profile.create',
     'campaign_parameter_profile',
     data.id,
-    { campaign_id: data.campaign_id, name: data.name },
+    {
+      campaign_id: data.campaign_id,
+      name: data.name,
+      ...(sourceProfileId
+        ? {
+            copied_from_profile_id: sourceProfileId,
+            copied_mapping_count: mappingsToCopy.length,
+          }
+        : {}),
+    },
   );
   if (auditError) {
     return { ok: false, error: 'Profile created but audit log failed.', status: 500 };
