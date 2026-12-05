@@ -6,6 +6,7 @@ import {
   summarizeAffiliateClicks,
   summarizeDomainClicks,
   chooseCnameTarget,
+  hostSkipsTrackingLookup,
   trackingHostGate,
   trackingVerificationName,
   validateTrackingHostname,
@@ -160,6 +161,13 @@ describe('click host gate', () => {
     expect(trackingHostGate({ host: 'localhost:3000', pathname: '/login', appHosts: [] })).toBe('app');
     expect(trackingHostGate({ host: 'affluxa-admin.vercel.app', pathname: '/', appHosts: [] })).toBe('app');
     expect(trackingHostGate({ host: 'admin.customer.com', pathname: '/dashboard', appHosts: [], trackingHosts: [] })).toBe('app');
+  });
+
+  it('skips the tracking-domain lookup on hosts that cannot be tracking domains', () => {
+    expect(hostSkipsTrackingLookup('localhost:3000', [])).toBe(true);
+    expect(hostSkipsTrackingLookup('affluxa-admin.vercel.app', [])).toBe(true);
+    expect(hostSkipsTrackingLookup('admin.example.com', ['admin.example.com'])).toBe(true);
+    expect(hostSkipsTrackingLookup('go.brand.com', ['admin.example.com'])).toBe(false);
   });
 });
 

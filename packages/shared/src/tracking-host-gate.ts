@@ -99,6 +99,21 @@ export function chooseCnameTarget(input: {
  * The admin app loads on its own hosts and on any host that is not a registered
  * tracking domain. Only a registered tracking hostname is limited to `/r`.
  */
+/**
+ * App hosts never need the tracking-domain lookup. Middleware can skip that
+ * request and let the page render immediately.
+ */
+export function hostSkipsTrackingLookup(
+  host: string | null | undefined,
+  appHosts: readonly string[],
+): boolean {
+  const normalized = normalizeHost(host);
+  if (!normalized || normalized === 'localhost' || normalized === '127.0.0.1' || normalized.endsWith('.vercel.app')) {
+    return true;
+  }
+  return appHosts.some((item) => normalizeHost(item) === normalized);
+}
+
 export function trackingHostGate(input: {
   host: string | null | undefined;
   pathname: string;
