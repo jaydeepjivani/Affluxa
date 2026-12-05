@@ -20,6 +20,7 @@ export async function createProfileAction(formData: FormData) {
       name: formString(formData, 'name'),
       status: formString(formData, 'status') || 'draft',
       description: formString(formData, 'description'),
+      source_profile_id: formString(formData, 'source_profile_id'),
     },
     profile.id,
   );
