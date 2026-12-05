@@ -1,5 +1,6 @@
 /** M05 — Affiliate portal routes, link models, and privacy helpers. */
 
+import { publicTrackingRef } from './short-codes';
 import { buildTrackingLink } from './tracking-links';
 
 /** Mirrors packages/ui AFFILIATE_NAV without creating a shared→ui dependency. */
@@ -54,7 +55,7 @@ export const TRACKING_MACRO_GUIDANCE = [
   'sub1 / sub2 / sub3 / sub4 / sub5 — optional sub-IDs you control',
   'source — optional traffic source label',
   'click_id — generated per link; do not reuse across unrelated clicks',
-  'affiliate_id and campaign_id are locked server-side and cannot be retargeted',
+  'affiliate_id and campaign_id are 9-digit public codes, locked server-side and cannot be retargeted',
 ] as const;
 
 export function isAffiliatePortalRoute(path: string): boolean {
@@ -87,11 +88,15 @@ export function buildAffiliateCampaignLink(input: {
   sub5?: string | null;
   source?: string | null;
   extra?: Record<string, string>;
+  affiliate_code?: string | null;
+  campaign_code?: string | null;
 }): { ok: true; value: AffiliateCampaignLink } | { ok: false; error: string } {
   const built = buildTrackingLink({
     base_url: input.base_url,
     affiliate_id: input.session_affiliate_id,
     campaign_id: input.campaign_id,
+    affiliate_code: input.affiliate_code,
+    campaign_code: input.campaign_code,
     sub1: input.sub1,
     sub2: input.sub2,
     sub3: input.sub3,
@@ -123,8 +128,16 @@ export function buildAffiliateCampaignLink(input: {
  * click_id is omitted: the redirect mints a new one per visit.
  * Braces are left literal (URLSearchParams would encode them).
  */
-export function partnerRotatorPath(slug: string, affiliateId: string, campaignId: string): string {
-  return `/r/${slug}?affiliate_id=${affiliateId}&campaign_id=${campaignId}&subid1={sub1}&subid2={sub2}&subid3={sub3}`;
+export function partnerRotatorPath(
+  slug: string,
+  affiliateId: string,
+  campaignId: string,
+  affiliateCode?: string | null,
+  campaignCode?: string | null,
+): string {
+  const affiliateRef = publicTrackingRef(affiliateId, affiliateCode);
+  const campaignRef = publicTrackingRef(campaignId, campaignCode);
+  return `/r/${slug}?affiliate_id=${affiliateRef}&campaign_id=${campaignRef}&subid1={sub1}&subid2={sub2}&subid3={sub3}`;
 }
 
 /**
@@ -139,6 +152,8 @@ export function buildAffiliateRotatorLink(input: {
   rotator_slug: string;
   campaign_id: string;
   campaign_name: string;
+  affiliate_code?: string | null;
+  campaign_code?: string | null;
 }): { ok: true; value: AffiliateRotatorLink } | { ok: false; error: string } {
   const base = String(input.public_base_url ?? '').trim().replace(/\/$/, '');
   const slug = String(input.rotator_slug ?? '').trim();
@@ -157,7 +172,7 @@ export function buildAffiliateRotatorLink(input: {
       rotator_slug: slug,
       campaign_id: input.campaign_id,
       campaign_name: input.campaign_name,
-      public_url: `${base}${partnerRotatorPath(slug, input.session_affiliate_id, input.campaign_id)}`,
+      public_url: `${base}${partnerRotatorPath(slug, input.session_affiliate_id, input.campaign_id, input.affiliate_code, input.campaign_code)}`,
     },
   };
 }

@@ -10,6 +10,8 @@ export type AffiliateAdminRecord = {
   primary_contact_name: string | null;
   status: AffiliateCompanyStatus;
   external_affiliate_id: string | null;
+  /** 9-digit public code used in tracking links. */
+  short_code?: string | null;
   /** Employee profile that manages this partner. Null until an admin assigns one. */
   manager_id: string | null;
   /** Employee company name (DBA) shown as the manager. */

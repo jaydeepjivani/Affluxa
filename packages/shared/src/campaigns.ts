@@ -26,6 +26,8 @@ export type CampaignRecord = {
   tracking_domain_id: string | null;
   /** Company host this campaign is offered on. Null until an admin sets one. */
   hostname: HostBrandHostname | null;
+  /** 9-digit public code used in tracking links. */
+  short_code?: string | null;
   created_at: string;
   updated_at: string;
 };

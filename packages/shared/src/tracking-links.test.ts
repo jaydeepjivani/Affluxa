@@ -32,6 +32,25 @@ describe('M03.5 tracking link generation', () => {
     expect(trackingLinkAffiliateMatches(result.value.url, OTHER)).toBe(false);
   });
 
+  it('writes 9-digit public codes into the URL when they are supplied', () => {
+    const result = buildTrackingLink({
+      base_url: 'https://track.example.com/r/offer',
+      affiliate_id: AFFILIATE,
+      campaign_id: CAMPAIGN,
+      affiliate_code: '482910337',
+      campaign_code: '109284756',
+      click_id: 'clk_preview',
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const url = new URL(result.value.url);
+    expect(url.searchParams.get('affiliate_id')).toBe('482910337');
+    expect(url.searchParams.get('campaign_id')).toBe('109284756');
+    expect(result.value.url).not.toContain(AFFILIATE);
+    expect(trackingLinkAffiliateMatches(result.value.url, AFFILIATE, '482910337')).toBe(true);
+    expect(trackingLinkAffiliateMatches(result.value.url, OTHER, '109284756')).toBe(false);
+  });
+
   it('rejects invalid base or identity', () => {
     expect(
       buildTrackingLink({

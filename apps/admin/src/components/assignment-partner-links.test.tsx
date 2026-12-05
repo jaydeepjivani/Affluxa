@@ -25,6 +25,22 @@ describe('AssignmentPartnerLinks', () => {
     expect(html).toContain('https://admin.example.com/r/rh-roofing-jj?');
   });
 
+  it('uses 9-digit public codes when the records have them', () => {
+    const html = renderToStaticMarkup(
+      createElement(AssignmentPartnerLinks, {
+        affiliateId: AFF,
+        campaignId: CAMP,
+        affiliateCode: '482910337',
+        campaignCode: '109284756',
+        origin: 'https://admin.example.com',
+        offers: [{ id: 'r1', name: 'RH-Roofing-JJ', slug: 'rh-roofing-jj', campaign_id: CAMP }],
+      }),
+    );
+    expect(html).toContain('affiliate_id=482910337');
+    expect(html).toContain('campaign_id=109284756');
+    expect(html).not.toContain(AFF);
+  });
+
   it('uses the campaign tracking domain when one is assigned', () => {
     const html = renderToStaticMarkup(
       createElement(AssignmentPartnerLinks, {

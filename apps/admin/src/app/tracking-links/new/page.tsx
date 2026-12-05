@@ -18,7 +18,7 @@ import ui from '../../clear-ui.module.css';
 
 type Params = { error?: string; saved?: string; click_id?: string };
 type SearchParams = Promise<Params>;
-type Ref = { id: string; name: string; status?: string };
+type Ref = { id: string; name: string; status?: string; short_code?: string | null };
 
 export default async function NewTrackingLinkPage({
   searchParams,
@@ -50,7 +50,7 @@ export default async function NewTrackingLinkPage({
       brand={locale.brand}
       params={params}
       affiliates={refs ? refs.affiliates : []}
-      campaigns={refs && refs.campaigns.ok ? refs.campaigns.value.map(({ id, name, status }) => ({ id, name, status })) : []}
+      campaigns={refs && refs.campaigns.ok ? refs.campaigns.value.map(({ id, name, status, short_code }) => ({ id, name, status, short_code })) : []}
       campaignsTruncated={Boolean(refs && refs.campaigns.ok && refs.campaigns.total > refs.campaigns.value.length)}
       assignments={
         assignments && assignments.ok

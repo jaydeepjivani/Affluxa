@@ -5,6 +5,7 @@ import {
   buildRotatorAnalytics,
   businessDateForTimezone,
   generateClickId,
+  isShortCode,
   selectSmoothWeightedDestination,
   type RotatorAnalyticsSummary,
   type RotatorCampaignAssignment,
@@ -26,6 +27,7 @@ function mapRotator(row: Record<string, unknown>): RotatorRecord {
     status: row.status as RotatorRecord['status'],
     timezone: String(row.timezone ?? 'UTC'),
     notes: String(row.notes ?? ''),
+    short_code: row.short_code == null ? null : String(row.short_code),
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),
   };
@@ -44,6 +46,7 @@ function mapDestination(row: Record<string, unknown>): RotatorDestinationRecord 
     current_weight: Number(row.current_weight ?? 0),
     sort_order: Number(row.sort_order ?? 0),
     destination_url: String(row.destination_url),
+    short_code: row.short_code == null ? null : String(row.short_code),
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),
   };
@@ -176,7 +179,7 @@ export async function dbListCampaignIds(rotatorId: string): Promise<string[]> {
 export async function dbInsertRotator(
   record: RotatorRecord,
   campaignIds: string[],
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<{ ok: true; short_code: string | null } | { ok: false; error: string }> {
   try {
     const supabase = client();
     const { error } = await supabase.from('rotators').insert({
@@ -186,6 +189,7 @@ export async function dbInsertRotator(
       status: record.status,
       timezone: record.timezone,
       notes: record.notes,
+      short_code: record.short_code ?? null,
       created_at: record.created_at,
       updated_at: record.updated_at,
     });
@@ -205,7 +209,11 @@ export async function dbInsertRotator(
       );
       if (campErr) return { ok: false, error: campErr.message };
     }
-    return { ok: true };
+    const { data: stored } = await supabase.from('rotators').select('short_code').eq('id', record.id).maybeSingle();
+    const short_code = isShortCode((stored as { short_code?: string } | null)?.short_code)
+      ? String((stored as { short_code: string }).short_code)
+      : record.short_code ?? null;
+    return { ok: true, short_code };
   } catch (err) {
     return {
       ok: false,
@@ -259,7 +267,7 @@ export async function dbUpdateRotator(
 
 export async function dbUpsertDestination(
   record: RotatorDestinationRecord,
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<{ ok: true; short_code: string | null } | { ok: false; error: string }> {
   try {
     const { error } = await client().from('rotator_destinations').upsert({
       id: record.id,
@@ -273,11 +281,16 @@ export async function dbUpsertDestination(
       current_weight: record.current_weight,
       sort_order: record.sort_order,
       destination_url: record.destination_url,
+      short_code: record.short_code ?? null,
       created_at: record.created_at,
       updated_at: record.updated_at,
     });
     if (error) return { ok: false, error: error.message };
-    return { ok: true };
+    const { data: stored } = await client().from('rotator_destinations').select('short_code').eq('id', record.id).maybeSingle();
+    const short_code = isShortCode((stored as { short_code?: string } | null)?.short_code)
+      ? String((stored as { short_code: string }).short_code)
+      : record.short_code ?? null;
+    return { ok: true, short_code };
   } catch (err) {
     return {
       ok: false,
@@ -318,17 +331,59 @@ export async function dbReplaceDestinationParams(
   }
 }
 
-async function dbLandingDestinationUrl(landingPageId: string | null | undefined): Promise<string | null> {
-  if (!landingPageId) return null;
+async function dbLandingPage(landingPageId: string | null | undefined): Promise<{ url: string | null; short_code: string | null }> {
+  if (!landingPageId) return { url: null, short_code: null };
   try {
     const { data, error } = await client()
       .from('landing_pages')
-      .select('destination_url')
+      .select('destination_url, short_code')
       .eq('id', landingPageId)
       .is('deleted_at', null)
       .maybeSingle();
+    if (error || !data) return { url: null, short_code: null };
+    const row = data as { destination_url?: string; short_code?: string | null };
+    return {
+      url: String(row.destination_url ?? '') || null,
+      short_code: isShortCode(row.short_code) ? String(row.short_code) : null,
+    };
+  } catch {
+    return { url: null, short_code: null };
+  }
+}
+
+/** UUID as-is, or the row id behind a 9-digit public code. Null when it does not resolve. */
+export async function resolvePublicEntityId(
+  table: 'affiliate_companies' | 'campaigns',
+  value: string | null | undefined,
+): Promise<string | null> {
+  const raw = String(value ?? '').trim();
+  if (!raw) return null;
+  if (normalizeOptionalUuid(raw)) return normalizeOptionalUuid(raw);
+  if (!isShortCode(raw)) return null;
+  try {
+    const { data, error } = await client()
+      .from(table)
+      .select('id')
+      .eq('short_code', raw)
+      .is('deleted_at', null)
+      .maybeSingle();
     if (error || !data) return null;
-    return String((data as { destination_url?: string }).destination_url ?? '') || null;
+    return normalizeOptionalUuid(String((data as { id?: string }).id ?? ''));
+  } catch {
+    return null;
+  }
+}
+
+async function readShortCode(
+  table: 'affiliate_companies' | 'campaigns' | 'rotators' | 'rotator_destinations' | 'landing_pages',
+  id: string | null,
+): Promise<string | null> {
+  if (!id) return null;
+  try {
+    const { data, error } = await client().from(table).select('short_code').eq('id', id).maybeSingle();
+    if (error || !data) return null;
+    const code = String((data as { short_code?: string | null }).short_code ?? '');
+    return isShortCode(code) ? code : null;
   } catch {
     return null;
   }
@@ -466,6 +521,8 @@ export async function dbResolveRedirect(input: {
   now?: string;
   tracking_domain_id?: string | null;
   tracking_hostname?: string | null;
+  affiliate_code?: string | null;
+  campaign_code?: string | null;
 }): Promise<SelectionResult & { click?: RotatorClickRecord; redirect_url?: string }> {
   const now = input.now ?? new Date().toISOString();
   const rotator = await dbGetRotatorBySlug(input.slug);
@@ -510,19 +567,27 @@ export async function dbResolveRedirect(input: {
 
   const click_id = generateClickId();
   const attachedCampaignIds = await dbListCampaignIds(rotator.id);
-  const requestedCampaignId = normalizeOptionalUuid(input.campaign_id);
-  const campaign_id = resolveRotatorClickCampaignId(input.campaign_id, {
+  const requestedCampaignId = normalizeOptionalUuid(input.campaign_id)
+    ?? (await resolvePublicEntityId('campaigns', input.campaign_id));
+  const campaign_id = resolveRotatorClickCampaignId(requestedCampaignId, {
     exists: requestedCampaignId ? await rowExists('campaigns', requestedCampaignId) : false,
     attachedCampaignIds,
   });
-  const requestedAffiliateId = normalizeOptionalUuid(input.affiliate_id);
+  const requestedAffiliateId = normalizeOptionalUuid(input.affiliate_id)
+    ?? (await resolvePublicEntityId('affiliate_companies', input.affiliate_id));
   const affiliate_id =
     requestedAffiliateId && (await rowExists('affiliate_companies', requestedAffiliateId))
       ? requestedAffiliateId
       : null;
   const paramRows = await dbListDestinationParams(selected.destination.id);
   const campaignMappings = await dbListCampaignRedirectMappings(campaign_id);
-  const landingPageUrl = await dbLandingDestinationUrl(selected.destination.landing_page_id);
+  const landingPage = await dbLandingPage(selected.destination.landing_page_id);
+  const affiliateCode = isShortCode(input.affiliate_code)
+    ? String(input.affiliate_code)
+    : await readShortCode('affiliate_companies', affiliate_id);
+  const campaignCode = isShortCode(input.campaign_code)
+    ? String(input.campaign_code)
+    : await readShortCode('campaigns', campaign_id);
   const rendered = buildRotatorRedirectUrl(
     selected.destination.destination_url,
     paramRows.map((m) => ({
@@ -533,7 +598,10 @@ export async function dbResolveRedirect(input: {
     {
       affiliate_id,
       campaign_id,
+      affiliate_code: affiliateCode,
+      campaign_code: campaignCode,
       rotator_id: rotator.id,
+      rotator_code: rotator.short_code,
       click_id,
       subid: input.subid,
       subid1: input.subid1,
@@ -541,10 +609,12 @@ export async function dbResolveRedirect(input: {
       subid3: input.subid3,
       source: input.source,
       destination_id: selected.destination.id,
+      destination_code: selected.destination.short_code,
       landing_page_id: selected.destination.landing_page_id,
+      landing_page_code: landingPage.short_code,
       timestamp: now,
     },
-    landingPageUrl,
+    landingPage.url,
   );
   if (!rendered.ok) {
     return { ok: false, error: 'unavailable', detail: rendered.error };

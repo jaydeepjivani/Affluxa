@@ -8,7 +8,7 @@ import { readRefCache, writeRefCache } from './ref-cache';
 
 export type CampaignsResult = { ok: true; value: CampaignRef[]; total: number } | { ok: false; error: string };
 
-const CAMPAIGN_REF_COLS = 'id, name, status, payout_amount, payout_currency, payout_model, hostname';
+const CAMPAIGN_REF_COLS = 'id, name, status, payout_amount, payout_currency, payout_model, hostname, short_code';
 
 function toCampaignRef(row: Record<string, unknown>): CampaignRef {
   return {
@@ -18,6 +18,7 @@ function toCampaignRef(row: Record<string, unknown>): CampaignRef {
     payout_amount: row.payout_amount == null ? null : Number(row.payout_amount),
     payout_currency: String(row.payout_currency),
     payout_model: row.payout_model as CampaignRef['payout_model'],
+    short_code: row.short_code == null ? null : String(row.short_code),
   };
 }
 
@@ -59,7 +60,7 @@ export async function loadAssignmentRefs(): Promise<{ affiliates: AffiliateRef[]
     if (cached) return cached;
   }
   const gate = affiliateListGate(await resolvePartnerScope());
-  let affiliateQuery = supabase.from('affiliate_companies').select('id, name, status').order('name', { ascending: true });
+  let affiliateQuery = supabase.from('affiliate_companies').select('id, name, status, short_code').order('name', { ascending: true });
   if (gate.kind === 'eq') affiliateQuery = affiliateQuery.eq('id', gate.id);
   if (gate.kind === 'in') affiliateQuery = affiliateQuery.in('id', gate.ids);
   const [{ data: affiliates }, campaigns] = await Promise.all([
@@ -71,6 +72,7 @@ export async function loadAssignmentRefs(): Promise<{ affiliates: AffiliateRef[]
       id: String(row.id),
       name: String(row.name),
       status: String(row.status),
+      short_code: row.short_code == null ? null : String(row.short_code),
     })),
     campaigns: campaigns.ok
       ? {
@@ -83,6 +85,7 @@ export async function loadAssignmentRefs(): Promise<{ affiliates: AffiliateRef[]
             payout_amount: campaign.payout_amount,
             payout_currency: campaign.payout_currency,
             payout_model: campaign.payout_model,
+            short_code: campaign.short_code ?? null,
           })),
         }
       : { ok: false, error: campaigns.error },

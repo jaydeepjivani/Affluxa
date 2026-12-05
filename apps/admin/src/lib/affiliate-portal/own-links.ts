@@ -7,8 +7,8 @@ import {
   type AffiliateRotatorLink,
 } from '@affluxa/shared';
 
-export type OwnLinkCampaign = { id: string; name: string; status: string; tracking_host?: string | null };
-export type OwnLinkRotator = { id: string; name: string; slug: string; campaign_id: string };
+export type OwnLinkCampaign = { id: string; name: string; status: string; tracking_host?: string | null; short_code?: string | null };
+export type OwnLinkRotator = { id: string; name: string; slug: string; campaign_id: string; short_code?: string | null };
 
 /**
  * Links an affiliate may copy. Rotator URLs carry the real affiliate and campaign
@@ -18,6 +18,7 @@ export type OwnLinkRotator = { id: string; name: string; slug: string; campaign_
 export function assembleAffiliateOwnLinks(input: {
   origin: string;
   affiliateId: string;
+  affiliateCode?: string | null;
   campaigns: OwnLinkCampaign[];
   rotators: OwnLinkRotator[];
 }): AffiliateOwnLinks {
@@ -31,14 +32,17 @@ export function assembleAffiliateOwnLinks(input: {
     const campaignName = names.get(rotator.campaign_id) ?? rotator.campaign_id;
     const host = input.campaigns.find((campaign) => campaign.id === rotator.campaign_id)?.tracking_host;
     const base = host ? `https://${host}` : origin;
+    const campaignCode = input.campaigns.find((campaign) => campaign.id === rotator.campaign_id)?.short_code;
     const built = base
       ? buildAffiliateRotatorLink({
           public_base_url: base,
           session_affiliate_id: input.affiliateId,
+          affiliate_code: input.affiliateCode,
           rotator_id: rotator.id,
           rotator_name: rotator.name,
           rotator_slug: rotator.slug,
           campaign_id: rotator.campaign_id,
+          campaign_code: campaignCode,
           campaign_name: campaignName,
         })
       : null;
@@ -53,7 +57,7 @@ export function assembleAffiliateOwnLinks(input: {
           rotator_slug: rotator.slug,
           campaign_id: rotator.campaign_id,
           campaign_name: campaignName,
-          public_url: partnerRotatorPath(rotator.slug, input.affiliateId, rotator.campaign_id),
+          public_url: partnerRotatorPath(rotator.slug, input.affiliateId, rotator.campaign_id, input.affiliateCode, campaignCode),
         };
     if (!link) continue;
     rotators.push(link);

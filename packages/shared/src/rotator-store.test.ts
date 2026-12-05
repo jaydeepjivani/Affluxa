@@ -56,7 +56,9 @@ describe('M04.3 redirect attribution + M04.7 analytics', () => {
     const url = new URL(first.redirect_url!);
     expect(url.searchParams.get('click')).toBe(first.click.click_id);
     expect(url.searchParams.get('aff')).toBe(affiliateId);
-    expect(url.searchParams.get('rot')).toBe(rotator.value.id);
+    expect(url.searchParams.get('rot')).toBe(rotator.value.short_code);
+    expect(rotator.value.short_code).toMatch(/^[1-9][0-9]{8}$/);
+    expect(first.click.rotator_id).toBe(rotator.value.id);
     expect(first.click.affiliate_id).toBe(affiliateId);
     expect(first.click.campaign_id).toBe(campaignId);
   });

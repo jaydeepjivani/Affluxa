@@ -17,6 +17,7 @@ const rotator: RotatorRecord = {
   status: 'active',
   timezone: 'Europe/Amsterdam',
   notes: 'Owner: Mira',
+  short_code: '482910337',
   created_at: now,
   updated_at: now,
 };
@@ -32,6 +33,7 @@ const dest = (over: Partial<RotatorDestinationRecord>): RotatorDestinationRecord
   current_weight: 0,
   sort_order: 0,
   destination_url: 'https://offers.example/quiz?clk={click_id}',
+  short_code: '109284756',
   created_at: now,
   updated_at: now,
   ...over,
@@ -114,11 +116,12 @@ describe('rotator detail', () => {
 
   it('renders destinations, analytics, controls, configuration and warnings', () => {
     const html = detail([dest({}), dest({ id: '77777777-7777-4777-8777-777777777777', label: 'Backup', is_fallback: true, daily_cap: null, weight: 1 })]);
-    expect(html).toContain('Public link /r/solar-nl · Europe/Amsterdam');
+    expect(html).toContain('Public link /r/solar-nl · code 482910337 · Europe/Amsterdam');
     expect(html).toContain('FALLBACK');
     expect(html).toContain('10 / 10');
     expect(html).toContain('Capped today');
     expect(html).toContain('LP · Quiz page');
+    expect(html).toContain('Code 109284756');
     expect(html).toContain('No eligible regular destination');
     expect(html).toContain('Resume / activate');
     expect(html).toContain('Archive this rotator?');

@@ -166,6 +166,7 @@ export function RotatorDetailScreen({
   const rows: DestinationRow[] = rotator.destinations.map((dest) => ({
     id: dest.id,
     label: dest.label,
+    short_code: dest.short_code ?? null,
     landing_page_id: dest.landing_page_id,
     landingPageLabel: pageById.get(dest.landing_page_id)?.label ?? null,
     destination_url: dest.destination_url,
@@ -206,7 +207,7 @@ export function RotatorDetailScreen({
               <span className={`${ui.pill} ${ui.pillLg} ${ui[ROTATOR_STATUS_TONE[rotator.status] ?? 'tone-archived']}`}>{cap(rotator.status)}</span>
             </div>
             <p className={ui.lede}>
-              Public link /r/{rotator.slug} · {rotator.timezone}
+              Public link /r/{rotator.slug} · code {rotator.short_code ?? '—'} · {rotator.timezone}
             </p>
             <div className={styles.metaRow}>
               <RotatorLinkCopy slug={rotator.slug} label="Copy link" />

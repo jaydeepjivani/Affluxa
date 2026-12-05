@@ -18,6 +18,7 @@ export type SelectionCandidate = Pick<
   | 'destination_url'
   | 'landing_page_id'
   | 'label'
+  | 'short_code'
 >;
 
 export type SelectionResult =

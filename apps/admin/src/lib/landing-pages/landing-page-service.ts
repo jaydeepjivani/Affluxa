@@ -20,7 +20,7 @@ function isUuid(value: string): boolean {
 }
 
 const SELECT_COLS =
-  'id, campaign_id, label, destination_url, status, labels, health_status, health_checked_at, health_notes, external_landing_page_id, created_at, updated_at';
+  'id, campaign_id, label, destination_url, status, labels, health_status, health_checked_at, health_notes, external_landing_page_id, short_code, created_at, updated_at';
 
 function mapRow(row: Record<string, unknown>): LandingPageRecord {
   return {
@@ -35,6 +35,7 @@ function mapRow(row: Record<string, unknown>): LandingPageRecord {
     health_notes: String(row.health_notes ?? ''),
     external_landing_page_id:
       (row.external_landing_page_id as string | null) ?? null,
+    short_code: row.short_code == null ? null : String(row.short_code),
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),
   };

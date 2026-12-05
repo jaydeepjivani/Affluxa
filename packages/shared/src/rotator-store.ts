@@ -23,6 +23,7 @@ import {
   validateRotatorWrite,
 } from './rotators';
 import { generateClickId } from './tracking-links';
+import { isShortCode, mintShortCode } from './short-codes';
 import {
   buildRotatorAnalytics,
   type RotatorAnalyticsSummary,
@@ -68,6 +69,13 @@ export class RotatorMemoryStore {
     this.soldByDestination.clear();
   }
 
+  private takenCodes(): Array<string | null | undefined> {
+    return [
+      ...[...this.rotators.values()].map((row) => row.short_code),
+      ...[...this.destinations.values()].map((row) => row.short_code),
+    ];
+  }
+
   createRotator(input: unknown, now = new Date().toISOString()): {
     ok: true;
     value: RotatorRecord;
@@ -86,6 +94,7 @@ export class RotatorMemoryStore {
       status: parsed.value.status,
       timezone: parsed.value.timezone,
       notes: parsed.value.notes,
+      short_code: mintShortCode(this.takenCodes()),
       created_at: now,
       updated_at: now,
     };
@@ -182,6 +191,7 @@ export class RotatorMemoryStore {
       id: randomUUID(),
       ...parsed.value,
       current_weight: 0,
+      short_code: mintShortCode(this.takenCodes()),
       created_at: now,
       updated_at: now,
     };
@@ -317,6 +327,7 @@ export class RotatorMemoryStore {
     }
 
     const click_id = generateClickId();
+    const chosen = this.destinations.get(selected.destination.id);
     const mappings = this.params.get(selected.destination.id) ?? [];
     const rendered = buildRotatorRedirectUrl(
       selected.destination.destination_url,
@@ -328,7 +339,10 @@ export class RotatorMemoryStore {
       {
         affiliate_id: input.affiliate_id,
         campaign_id: input.campaign_id,
+        affiliate_code: isShortCode(input.affiliate_id) ? input.affiliate_id : null,
+        campaign_code: isShortCode(input.campaign_id) ? input.campaign_id : null,
         rotator_id: rotator.id,
+        rotator_code: rotator.short_code,
         click_id,
         subid: input.subid,
         subid1: input.subid1,
@@ -336,6 +350,7 @@ export class RotatorMemoryStore {
         subid3: input.subid3,
         source: input.source,
         destination_id: selected.destination.id,
+        destination_code: chosen?.short_code,
         landing_page_id: selected.destination.landing_page_id,
         timestamp: now,
       },

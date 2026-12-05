@@ -11,7 +11,7 @@ import { CopyButton } from '@/components/copy-button';
 import { keepControlledValues } from '@/lib/forms/keep-controlled-values';
 import { LOCKED_PARAMS, OPTIONAL_PARAMS, previewTrackingLink, trackingInputError, type OptionalParam } from '@/lib/tracking/tracking-link-view';
 
-type Ref = { id: string; name: string; status?: string };
+type Ref = { id: string; name: string; status?: string; short_code?: string | null };
 export type PairAssignment = { affiliate_id: string; campaign_id: string; status: string };
 export type QuickLandingPage = { id: string; campaign_id: string; label: string; destination_url: string };
 export type PairLinks = { ok: boolean; count: number; items: Array<{ id: string; click_id: string; url: string; created: string; tags: string[] }> };
@@ -74,7 +74,16 @@ export function TrackingLinkForm({
 
   const affiliate = affiliateId.trim();
   const campaign = campaignId.trim();
-  const preview = previewTrackingLink({ base_url: baseUrl, affiliate_id: affiliate, campaign_id: campaign, ...subs });
+  const affiliateCode = affiliates.find((item) => item.id === affiliate)?.short_code;
+  const campaignCode = campaigns.find((item) => item.id === campaign)?.short_code;
+  const preview = previewTrackingLink({
+    base_url: baseUrl,
+    affiliate_id: affiliate,
+    campaign_id: campaign,
+    affiliate_code: affiliateCode,
+    campaign_code: campaignCode,
+    ...subs,
+  });
   const pairReady = Boolean(affiliate && campaign);
   const assignment = pairReady && assignments ? assignments.find((a) => a.affiliate_id === affiliate && a.campaign_id === campaign) : undefined;
   const pagesForCampaign = landingPages.filter((page) => page.campaign_id === campaign);

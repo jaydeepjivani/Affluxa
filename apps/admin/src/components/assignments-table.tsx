@@ -248,6 +248,8 @@ export function AssignmentsTable({
             <AssignmentPartnerLinks
               affiliateId={selected.affiliate_id}
               campaignId={selected.campaign_id}
+              affiliateCode={selected.affiliate?.short_code}
+              campaignCode={selected.campaign?.short_code}
               offers={offers}
               origin={origin}
               trackingHost={trackingHosts[selected.campaign_id] ?? ''}

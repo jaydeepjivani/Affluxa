@@ -61,7 +61,7 @@ describe('portal links', () => {
     expect(html).not.toContain('Energy mix');
     expect(html).not.toContain('Which link should I use?');
     expect(html).toContain('sub1 / sub2 / sub3 / sub4 / sub5');
-    expect(html).toContain('affiliate_id and campaign_id are locked server-side and cannot be retargeted');
+    expect(html).toContain('affiliate_id and campaign_id are 9-digit public codes, locked server-side and cannot be retargeted');
     expect(html).toContain('href="/portal/postbacks"');
     expect(html).toContain('name="q"');
     // No builder without the generate permission/action.

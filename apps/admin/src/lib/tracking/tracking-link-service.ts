@@ -1,4 +1,4 @@
-import { auditChangeMetadata, buildTrackingLink } from '@affluxa/shared';
+import { auditChangeMetadata, buildTrackingLink, isShortCode } from '@affluxa/shared';
 import { affiliateIsHidden, affiliateListGate, assertAffiliateVisible, resolvePartnerScope } from '@/lib/affiliates/partner-scope';
 import { anyCampaignHiddenFromActor } from '@/lib/campaigns/campaign-host-scope';
 import { lookupLockedTrackingBase } from '@/lib/tracking-domains/domain-service';
@@ -19,6 +19,27 @@ type ServiceResult<T> =
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+async function lookupPublicCodes(
+  affiliateId: string,
+  campaignId: string,
+): Promise<{ affiliate: string | null; campaign: string | null }> {
+  try {
+    const supabase = await createClient();
+    const [affiliate, campaign] = await Promise.all([
+      supabase.from('affiliate_companies').select('short_code').eq('id', affiliateId).maybeSingle(),
+      supabase.from('campaigns').select('short_code').eq('id', campaignId).maybeSingle(),
+    ]);
+    const affiliateCode = affiliate.data?.short_code;
+    const campaignCode = campaign.data?.short_code;
+    return {
+      affiliate: isShortCode(affiliateCode) ? String(affiliateCode) : null,
+      campaign: isShortCode(campaignCode) ? String(campaignCode) : null,
+    };
+  } catch {
+    return { affiliate: null, campaign: null };
+  }
+}
 
 async function writeAudit(
   actorId: string,
@@ -99,11 +120,14 @@ export async function generateTrackingLink(
       ? null
       : String(data.landing_page_id).trim();
 
+  const codes = await lookupPublicCodes(affiliate_id, campaign_id);
   // Tamper resistance: ignore any client-supplied override of identity via extra.
   const built = buildTrackingLink({
     base_url,
     affiliate_id,
     campaign_id,
+    affiliate_code: codes.affiliate,
+    campaign_code: codes.campaign,
     click_id: data.click_id == null ? null : String(data.click_id),
     sub1: data.sub1 == null ? null : String(data.sub1),
     sub2: data.sub2 == null ? null : String(data.sub2),

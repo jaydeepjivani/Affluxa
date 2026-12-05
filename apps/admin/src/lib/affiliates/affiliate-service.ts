@@ -11,7 +11,7 @@ import { createServiceClient } from '@/lib/supabase/service';
 import { resolvePartnerScope } from './partner-scope';
 
 const COMPANY_COLS =
-  'id, name, legal_name, company_email, company_address, primary_contact_name, status, external_affiliate_id, manager_id, created_at, updated_at';
+  'id, name, legal_name, company_email, company_address, primary_contact_name, status, external_affiliate_id, manager_id, short_code, created_at, updated_at';
 
 export type ManagerOption = {
   id: string;
@@ -137,6 +137,7 @@ function mergeAdminRecord(
     primary_contact_name: (row.primary_contact_name as string | null) ?? null,
     status: row.status as AffiliateAdminRecord['status'],
     external_affiliate_id: (row.external_affiliate_id as string | null) ?? null,
+    short_code: row.short_code == null ? null : String(row.short_code),
     manager_id: (row.manager_id as string | null) ?? null,
     manager_dba: manager?.company_name?.trim() || null,
     manager_display_name: manager?.display_name?.trim() || null,

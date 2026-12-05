@@ -501,7 +501,7 @@ export const GUIDES: readonly Guide[] = [
       {
         title: 'Create the link',
         detail:
-          'Tracking Links → Create. Select affiliate and campaign. Affluxa locks affiliate_id, campaign_id, and issues a click_id.',
+          'Tracking Links → Create. Select affiliate and campaign. Affluxa locks affiliate_id and campaign_id as 9-digit public codes, and issues a click_id.',
       },
       {
         title: 'Share with the partner',
