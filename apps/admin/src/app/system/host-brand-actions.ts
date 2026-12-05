@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath, updateTag } from 'next/cache';
 import {
   applyHostBrandEdit,
+  auditChangeMetadata,
   defaultHostBrand,
   isHostBrandHostname,
   resetHostBrandSections,
@@ -84,12 +85,26 @@ export async function saveHostBrandAction(formData: FormData) {
 
   if (error) fail('Failed to save this host.');
 
+  const brandFields = (brand: HostBrand) => ({
+    label: brand.label,
+    system_name: brand.system_name,
+    tagline: brand.tagline,
+    description: brand.description,
+    support_email: brand.support_email,
+    support_phone: brand.support_phone,
+    copyright_text: brand.copyright_text,
+    logo_url: brand.logo_url,
+    favicon_url: brand.favicon_url,
+    ...brand.colors,
+  });
   await supabase.from('admin_audit_logs').insert({
     actor_id: editor.id,
     action: publishing ? 'host_brand.publish' : action === 'reset' ? 'host_brand.reset' : 'host_brand.save',
     resource_type: 'host_brands',
     resource_id: hostname,
-    metadata: { status: publishing ? 'published' : 'draft' },
+    metadata: auditChangeMetadata(brandFields(base), brandFields(next), {
+      status: publishing ? 'published' : 'draft',
+    }),
   });
 
   if (publishing) {

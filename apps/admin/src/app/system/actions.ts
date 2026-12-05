@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import {
   DEFAULT_BRANDING_THEME,
+  auditChangeMetadata,
   validateBrandingTheme,
   type BrandingThemeColors,
 } from '@affluxa/shared';
@@ -15,6 +16,11 @@ import { createClient } from '@/lib/supabase/server';
 function formString(formData: FormData, key: string): string {
   const value = formData.get(key);
   return typeof value === 'string' ? value.trim() : '';
+}
+
+function themeSnapshot(row: Record<string, unknown> | null): Record<string, unknown> | null {
+  if (!row) return null;
+  return Object.fromEntries([...Object.keys(DEFAULT_BRANDING_THEME), 'status'].map((key) => [key, row[key] ?? null]));
 }
 
 function emptyToNull(value: string): string | null {
@@ -92,6 +98,7 @@ export async function saveBrandingThemeAction(formData: FormData) {
   const profile = await requireBrandingEditor();
   const action = formString(formData, 'action') || 'save';
   const supabase = await createClient();
+  const { data: previous } = await supabase.from('branding_theme').select('*').eq('id', 1).maybeSingle();
 
   if (action === 'reset') {
     const { error } = await supabase
@@ -106,7 +113,7 @@ export async function saveBrandingThemeAction(formData: FormData) {
       action: 'branding.reset',
       resource_type: 'branding_theme',
       resource_id: '1',
-      metadata: {},
+      metadata: auditChangeMetadata(themeSnapshot(previous), { ...DEFAULT_BRANDING_THEME, status: 'draft' }),
     });
     revalidatePath('/system');
     redirect('/system?saved=branding-reset');
@@ -136,7 +143,7 @@ export async function saveBrandingThemeAction(formData: FormData) {
     action: `branding.${action}`,
     resource_type: 'branding_theme',
     resource_id: '1',
-    metadata: { status },
+    metadata: auditChangeMetadata(themeSnapshot(previous), { ...parsed.value, status }),
   });
   revalidatePath('/system');
   redirect(`/system?saved=branding-${status}`);

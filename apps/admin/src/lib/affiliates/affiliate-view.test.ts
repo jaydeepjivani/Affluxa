@@ -11,7 +11,7 @@ describe('affiliate view helpers', () => {
 
   it('summarises audit metadata', () => {
     expect(describeAuditMetadata({ status: 'suspended', keys: ['name', 'status'], empty: '' })).toBe(
-      'status: suspended · keys: name, status',
+      'Status: — → suspended · Name: — → updated',
     );
     expect(describeAuditMetadata({})).toBe('—');
   });
@@ -32,7 +32,7 @@ describe('affiliate view helpers', () => {
     expect(rows).toHaveLength(8);
     expect(rows[0]).toMatchObject({
       action: 'campaign.update',
-      detail: 'keys: name',
+      detail: 'Name: — → updated',
       actorLabel: 'System',
       resourceType: 'campaign',
       resourceId: 'cmp-1',

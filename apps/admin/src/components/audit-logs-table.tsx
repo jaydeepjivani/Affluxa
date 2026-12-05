@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { auditFieldLabel } from '@affluxa/shared';
 import ui from '@/app/clear-ui.module.css';
 import styles from '@/app/audit-logs/audit-logs.module.css';
 import { CopyButton } from '@/components/copy-button';
@@ -24,6 +25,8 @@ export type AuditRow = {
   correlationHref: string | null;
   before: string | null;
   after: string | null;
+  changes: Array<{ field: string; from: string; to: string }>;
+  summary: string;
   metadata: string;
   metadataLine: string;
   redacted: number;
@@ -125,11 +128,14 @@ export function AuditLogsTable({ rows }: { rows: AuditRow[] }) {
                 </td>
                 <td>
                   <span className={styles.cellStack}>
-                    <span className={`${styles.change} ${ui.ellipsis}`}>
-                      {row.before ?? '—'} → <b>{row.after ?? '—'}</b>
-                    </span>
-                    <span className={`${ui.sub} ${ui.mono} ${ui.ellipsis}`} title={row.metadataLine}>
-                      {row.metadataLine}
+                    <span className={styles.change} title={row.summary}>
+                      {row.summary === '—' ? (
+                        <>
+                          {row.before ?? '—'} → <b>{row.after ?? '—'}</b>
+                        </>
+                      ) : (
+                        row.summary
+                      )}
                     </span>
                   </span>
                   <DeleteRecordButton resource="audit-logs" id={row.id} name={row.action} kind="audit log" />
@@ -209,9 +215,30 @@ export function AuditLogsTable({ rows }: { rows: AuditRow[] }) {
               </dd>
             </dl>
             <div className={styles.section}>
-              <h3 className={styles.sectionTitle}>BEFORE → AFTER</h3>
-              {selected.before == null && selected.after == null ? (
-                <p className={ui.note}>No state change recorded — this action only reads or triggers.</p>
+              <h3 className={styles.sectionTitle}>WHAT CHANGED</h3>
+              {selected.changes.length ? (
+                <table className={styles.diff}>
+                  <thead>
+                    <tr>
+                      <th scope="col">Field</th>
+                      <th scope="col">From</th>
+                      <th scope="col">To</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {selected.changes.map((change) => (
+                      <tr key={change.field}>
+                        <th scope="row">{auditFieldLabel(change.field)}</th>
+                        <td className={ui.mono}>{change.from}</td>
+                        <td className={ui.mono}>
+                          <b>{change.to}</b>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : selected.before == null && selected.after == null ? (
+                <p className={ui.note}>No field change recorded — this action only reads or triggers.</p>
               ) : (
                 <table className={styles.diff}>
                   <thead>

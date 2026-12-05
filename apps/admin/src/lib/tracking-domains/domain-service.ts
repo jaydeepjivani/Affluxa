@@ -1,4 +1,5 @@
 import {
+  auditChangeMetadata,
   appHostsFromEnv,
   campaignTrackingBase,
   decideClickHost,
@@ -175,7 +176,13 @@ export async function createTrackingDomain(
     Object.assign(row, mapRow(data as Record<string, unknown>));
   }
 
-  const auditError = await writeAudit(actorId, 'tracking_domain.create', row.id, { hostname: row.hostname });
+  const auditError = await writeAudit(actorId, 'tracking_domain.create', row.id, auditChangeMetadata(null, {
+    hostname: row.hostname,
+    label: row.label,
+    status: row.status,
+    is_default: row.is_default,
+    cname_target: row.cname_target,
+  }));
   if (auditError) return { ok: false, error: 'Tracking domain created but audit log failed.', status: 500 };
   return { ok: true, value: row };
 }
@@ -218,7 +225,10 @@ export async function updateTrackingDomain(
     if (error || !data) return { ok: false, error: 'Failed to update tracking domain.', status: 500 };
     Object.assign(next, mapRow(data as Record<string, unknown>));
   }
-  const auditError = await writeAudit(actorId, 'tracking_domain.update', id, { hostname: next.hostname });
+  const auditError = await writeAudit(actorId, 'tracking_domain.update', id, auditChangeMetadata(
+    { label: existing.value.label, is_default: existing.value.is_default, cname_target: existing.value.cname_target, hostname: existing.value.hostname },
+    { label: next.label, is_default: next.is_default, cname_target: next.cname_target, hostname: next.hostname },
+  ));
   if (auditError) return { ok: false, error: 'Tracking domain updated but audit log failed.', status: 500 };
   return { ok: true, value: next };
 }
@@ -243,7 +253,10 @@ async function saveStatus(
     const { error } = await supabase.from('tracking_domains').update({ status }).eq('id', existing.id).is('deleted_at', null);
     if (error) return { ok: false, error: 'Failed to update tracking domain.', status: 500 };
   }
-  const auditError = await writeAudit(actorId, action, existing.id, { hostname: existing.hostname, status });
+  const auditError = await writeAudit(actorId, action, existing.id, auditChangeMetadata(
+    { hostname: existing.hostname, status: existing.status },
+    { hostname: existing.hostname, status },
+  ));
   if (auditError) return { ok: false, error: 'Tracking domain updated but audit log failed.', status: 500 };
   return { ok: true, value: next };
 }
@@ -314,10 +327,10 @@ export async function verifyTrackingDomain(
       .is('deleted_at', null);
     if (error) return { ok: false, error: 'Failed to save verification results.', status: 500 };
   }
-  const auditError = await writeAudit(actorId, 'tracking_domain.verify', id, {
-    hostname: next.hostname,
-    ready: report.ready,
-  });
+  const auditError = await writeAudit(actorId, 'tracking_domain.verify', id, auditChangeMetadata(
+    { hostname: existing.value.hostname, status: existing.value.status, last_error: existing.value.last_error },
+    { hostname: next.hostname, status: next.status, last_error: next.last_error, ready: report.ready ? 'yes' : 'no' },
+  ));
   if (auditError) return { ok: false, error: 'Verification ran but the audit log failed.', status: 500 };
   return { ok: true, value: next };
 }

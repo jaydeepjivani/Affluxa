@@ -94,9 +94,21 @@ export function extractBeforeAfter(metadata: Record<string, unknown>): {
   const after = metadata.after ?? metadata.after_summary;
   const summarize = (value: unknown): string | null => {
     if (value == null) return null;
-    if (typeof value === 'string') return value.slice(0, 200);
+    if (typeof value === 'string') return value.slice(0, 500);
+    if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+    if (Array.isArray(value)) {
+      return value.map((item) => (item == null ? '—' : typeof item === 'object' ? JSON.stringify(item) : String(item))).join(', ').slice(0, 500);
+    }
+    if (typeof value === 'object') {
+      const parts = Object.entries(value as Record<string, unknown>).map(([key, item]) => {
+        const shown = item == null ? '—' : typeof item === 'object' ? JSON.stringify(item) : String(item);
+        return `${key}: ${shown}`;
+      });
+      const text = parts.join(' · ');
+      return text ? text.slice(0, 500) : null;
+    }
     try {
-      return JSON.stringify(redactAuditValue(value)).slice(0, 200);
+      return JSON.stringify(redactAuditValue(value)).slice(0, 500);
     } catch {
       return null;
     }

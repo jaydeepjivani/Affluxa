@@ -1,5 +1,6 @@
 import {
   DEFAULT_SYSTEM_SETTINGS,
+  auditChangeMetadata,
   validateSystemSettings,
   type SystemSettings,
 } from '@affluxa/shared';
@@ -73,7 +74,12 @@ export async function updateSystemSettings(
     action: 'system_settings.update',
     resource_type: 'system_settings',
     resource_id: '1',
-    metadata: { keys: Object.keys(parsed.value) },
+    metadata: auditChangeMetadata(
+      current
+        ? Object.fromEntries(Object.keys(parsed.value).map((key) => [key, (current as Record<string, unknown>)[key]]))
+        : null,
+      parsed.value,
+    ),
   });
 
   clearSystemSettingsCache();

@@ -1,6 +1,7 @@
 import {
   sanitizeAffiliateSearch,
   validateAffiliateInvite,
+  auditChangeMetadata,
   validateAffiliateWrite,
   type AffiliateAdminRecord,
   type AffiliateUserSummary,
@@ -21,6 +22,20 @@ export type ManagerOption = {
 type ServiceResult<T> =
   | { ok: true; value: T }
   | { ok: false; error: string; status?: number };
+
+function affiliateSnapshot(record: Pick<AffiliateAdminRecord, 'name' | 'legal_name' | 'company_email' | 'company_address' | 'primary_contact_name' | 'status' | 'external_affiliate_id' | 'manager_id' | 'internal_notes'>): Record<string, unknown> {
+  return {
+    name: record.name,
+    legal_name: record.legal_name,
+    company_email: record.company_email,
+    company_address: record.company_address,
+    primary_contact_name: record.primary_contact_name,
+    status: record.status,
+    external_affiliate_id: record.external_affiliate_id,
+    manager_id: record.manager_id,
+    internal_notes: record.internal_notes,
+  };
+}
 
 function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
@@ -343,10 +358,22 @@ export async function createAffiliate(
     return { ok: false, error: 'Affiliate created but notes failed to save.', status: 500 };
   }
 
-  const auditError = await writeAudit(actorId, 'affiliate.create', data.id, {
-    status: data.status,
-    name: data.name,
-  });
+  const auditError = await writeAudit(
+    actorId,
+    'affiliate.create',
+    data.id,
+    auditChangeMetadata(null, {
+      name: data.name,
+      legal_name: data.legal_name,
+      company_email: data.company_email,
+      company_address: data.company_address,
+      primary_contact_name: data.primary_contact_name,
+      status: data.status,
+      external_affiliate_id: data.external_affiliate_id,
+      manager_id: data.manager_id,
+      internal_notes,
+    }),
+  );
   if (auditError) {
     return {
       ok: false,
@@ -369,10 +396,8 @@ export async function updateAffiliate(
   }
 
   const scope = await resolvePartnerScope();
-  if (scope.mode === 'assigned') {
-    const existing = await getAffiliate(id);
-    if (!existing.ok) return existing;
-  }
+  const existing = await getAffiliate(id);
+  if (scope.mode === 'assigned' && !existing.ok) return existing;
 
   let manager_id = parsed.value.manager_id;
   if (scope.mode === 'all') {
@@ -408,10 +433,22 @@ export async function updateAffiliate(
     return { ok: false, error: 'Affiliate updated but notes failed to save.', status: 500 };
   }
 
-  const auditError = await writeAudit(actorId, 'affiliate.update', id, {
-    status: data.status,
-    name: data.name,
-  });
+  const auditError = await writeAudit(
+    actorId,
+    'affiliate.update',
+    id,
+    auditChangeMetadata(existing.ok ? affiliateSnapshot(existing.value) : null, {
+      name: data.name,
+      legal_name: data.legal_name,
+      company_email: data.company_email,
+      company_address: data.company_address,
+      primary_contact_name: data.primary_contact_name,
+      status: data.status,
+      external_affiliate_id: data.external_affiliate_id,
+      manager_id: data.manager_id,
+      internal_notes,
+    }),
+  );
   if (auditError) {
     return {
       ok: false,
@@ -458,10 +495,12 @@ export async function setAffiliateStatus(
       .eq('role', 'affiliate');
   }
 
-  const auditError = await writeAudit(actorId, 'affiliate.status_change', id, {
-    from: existing.value.status,
-    to: nextStatus,
-  });
+  const auditError = await writeAudit(
+    actorId,
+    'affiliate.status_change',
+    id,
+    auditChangeMetadata({ status: existing.value.status }, { status: nextStatus }),
+  );
   if (auditError) {
     return {
       ok: false,
@@ -536,10 +575,16 @@ export async function inviteAffiliateUser(
     };
   }
 
-  const auditError = await writeAudit(actorId, 'affiliate.invite', affiliateId, {
-    email: parsed.value.email,
-    user_id: invited.user.id,
-  });
+  const auditError = await writeAudit(
+    actorId,
+    'affiliate.invite',
+    affiliateId,
+    auditChangeMetadata(null, {
+      email: parsed.value.email,
+      display_name: parsed.value.display_name,
+      user_id: invited.user.id,
+    }),
+  );
   if (auditError) {
     return {
       ok: false,
@@ -592,10 +637,11 @@ export async function requestAffiliatePasswordReset(
     actorId,
     'affiliate.password_reset',
     affiliateId,
-    {
+    auditChangeMetadata(null, {
       user_id: userId,
       email: user.email,
-    },
+      password_reset: 'requested',
+    }),
   );
   if (auditError) {
     return {

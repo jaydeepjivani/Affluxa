@@ -1,4 +1,4 @@
-import { buildTrackingLink } from '@affluxa/shared';
+import { auditChangeMetadata, buildTrackingLink } from '@affluxa/shared';
 import { affiliateIsHidden, affiliateListGate, assertAffiliateVisible, resolvePartnerScope } from '@/lib/affiliates/partner-scope';
 import { anyCampaignHiddenFromActor } from '@/lib/campaigns/campaign-host-scope';
 import { lookupLockedTrackingBase } from '@/lib/tracking-domains/domain-service';
@@ -143,10 +143,12 @@ export async function generateTrackingLink(
     getTrackingLinkStore().unshift(record);
   }
 
-  await writeAudit(actorId, 'tracking_link.generate', record.id, {
+  await writeAudit(actorId, 'tracking_link.generate', record.id, auditChangeMetadata(null, {
     affiliate_id,
     campaign_id,
+    landing_page_id: record.landing_page_id,
     click_id: record.click_id,
-  });
+    generated_url: record.generated_url,
+  }));
   return { ok: true, value: record };
 }

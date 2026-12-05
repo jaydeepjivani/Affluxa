@@ -73,7 +73,8 @@ describe('system configuration screen', () => {
       userId: 'user-1',
     });
     expect(html).toContain('system_settings.update');
-    expect(html).toContain('timezone, currency');
+    expect(html).toContain('Timezone: — → updated');
+    expect(html).toContain('Currency: — → updated');
     expect(html).toContain('aria-label="From"');
     expect(html).toContain('Details for system_settings.update');
   });

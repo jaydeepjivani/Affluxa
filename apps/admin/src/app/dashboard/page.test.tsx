@@ -126,7 +126,7 @@ describe('audit logs', () => {
     const fromRequestId = screen({}, page([{ ...event, metadata: { request_id: 'req_9' }, correlation_id: 'req_9' }]));
     expect(fromRequestId).toContain('req_9');
     expect(fromRequestId).not.toContain('correlation_id=req_9');
-    expect(html).toContain('pending → <b>paid</b>');
+    expect(html).toContain('Status: — → paid');
     expect(html).toContain('[REDACTED]');
     for (const name of ['q', 'action', 'resource_type', 'actor_id', 'correlation_id', 'from', 'to', 'pageSize']) expect(html).toContain(`name="${name}"`);
     expect(html).toContain('href="/audit-logs?action=invoice"');

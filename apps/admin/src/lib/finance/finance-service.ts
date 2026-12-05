@@ -4,6 +4,7 @@
  */
 
 import {
+  auditChangeMetadata,
   type AffiliateInvoiceSummary,
   type GenerateInvoicesInput,
   type InvoiceDocumentRecord,
@@ -289,11 +290,23 @@ export async function generateInvoices(
   }
   syncPortalInvoices();
   for (const row of result.value.created) {
-    await writeAudit(actorId, 'invoice.generate', row.id, {
-      invoice_reference: row.invoice_reference,
-      amount: row.amount,
-      ledger_source,
-    });
+    await writeAudit(
+      actorId,
+      'invoice.generate',
+      row.id,
+      auditChangeMetadata(
+        null,
+        {
+          invoice_reference: row.invoice_reference,
+          amount: row.amount,
+          currency: row.currency,
+          invoice_status: row.invoice_status,
+          period_start: row.period_start,
+          period_end: row.period_end,
+        },
+        { ledger_source },
+      ),
+    );
   }
   return {
     ok: true,
@@ -320,6 +333,7 @@ export async function reviewInvoice(
     const live = await dbGetInvoice(invoiceId);
     if (live) store.invoices.set(live.id, live);
   }
+  const prior = store.getInvoice(invoiceId);
   const result = store.reviewInvoice(invoiceId, actorId, parsed.value.action, {
     approved_amount: parsed.value.approved_amount,
     rejection_reason: parsed.value.rejection_reason,
@@ -343,11 +357,22 @@ export async function reviewInvoice(
     actorId,
     parsed.value.action === 'approve' ? 'invoice.approve' : 'invoice.reject',
     invoiceId,
-    {
-      approved_amount: result.value.approved_amount,
-      rejection_reason: result.value.rejection_reason,
-      allow_discrepancy: Boolean(parsed.value.allow_discrepancy),
-    },
+    auditChangeMetadata(
+      prior
+        ? {
+            invoice_status: prior.invoice_status,
+            payment_status: prior.payment_status,
+            approved_amount: prior.approved_amount,
+            rejection_reason: prior.rejection_reason,
+          }
+        : null,
+      {
+        invoice_status: result.value.invoice_status,
+        payment_status: result.value.payment_status,
+        approved_amount: result.value.approved_amount,
+        rejection_reason: result.value.rejection_reason,
+      },
+    ),
   );
   return { ok: true, value: toInvoiceSummary(result.value) };
 }
@@ -371,6 +396,7 @@ export async function updateInvoicePayment(
     const live = await dbGetInvoice(invoiceId);
     if (live) store.invoices.set(live.id, live);
   }
+  const prior = store.getInvoice(invoiceId);
   const result = store.updatePayment(invoiceId, actorId, parsed.value);
   if (!result.ok) {
     return { ok: false, error: result.error, status: result.status };
@@ -383,11 +409,27 @@ export async function updateInvoicePayment(
     await dbInsertPaymentHistory(result.value.history);
   }
   syncPortalInvoices();
-  await writeAudit(actorId, 'invoice.payment.update', invoiceId, {
-    to_status: parsed.value.payment_status,
-    payment_date: parsed.value.payment_date,
-    payment_reference: parsed.value.payment_reference,
-  });
+  await writeAudit(
+    actorId,
+    'invoice.payment.update',
+    invoiceId,
+    auditChangeMetadata(
+      prior
+        ? {
+            invoice_status: prior.invoice_status,
+            payment_status: prior.payment_status,
+            payment_date: prior.payment_date,
+            payment_reference: prior.payment_reference,
+          }
+        : null,
+      {
+        invoice_status: result.value.invoice.invoice_status,
+        payment_status: result.value.invoice.payment_status,
+        payment_date: result.value.invoice.payment_date,
+        payment_reference: result.value.invoice.payment_reference,
+      },
+    ),
+  );
   return {
     ok: true,
     value: {

@@ -7,6 +7,7 @@ import {
   type BrandingThemeColors,
   type SystemSettings,
   type SystemThemeMode,
+  readAuditFieldChanges,
 } from '@affluxa/shared';
 import type { HostBrandDraft } from '@affluxa/shared';
 import { saveBrandingThemeAction, saveSystemSettingsAction } from '@/app/system/actions';
@@ -367,6 +368,7 @@ export function SystemConfigEditor({
     when: stamp(entry.created_at, historyZone),
     action: entry.action,
     detail: summarizeHistory(entry),
+    changes: readAuditFieldChanges(entry.metadata),
     actorId: entry.actor_id,
     actorLabel: !entry.actor_id ? 'System' : entry.actor_id === currentUserId ? 'You' : `${entry.actor_id.slice(0, 8)}…`,
     resourceType: entry.resource_type,
