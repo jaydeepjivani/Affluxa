@@ -3,13 +3,17 @@ import { listAuditLogsAll } from '@/lib/audit/audit-service';
 import { formatMetadata } from '@/lib/audit/audit-view';
 import { loadActorNames, type ActorName } from '@/lib/audit/actor-names';
 import type { ActivityLogEntry } from '@/lib/activity/activity-log';
+import { resolveRequestHostBrand } from '@/lib/system/host-brands';
 import { getSystemSettings } from '@/lib/system/settings-service';
 
-/** Brand name + reporting timezone for the affiliate pages; defaults if settings can't load. */
+/** Brand name + reporting timezone. The name follows the request host; timezone stays shared. */
 export async function loadAdminLocale(): Promise<{ brand: string; timezone: string }> {
   try {
-    const settings = await getSystemSettings();
-    return { brand: settings.system_name, timezone: settings.timezone || 'UTC' };
+    const [settings, hostBrand] = await Promise.all([getSystemSettings(), resolveRequestHostBrand()]);
+    return {
+      brand: hostBrand?.system_name || settings.system_name,
+      timezone: settings.timezone || 'UTC',
+    };
   } catch {
     return { brand: DEFAULT_SYSTEM_SETTINGS.system_name, timezone: DEFAULT_SYSTEM_SETTINGS.timezone };
   }

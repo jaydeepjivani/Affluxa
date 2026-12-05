@@ -8,7 +8,9 @@ import {
   type SystemSettings,
   type SystemThemeMode,
 } from '@affluxa/shared';
+import type { HostBrandDraft } from '@affluxa/shared';
 import { saveBrandingThemeAction, saveSystemSettingsAction } from '@/app/system/actions';
+import { HostBrandEditor } from '@/components/host-brand-editor';
 import { formatMetadata } from '@/lib/audit/audit-view';
 import { ActivityLogTable } from '@/components/activity-log-table';
 import styles from '@/app/system/system.module.css';
@@ -192,6 +194,9 @@ export type SystemConfigEditorProps = {
   saved?: string;
   /** Which form the last successful save came from. */
   savedKey?: 'settings' | 'branding';
+  hostBrands?: HostBrandDraft[];
+  /** Tab to open after a redirect, such as `hosts` after a host publish. */
+  initialTab?: string;
 };
 
 export function SystemConfigEditor({
@@ -206,6 +211,8 @@ export function SystemConfigEditor({
   settingsNote,
   saved,
   savedKey,
+  hostBrands = [],
+  initialTab,
 }: SystemConfigEditorProps) {
   const savedDraft = useMemo(() => toDraft(settings), [settings]);
   const [draft, setDraft] = useState<SettingsDraft>(savedDraft);
@@ -213,7 +220,9 @@ export function SystemConfigEditor({
   // The tab is remembered per browser tab so a save (which reloads the page) returns to it.
   const storedTab = useSyncExternalStore(noopSubscribe, readStoredTab, () => null);
   const [chosenTab, setTab] = useState<SystemTab | null>(null);
-  const tab: SystemTab = chosenTab ?? storedTab ?? 'general';
+  const requestedRaw = initialTab ?? null;
+  const requestedTab = isTab(requestedRaw) ? requestedRaw : null;
+  const tab: SystemTab = chosenTab ?? requestedTab ?? storedTab ?? 'general';
   const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
   const [tried, setTried] = useState(false);
   const [triedBranding, setTriedBranding] = useState(false);
@@ -421,7 +430,7 @@ export function SystemConfigEditor({
         <div className={styles.headerText}>
           <h1 className={styles.title}>System Configuration</h1>
           <p className={styles.lede}>
-            Platform identity, regional formats, branding and maintenance. Every change is versioned and audited.
+            Shared platform settings, plus a separate skin for each company domain. Every change is versioned and audited.
           </p>
         </div>
         <div className={styles.headerChips}>
@@ -687,7 +696,7 @@ export function SystemConfigEditor({
             <form id={BRANDING_FORM_ID} action={saveBrandingThemeAction} onSubmit={onBrandingSubmit} onReset={keepControlledValues} noValidate>
               <Card
                 title="Brand colors"
-                note={`Current status: ${branding.status}. Publish makes these colors the live theme. Enter #RRGGBB values.`}
+                note={`Shared fallback (${branding.status}). leads.adafftech.com and crm.adtekneka.com use the Hosts tab. Enter #RRGGBB values.`}
               >
                 <div className={styles.grid2}>
                   {BRANDING_COLOR_FIELDS.map((field) => {
@@ -774,6 +783,13 @@ export function SystemConfigEditor({
               </fieldset>
               <span className={styles.muted}>Saved with settings, not with the branding draft.</span>
             </Card>
+          </div>
+
+          <div role="tabpanel" id="sys-panel-hosts" aria-labelledby="sys-tab-hosts" hidden={tab !== 'hosts'} className={styles.panel}>
+            <p className={styles.muted}>
+              Both hostnames are edited here, whichever domain you used to sign in. Publish updates only that host. Name and contact need system.settings.manage. Colors need branding.manage.
+            </p>
+            <HostBrandEditor brands={hostBrands} canManageSettings={canManageSettings} canManageBranding={canManageBranding} />
           </div>
 
           {/* Assets */}

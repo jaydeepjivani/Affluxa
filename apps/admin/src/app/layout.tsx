@@ -1,6 +1,9 @@
+import type { CSSProperties } from 'react';
 import type { Metadata } from 'next';
 import { Fraunces, JetBrains_Mono, Manrope } from 'next/font/google';
 import { TopLoader } from '@affluxa/ui';
+import { themeToCssVariables } from '@affluxa/shared';
+import { resolveRequestHostBrand } from '@/lib/system/host-brands';
 import '@affluxa/ui/tokens.css';
 import '@affluxa/ui/styles.css';
 import './globals.css';
@@ -24,18 +27,30 @@ const mono = JetBrains_Mono({
   display: 'swap',
 });
 
-export const metadata: Metadata = {
-  title: 'AFFLUXA Admin',
-  description: 'AFFLUXA affiliate performance and lead distribution admin',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const brand = await resolveRequestHostBrand();
+  if (!brand) {
+    return {
+      title: 'AFFLUXA Admin',
+      description: 'AFFLUXA affiliate performance and lead distribution admin',
+    };
+  }
+  return {
+    title: brand.system_name,
+    description: brand.description || brand.tagline,
+    icons: brand.favicon_url ? { icon: brand.favicon_url } : undefined,
+  };
+}
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const brand = await resolveRequestHostBrand();
+  const style = brand ? (themeToCssVariables(brand.colors) as CSSProperties) : undefined;
   return (
-    <html lang="en" className={`${sans.variable} ${display.variable} ${mono.variable}`}>
+    <html lang="en" className={`${sans.variable} ${display.variable} ${mono.variable}`} style={style}>
       <body>
         <TopLoader />
         {children}

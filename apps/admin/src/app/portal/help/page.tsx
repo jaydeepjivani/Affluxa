@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { POSTBACK_EVENTS, POSTBACK_MACROS, TRACKING_MACRO_GUIDANCE } from '@affluxa/shared';
 import { requirePortalPage } from '@/lib/affiliate-portal/portal-page';
 import { PORTAL_INVOICE_STATUS_LABEL } from '@/lib/affiliate-portal/invoices-view';
+import { resolveRequestHostBrand } from '@/lib/system/host-brands';
 import { getSystemSettings } from '@/lib/system/settings-service';
 import { PortalShell } from '@/components/portal-shell';
 import { loadPortalShellProps, type PortalShellProps } from '../profile/shell-props';
@@ -25,8 +26,12 @@ const INVOICE_FLOW = ['awaiting_upload', 'uploaded', 'under_review', 'approved',
 
 async function loadContact(): Promise<HelpContact> {
   try {
-    const settings = await getSystemSettings();
-    return { email: settings.support_email, phone: settings.support_phone, website: settings.website_url };
+    const [settings, brand] = await Promise.all([getSystemSettings(), resolveRequestHostBrand()]);
+    return {
+      email: brand?.support_email ?? settings.support_email,
+      phone: brand?.support_phone ?? settings.support_phone,
+      website: settings.website_url,
+    };
   } catch {
     return { email: null, phone: null, website: null };
   }
@@ -57,6 +62,7 @@ function Faq({ id, question, children }: { id: string; question: string; childre
 }
 
 export function PortalHelpScreen({ shell, timezone, contact }: { shell: PortalShellProps; timezone: string; contact: HelpContact }) {
+  const product = shell.brand || 'Affluxa';
   return (
     <PortalShell activeHref="/portal/help" user={shell.user} company={shell.company} brand={shell.brand} greeting={shell.greeting}>
       <div className={ui.page}>
@@ -75,14 +81,14 @@ export function PortalHelpScreen({ shell, timezone, contact }: { shell: PortalSh
             <ul className={styles.faq}>
               <Faq id="data" question="What data does the portal show?">
                 <p>
-                  Only aggregates for your own company: leads sent, accepted, sold and filtered, sell rate and payouts per period — in total and broken down by campaign, landing page and sub source. Periods follow the timezone Affluxa set for you ({timezone}).
+                  Only aggregates for your own company: leads sent, accepted, sold and filtered, sell rate and payouts per period — in total and broken down by campaign, landing page and sub source. Periods follow the timezone {product} set for you ({timezone}).
                 </p>
                 <p>
-                  The portal never shows lead details — no names, contact data or form answers. Those stay with Affluxa and the buyers.
+                  The portal never shows lead details — no names, contact data or form answers. Those stay with {product} and the buyers.
                 </p>
               </Faq>
               <Faq id="links" question="How do tracking links, click_id and sub IDs work?">
-                <p>Each active campaign assigned to you has its own tracking link on the Links page. Send your traffic to that link so Affluxa can attribute the leads to you.</p>
+                <p>Each active campaign assigned to you has its own tracking link on the Links page. Send your traffic to that link so {product} can attribute the leads to you.</p>
                 <ul>
                   {TRACKING_MACRO_GUIDANCE.map((line) => (
                     <li key={line}>
@@ -99,7 +105,7 @@ export function PortalHelpScreen({ shell, timezone, contact }: { shell: PortalSh
                 <p>Use sub IDs for your own placements or creatives; they come back to you in postbacks.</p>
               </Faq>
               <Faq id="postbacks" question="What are postbacks and which macros can I use?">
-                <p>A postback is a server-to-server call from Affluxa to your own tracker when something happens to one of your leads. Add a URL on the Postbacks page and choose the events it fires for:</p>
+                <p>A postback is a server-to-server call from {product} to your own tracker when something happens to one of your leads. Add a URL on the Postbacks page and choose the events it fires for:</p>
                 <div className={ui.chips}>
                   {POSTBACK_EVENTS.map((event) => (
                     <span key={event} className={ui.chip}>
@@ -107,7 +113,7 @@ export function PortalHelpScreen({ shell, timezone, contact }: { shell: PortalSh
                     </span>
                   ))}
                 </div>
-                <p>Put macros in the URL; Affluxa replaces them (URL-encoded) when it sends the call:</p>
+                <p>Put macros in the URL; {product} replaces them (URL-encoded) when it sends the call:</p>
                 <div className={ui.chips}>
                   {POSTBACK_MACROS.map((macro) => (
                     <span key={macro} className={ui.chip}>
@@ -121,13 +127,13 @@ export function PortalHelpScreen({ shell, timezone, contact }: { shell: PortalSh
               </Faq>
               <Faq id="invoices" question="How do invoices work?">
                 <p>
-                  At the start of each month Affluxa creates a settlement statement for the leads sold in the month before. You then upload your own tax invoice for that amount, quoting the invoice reference.
+                  At the start of each month {product} creates a settlement statement for the leads sold in the month before. You then upload your own tax invoice for that amount, quoting the invoice reference.
                 </p>
                 <ul>
                   <li>PDF, PNG or JPEG only, up to 10 MB, one file per period. The filename must not contain a folder path.</li>
                   <li>You can upload while the invoice is waiting for an upload, already uploaded, or rejected — not once it is in review, approved or paid.</li>
-                  <li>If Affluxa rejects an invoice you see the reason and can upload a corrected one.</li>
-                  <li>Documents are private to you and Affluxa admins.</li>
+                  <li>If {product} rejects an invoice you see the reason and can upload a corrected one.</li>
+                  <li>Documents are private to you and {product} admins.</li>
                 </ul>
                 <p>
                   Statuses:{' '}
@@ -144,13 +150,13 @@ export function PortalHelpScreen({ shell, timezone, contact }: { shell: PortalSh
                 <ul>
                   <li>Notifications are opt-in: turn them on and add your number in international (E.164) format, e.g. +31612345678.</li>
                   <li>Messages start only once your number is verified.</li>
-                  <li>Affluxa can suspend notifications for an account; a suspension always overrides your preference.</li>
+                  <li>{product} can suspend notifications for an account; a suspension always overrides your preference.</li>
                   <li>Messages never include lead personal data.</li>
                 </ul>
               </Faq>
               <Faq id="account" question="How do I change my details or password?">
                 <p>
-                  Change your display name and password on your Profile. Your sign-in email and company details (name, legal name, company email, address) are managed by Affluxa — ask your account manager to change them.
+                  Change your display name and password on your Profile. Your sign-in email and company details (name, legal name, company email, address) are managed by {product} — ask your account manager to change them.
                 </p>
               </Faq>
             </ul>
@@ -162,7 +168,7 @@ export function PortalHelpScreen({ shell, timezone, contact }: { shell: PortalSh
                 Contact
               </h2>
               <div className={styles.contact}>
-                <p className={ui.note}>Questions about payouts, campaigns or your account? Your Affluxa account manager can help.</p>
+                <p className={ui.note}>Questions about payouts, campaigns or your account? Your {product} account manager can help.</p>
                 {contact.email || contact.phone || contact.website ? (
                   <dl className={ui.kv}>
                     {contact.email ? (
@@ -193,7 +199,7 @@ export function PortalHelpScreen({ shell, timezone, contact }: { shell: PortalSh
                     ) : null}
                   </dl>
                 ) : (
-                  <p className={ui.note}>Reach out to your account manager through your usual contact at Affluxa.</p>
+                  <p className={ui.note}>Reach out to your account manager through your usual contact at {product}.</p>
                 )}
               </div>
             </section>

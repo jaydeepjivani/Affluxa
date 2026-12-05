@@ -15,7 +15,7 @@ export function resolveNextPath(next: string): string | null {
   return next.startsWith('/') && !next.startsWith('//') ? next : null;
 }
 
-export function LoginForm({ next }: { next: string }) {
+export function LoginForm({ next, product = 'Affluxa' }: { next: string; product?: string }) {
   const [state, formAction, pending] = useActionState<AuthActionState, FormData>(signIn, {});
   const [showPassword, setShowPassword] = useState(false);
   const [capsLock, setCapsLock] = useState(false);
@@ -104,7 +104,7 @@ export function LoginForm({ next }: { next: string }) {
             After sign in you&apos;ll return to <span className={styles.mono}>{resolveNextPath(next)}</span> if your account can open it.
           </>
         ) : (
-          <>Admins go to the console, partners to their portal. No account yet? Ask your Affluxa contact for an invite.</>
+          <>Admins go to the console, partners to their portal. No account yet? Ask your {product} contact for an invite.</>
         )}
       </span>
     </form>

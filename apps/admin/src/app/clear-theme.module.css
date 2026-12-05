@@ -5,15 +5,15 @@
  * primitives (AdminShell, Button, Badge…) pick up the Clear+ palette here only.
  */
 .theme {
-  --p-bg: #f6f5f2;
+  --p-bg: var(--brand-background, #f6f5f2);
   --p-card: #ffffff;
-  --p-ink: #18181b;
+  --p-ink: var(--brand-text, #18181b);
   --p-mute: #67676f;
   --p-line: rgba(0, 0, 0, 0.08);
   --p-line-strong: rgba(0, 0, 0, 0.16);
-  --p-acc: oklch(0.52 0.2 275);
-  --p-acc-hover: oklch(0.47 0.2 275);
-  --p-soft: oklch(0.94 0.035 275);
+  --p-acc: var(--brand-primary, oklch(0.52 0.2 275));
+  --p-acc-hover: color-mix(in srgb, var(--p-acc) 85%, black);
+  --p-soft: color-mix(in srgb, var(--p-acc) 12%, white);
   --p-ok: oklch(0.55 0.13 155);
   --p-warn: oklch(0.55 0.13 65);
   --p-bad: oklch(0.55 0.19 25);
@@ -58,15 +58,15 @@
 }
 
 .theme[data-theme='dark'] {
-  --p-bg: #101013;
-  --p-card: #18181c;
+  --p-bg: color-mix(in srgb, var(--brand-sidebar, #101013) 92%, white);
+  --p-card: color-mix(in srgb, var(--p-bg) 82%, white);
   --p-ink: #f1f0ee;
   --p-mute: #9c9ca4;
   --p-line: rgba(255, 255, 255, 0.08);
   --p-line-strong: rgba(255, 255, 255, 0.16);
-  --p-acc: oklch(0.7 0.15 275);
-  --p-acc-hover: oklch(0.76 0.13 275);
-  --p-soft: oklch(0.3 0.07 275);
+  --p-acc: var(--brand-primary, oklch(0.7 0.15 275));
+  --p-acc-hover: color-mix(in srgb, var(--p-acc) 82%, white);
+  --p-soft: color-mix(in srgb, var(--p-acc) 22%, black);
   --p-ok: oklch(0.75 0.13 155);
   --p-warn: oklch(0.8 0.13 75);
   --p-bad: oklch(0.72 0.16 25);

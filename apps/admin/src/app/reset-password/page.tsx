@@ -1,4 +1,4 @@
-import { AuthLayout, getAuthPageSettings } from '@/components/auth-layout';
+import { AuthLayout, getAuthPageLogo, getAuthPageSettings } from '@/components/auth-layout';
 import { ResetPasswordFlow } from '@/components/reset-password-flow';
 import { createClient } from '@/lib/supabase/server';
 import styles from '../auth.module.css';
@@ -37,12 +37,17 @@ export default async function ResetPasswordPage({
   searchParams: Promise<{ step?: string }>;
 }) {
   const params = await searchParams;
-  const [settings, signedIn] = await Promise.all([getAuthPageSettings(), hasRecoverySession()]);
+  const [settings, logoUrl, signedIn] = await Promise.all([
+    getAuthPageSettings(),
+    getAuthPageLogo(),
+    hasRecoverySession(),
+  ]);
   const initialStep = params.step === 'set' || signedIn ? 'set' : 'request';
 
   return (
     <AuthLayout
       settings={settings}
+      logoUrl={logoUrl}
       labelledBy="reset-title"
       footerNote="Need help?"
       aside={

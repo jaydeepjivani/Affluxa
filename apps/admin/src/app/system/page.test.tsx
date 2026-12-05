@@ -33,6 +33,10 @@ describe('system configuration screen', () => {
     expect(html).toContain('aria-current="page"');
     expect(html).toContain('href="/system"');
     expect(html).toContain('Publish');
+    expect(html).toContain('leads.adafftech.com');
+    expect(html).toContain('crm.adtekneka.com');
+    expect(html).toContain('Adafftech');
+    expect(html).toContain('Adtekneka');
   });
 
   it('keeps every settings and branding field name the server actions read', () => {

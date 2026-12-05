@@ -47,13 +47,14 @@ export function PortalSettingsScreen({
   notifications: NotificationResult;
   actions: { signOut: Action };
 }) {
+  const product = shell.brand || 'Affluxa';
   return (
     <PortalShell activeHref="/portal/settings" user={shell.user} company={shell.company} brand={shell.brand} greeting={shell.greeting}>
       <div className={ui.page}>
         <header className={ui.header}>
           <div className={ui.headerText}>
             <h1 className={ui.title}>Settings</h1>
-            <p className={ui.lede}>Account preferences, security and how Affluxa reaches you.</p>
+            <p className={ui.lede}>Account preferences, security and how {product} reaches you.</p>
           </div>
         </header>
 
@@ -114,7 +115,7 @@ export function PortalSettingsScreen({
                   Region &amp; format
                 </h2>
                 <span className={`${styles.lock} ${ui.pushRight}`}>
-                  <span aria-hidden="true">🔒</span> Set by Affluxa
+                  <span aria-hidden="true">🔒</span> Set by {product}
                 </span>
               </div>
               <dl className={ui.kv}>
@@ -125,7 +126,7 @@ export function PortalSettingsScreen({
                 <dt>Local time now</dt>
                 <dd>{region.now}</dd>
               </dl>
-              <p className={ui.note}>Dashboard periods and invoices use these settings so your numbers match Affluxa&apos;s. Ask your account manager if they look wrong.</p>
+              <p className={ui.note}>Dashboard periods and invoices use these settings so your numbers match {product}&apos;s. Ask your account manager if they look wrong.</p>
             </section>
 
             <section className={ui.card} aria-labelledby="st-security">

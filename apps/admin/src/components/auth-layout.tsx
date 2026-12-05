@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { DEFAULT_SYSTEM_SETTINGS, type SystemSettings } from '@affluxa/shared';
+import { DEFAULT_SYSTEM_SETTINGS, presentSettingsForHost, type HostBrand, type SystemSettings } from '@affluxa/shared';
 import styles from '@/app/auth.module.css';
+import { resolveRequestHostBrand } from '@/lib/system/host-brands';
 import { getSystemSettings } from '@/lib/system/settings-service';
 import { ClearTheme, ClearThemeToggle } from './clear-theme';
 
@@ -10,15 +11,33 @@ import { ClearTheme, ClearThemeToggle } from './clear-theme';
  * read — e.g. Supabase is not configured or RLS hides them from anonymous users.
  */
 export async function getAuthPageSettings(): Promise<SystemSettings> {
+  let settings = DEFAULT_SYSTEM_SETTINGS;
   try {
-    return await getSystemSettings();
+    settings = await getSystemSettings();
   } catch {
-    return DEFAULT_SYSTEM_SETTINGS;
+    settings = DEFAULT_SYSTEM_SETTINGS;
+  }
+  let brand: HostBrand | null = null;
+  try {
+    brand = await resolveRequestHostBrand();
+  } catch {
+    brand = null;
+  }
+  return presentSettingsForHost(settings, brand);
+}
+
+export async function getAuthPageLogo(): Promise<string | null> {
+  try {
+    const brand = await resolveRequestHostBrand();
+    return brand?.logo_url ?? null;
+  } catch {
+    return null;
   }
 }
 
 export function AuthLayout({
   settings,
+  logoUrl,
   labelledBy,
   narrow,
   heroNote,
@@ -27,6 +46,7 @@ export function AuthLayout({
   children,
 }: {
   settings: SystemSettings;
+  logoUrl?: string | null;
   labelledBy: string;
   narrow?: boolean;
   /** Second line of the compact hero shown on small screens; omit to hide the hero. */
@@ -45,7 +65,7 @@ export function AuthLayout({
       <div className={styles.layout}>
         <main className={styles.main}>
           <div className={styles.brandRow}>
-            <span className={styles.mark} aria-hidden="true" />
+            {logoUrl ? <img className={styles.logo} src={logoUrl} alt="" /> : <span className={styles.mark} aria-hidden="true" />}
             {name}
             <span className={styles.brandPill}>ADMIN · PARTNER</span>
             <ClearThemeToggle />

@@ -50,6 +50,7 @@ export const SYSTEM_TABS = [
   { key: 'contact', label: 'Contact & footer' },
   { key: 'regional', label: 'Regional' },
   { key: 'branding', label: 'Branding' },
+  { key: 'hosts', label: 'Hosts' },
   { key: 'assets', label: 'Assets' },
   { key: 'maintenance', label: 'Maintenance' },
   { key: 'history', label: 'History' },
