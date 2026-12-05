@@ -104,8 +104,12 @@ describe('AffiliatesTable', () => {
     const html = renderToStaticMarkup(
       createElement(AffiliatesTable, { rows: [{ ...affiliate, createdLabel: '01 Oct 2026' }] }),
     );
-    expect(html).toContain('Northwind Leads');
-    expect(html).toContain('Northwind Leads B.V.');
+    expect(html).toContain(affiliate.id);
+    expect(html).toMatch(
+      new RegExp(
+        `<b[^>]*>${affiliate.id}</b><span[^>]*>Northwind Leads</span><span[^>]*>Northwind Leads B\\.V\\.</span>`,
+      ),
+    );
     expect(html).toContain('ops@northwind.example');
     expect(html).toContain('Sam Visser');
     expect(html).toContain('North Desk');
