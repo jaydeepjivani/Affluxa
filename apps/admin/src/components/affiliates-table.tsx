@@ -28,7 +28,7 @@ function usersSummary(row: AffiliateAdminRecord) {
 }
 
 /** Affiliate companies table (cards on phones) with a quick-view drawer. */
-export function AffiliatesTable({ rows }: { rows: AffiliateRow[] }) {
+export function AffiliatesTable({ rows, managerSortHref }: { rows: AffiliateRow[]; managerSortHref?: string }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const selected = rows.find((row) => row.id === selectedId) ?? null;
@@ -47,13 +47,14 @@ export function AffiliatesTable({ rows }: { rows: AffiliateRow[] }) {
         <table className={styles.table}>
           <caption className="afx-visually-hidden">Affiliate companies</caption>
           <colgroup>
-            <col style={{ width: '22%' }} />
-            <col style={{ width: '20%' }} />
-            <col className={styles.colContact} style={{ width: '14%' }} />
-            <col style={{ width: '118px' }} />
-            <col style={{ width: '12%' }} />
-            <col style={{ width: '120px' }} />
-            <col className={styles.colCreated} style={{ width: '110px' }} />
+            <col style={{ width: '18%' }} />
+            <col style={{ width: '16%' }} />
+            <col className={styles.colContact} style={{ width: '12%' }} />
+            <col style={{ width: '14%' }} />
+            <col style={{ width: '108px' }} />
+            <col style={{ width: '11%' }} />
+            <col style={{ width: '100px' }} />
+            <col className={styles.colCreated} style={{ width: '100px' }} />
             <col style={{ width: '72px' }} />
           </colgroup>
           <thead>
@@ -62,6 +63,9 @@ export function AffiliatesTable({ rows }: { rows: AffiliateRow[] }) {
               <th scope="col">Email</th>
               <th scope="col" className={styles.colContact}>
                 Primary contact
+              </th>
+              <th scope="col">
+                {managerSortHref ? <Link href={managerSortHref}>Manager</Link> : 'Manager'}
               </th>
               <th scope="col">Status</th>
               <th scope="col">External ID</th>
@@ -111,6 +115,9 @@ export function AffiliatesTable({ rows }: { rows: AffiliateRow[] }) {
                     <span className={styles.ellipsis}>{row.primary_contact_name || '—'}</span>
                   </td>
                   <td>
+                    <span className={styles.ellipsis}>{row.manager_dba || '—'}</span>
+                  </td>
+                  <td>
                     <StatusPill status={row.status} />
                   </td>
                   <td>
@@ -148,6 +155,7 @@ export function AffiliatesTable({ rows }: { rows: AffiliateRow[] }) {
                   <StatusPill status={row.status} />
                 </span>
                 <span className={styles.sub}>{row.company_email ?? '—'}</span>
+                <span className={styles.sub}>Manager {row.manager_dba || '—'}</span>
                 <span className={styles.sub}>
                   <span className={styles.mono}>{row.external_affiliate_id ?? '—'}</span> · {users.total} users ({users.active} active)
                 </span>
@@ -193,6 +201,8 @@ export function AffiliatesTable({ rows }: { rows: AffiliateRow[] }) {
               <dd>{selected.company_email ?? '—'}</dd>
               <dt>Contact</dt>
               <dd>{selected.primary_contact_name || '—'}</dd>
+              <dt>Manager</dt>
+              <dd>{selected.manager_dba || '—'}</dd>
               <dt>Address</dt>
               <dd>{selected.company_address || '—'}</dd>
               <dt>Created</dt>

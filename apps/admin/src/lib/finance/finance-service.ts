@@ -17,6 +17,7 @@ import {
 } from '@affluxa/shared';
 import { getFinanceRuntimeStore } from './runtime-store';
 import { seedAffiliatePortalStore } from '@/lib/affiliate-portal/portal-runtime-store';
+import { affiliateIsHidden, affiliateListGate, resolvePartnerScope, retainAffiliateRows, limitAffiliateIds } from '@/lib/affiliates/partner-scope';
 import { createClient } from '@/lib/supabase/server';
 import { hasServiceRoleConfigured } from '@/lib/supabase/env';
 import { createServiceClient } from '@/lib/supabase/service';
@@ -158,9 +159,14 @@ export async function listAdminInvoices(options?: {
   period_start?: string;
   period_end?: string;
 }): Promise<ServiceResult<AffiliateInvoiceSummary[]>> {
+  const gate = affiliateListGate(await resolvePartnerScope(), options?.affiliate_id);
+  if (gate.kind === 'empty') return { ok: true, value: [] };
+  const affiliate_id = gate.kind === 'eq' ? gate.id : undefined;
+  const affiliate_ids = gate.kind === 'in' ? gate.ids : undefined;
   if (hasServiceRoleConfigured()) {
     const fromDb = await dbListInvoices({
-      affiliate_id: options?.affiliate_id,
+      affiliate_id,
+      affiliate_ids,
       period_start: options?.period_start,
       period_end: options?.period_end,
       invoice_status: options?.invoice_status,
@@ -170,12 +176,16 @@ export async function listAdminInvoices(options?: {
     }
   }
   const store = getFinanceRuntimeStore();
-  const rows = store.listInvoices({
-    affiliate_id: options?.affiliate_id,
-    period_start: options?.period_start,
-    period_end: options?.period_end,
-    invoice_status: options?.invoice_status as InvoiceRecord['invoice_status'] | undefined,
-  });
+  const rows = retainAffiliateRows(
+    gate.kind === 'in' ? { mode: 'assigned', managerId: '', affiliateIds: gate.ids } : { mode: 'all' },
+    store.listInvoices({
+      affiliate_id,
+      period_start: options?.period_start,
+      period_end: options?.period_end,
+      invoice_status: options?.invoice_status as InvoiceRecord['invoice_status'] | undefined,
+    }),
+    (row) => row.affiliate_id,
+  );
   return { ok: true, value: rows.map(toInvoiceSummary) };
 }
 
@@ -197,7 +207,7 @@ export async function getAdminInvoice(
     invoice = await dbGetInvoice(id);
     if (invoice) store.invoices.set(invoice.id, invoice);
   }
-  if (!invoice) {
+  if (!invoice || (await affiliateIsHidden(invoice.affiliate_id))) {
     return { ok: false, error: 'Invoice not found.', status: 404 };
   }
   const documents = hasServiceRoleConfigured()
@@ -227,9 +237,14 @@ export async function previewInvoiceGeneration(
   if (!parsed.ok) {
     return { ok: false, error: parsed.error, status: 400 };
   }
+  const affiliate_ids = await limitAffiliateIds(parsed.value.affiliate_ids);
+  const scope = await resolvePartnerScope();
+  if (scope.mode === 'assigned' && !(affiliate_ids && affiliate_ids.length)) {
+    return { ok: true, value: [] };
+  }
   await hydrateLedgerFromDatabase();
   const store = getFinanceRuntimeStore();
-  return { ok: true, value: store.previewSettlement(parsed.value) };
+  return { ok: true, value: store.previewSettlement({ ...parsed.value, affiliate_ids: scope.mode === 'assigned' ? affiliate_ids : parsed.value.affiliate_ids }) };
 }
 
 export async function generateInvoices(
@@ -247,10 +262,18 @@ export async function generateInvoices(
   if (!parsed.ok) {
     return { ok: false, error: parsed.error, status: 400 };
   }
+  const affiliate_ids = await limitAffiliateIds(parsed.value.affiliate_ids);
+  const scope = await resolvePartnerScope();
   const ledger_source = await hydrateLedgerFromDatabase();
   await hydrateInvoicesFromDatabase();
+  if (scope.mode === 'assigned' && !(affiliate_ids && affiliate_ids.length)) {
+    return { ok: true, value: { created: [], skipped: [], previews: [], ledger_source } };
+  }
   const store = getFinanceRuntimeStore();
-  const result = store.generateInvoices(parsed.value as GenerateInvoicesInput, actorId);
+  const result = store.generateInvoices(
+    { ...parsed.value, affiliate_ids: scope.mode === 'assigned' ? affiliate_ids : parsed.value.affiliate_ids } as GenerateInvoicesInput,
+    actorId,
+  );
   if (!result.ok) {
     return { ok: false, error: result.error, status: 400 };
   }
@@ -385,9 +408,14 @@ export async function listPayments(options?: {
     >
   >
 > {
+  const gate = affiliateListGate(await resolvePartnerScope(), options?.affiliate_id);
+  if (gate.kind === 'empty') return { ok: true, value: [] };
   const store = getFinanceRuntimeStore();
-  const rows = store
-    .listInvoices({ affiliate_id: options?.affiliate_id })
+  const rows = retainAffiliateRows(
+    gate.kind === 'in' ? { mode: 'assigned', managerId: '', affiliateIds: gate.ids } : { mode: 'all' },
+    store.listInvoices({ affiliate_id: gate.kind === 'eq' ? gate.id : undefined }),
+    (row) => row.affiliate_id,
+  )
     .filter(
       (r) =>
         r.payment_status != null ||
@@ -407,6 +435,7 @@ export async function listPayments(options?: {
 export async function listPaymentHistoryForAffiliate(
   affiliateId: string,
 ): Promise<ServiceResult<PaymentHistoryRecord[]>> {
+  if (await affiliateIsHidden(affiliateId)) return { ok: true, value: [] };
   const store = getFinanceRuntimeStore();
   const rows = store
     .listPaymentHistory()

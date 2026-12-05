@@ -34,6 +34,7 @@ import {
   type TrackingReportSummary,
   type WhatsAppReportSummary,
 } from '@affluxa/shared';
+import { affiliateIsHidden, resolvePartnerScope, retainAffiliateRows } from '@/lib/affiliates/partner-scope';
 import { listRuntimeLeads, getPostbackLogs } from '@/lib/leads/lead-runtime-store';
 import { getFinanceRuntimeStore } from '@/lib/finance/runtime-store';
 import { getWhatsAppRuntimeStore } from '@/lib/whatsapp/runtime-store';
@@ -116,12 +117,20 @@ function businessDateRange(
 async function platformRotatorRollup(
   timezone: string,
   bounds: { start: string | null; end: string | null },
+  affiliateIds?: string[],
 ) {
   const { fromDate, toDate } = businessDateRange(bounds, timezone);
   const date = toDate ?? fromDate ?? businessDateForTimezone(new Date().toISOString(), timezone);
+  const allowed = affiliateIds ? new Set(affiliateIds) : null;
 
   if (hasServiceRoleConfigured()) {
-    const fromDb = await dbPlatformRotatorRollup({ start: bounds.start, end: bounds.end, fromDate, toDate });
+    const fromDb = await dbPlatformRotatorRollup({
+      start: bounds.start,
+      end: bounds.end,
+      fromDate,
+      toDate,
+      affiliateIds,
+    });
     if (fromDb) return { ...fromDb, business_date: date };
   }
 
@@ -130,11 +139,15 @@ async function platformRotatorRollup(
   let fallback_clicks = 0;
   for (const click of store.clicks) {
     if (!inBounds(click.created_at, bounds.start, bounds.end)) continue;
+    if (allowed && (!click.affiliate_id || !allowed.has(click.affiliate_id))) continue;
     total_clicks += 1;
     if (click.is_fallback) fallback_clicks += 1;
   }
   let total_accepted = 0;
   let total_sold = 0;
+  if (allowed) {
+    return { total_clicks, total_accepted, total_sold, fallback_clicks, business_date: date };
+  }
   if (fromDate && toDate && fromDate === toDate) {
     for (const rotator of store.rotators.values()) {
       const summary = store.analytics(rotator.id, fromDate);
@@ -166,22 +179,27 @@ export async function getAdminDashboardSummary(options?: {
   timezone?: string;
 }): Promise<ServiceResult<AdminDashboardSummary>> {
   await hydrateLeadsForAnalytics();
+  const scope = await resolvePartnerScope();
   const portal = getAffiliatePortalStore();
   const timezone = resolveReportingTimezone(
     options?.timezone ?? portal.timezone,
   );
   const period = resolvePeriod(options?.period);
   const bounds = periodBounds(period, timezone);
-  const leads = listRuntimeLeads();
+  const leads = retainAffiliateRows(scope, listRuntimeLeads(), (lead) => lead.affiliate_id);
   const financeStore = getFinanceRuntimeStore();
   const waStore = getWhatsAppRuntimeStore();
   const whatsapp = buildWhatsAppReport({
-    queue: [...waStore.queue.values()],
-    logs: waStore.logs,
+    queue: retainAffiliateRows(scope, [...waStore.queue.values()], (item) => item.affiliate_id),
+    logs: retainAffiliateRows(scope, waStore.logs, (log) => log.affiliate_id),
     period_start: bounds.start,
     period_end: bounds.end,
   });
-  const rotator = await platformRotatorRollup(timezone, bounds);
+  const rotator = await platformRotatorRollup(
+    timezone,
+    bounds,
+    scope.mode === 'assigned' ? scope.affiliateIds : undefined,
+  );
 
   const summary = buildAdminDashboard({
     period,
@@ -189,7 +207,7 @@ export async function getAdminDashboardSummary(options?: {
     currency: portal.currency,
     leads,
     rotator,
-    invoices: financeStore.listInvoices(),
+    invoices: retainAffiliateRows(scope, financeStore.listInvoices(), (invoice) => invoice.affiliate_id),
     whatsapp,
   });
 
@@ -209,6 +227,9 @@ export async function getAffiliateReport(input: {
 }): Promise<ServiceResult<ReturnType<typeof buildAffiliateAggregateReport>>> {
   if (!input.affiliate_id) {
     return { ok: false, error: 'affiliate_id is required.', status: 400 };
+  }
+  if (await affiliateIsHidden(input.affiliate_id)) {
+    return { ok: false, error: 'Affiliate not found.', status: 404 };
   }
   await hydrateLeadsForAnalytics();
   const portal = getAffiliatePortalStore();
@@ -232,12 +253,14 @@ export async function getTrackingAnalyticsReport(options?: {
   timezone?: string;
   period?: string | null;
 }): Promise<ServiceResult<TrackingReportSummary>> {
+  const scope = await resolvePartnerScope();
   const portal = getAffiliatePortalStore();
   const timezone = resolveReportingTimezone(
     options?.timezone ?? portal.timezone,
   );
   const period = resolvePeriod(options?.period);
   const bounds = periodBounds(period, timezone);
+  const affiliateIds = scope.mode === 'assigned' ? scope.affiliateIds : undefined;
   const rotatorStore = getRotatorMemoryStore();
   let rotatorAnalytics = null;
   if (options?.rotator_id) {
@@ -246,7 +269,7 @@ export async function getTrackingAnalyticsReport(options?: {
       businessDateForTimezone(new Date().toISOString(), timezone);
     rotatorAnalytics = rotatorStore.analytics(options.rotator_id, date);
   } else {
-    const rollup = await platformRotatorRollup(timezone, bounds);
+    const rollup = await platformRotatorRollup(timezone, bounds, affiliateIds);
     rotatorAnalytics = {
       rotator_id: 'platform',
       business_date: rollup.business_date,
@@ -263,7 +286,7 @@ export async function getTrackingAnalyticsReport(options?: {
     };
   }
 
-  const logs = getPostbackLogs().filter((log) =>
+  const logs = retainAffiliateRows(scope, getPostbackLogs(), (log) => log.affiliate_id).filter((log) =>
     inBounds(log.created_at, bounds.start, bounds.end),
   );
   const report = buildTrackingReport({
@@ -272,7 +295,7 @@ export async function getTrackingAnalyticsReport(options?: {
     period_end: bounds.end,
     postbackLogs: logs,
     rotatorAnalytics,
-    domainClicks: await domainClickBreakdown(bounds),
+    domainClicks: await domainClickBreakdown(bounds, affiliateIds),
   });
   return { ok: true, value: report };
 }
@@ -287,12 +310,13 @@ export async function getWhatsAppAnalyticsReport(options?: {
   );
   const period = resolvePeriod(options?.period);
   const bounds = periodBounds(period, timezone);
+  const scope = await resolvePartnerScope();
   const store = getWhatsAppRuntimeStore();
   return {
     ok: true,
     value: buildWhatsAppReport({
-      queue: [...store.queue.values()],
-      logs: store.logs,
+      queue: retainAffiliateRows(scope, [...store.queue.values()], (item) => item.affiliate_id),
+      logs: retainAffiliateRows(scope, store.logs, (log) => log.affiliate_id),
       period_start: bounds.start,
       period_end: bounds.end,
     }),
@@ -303,6 +327,7 @@ export async function getFinanceAnalyticsReport(options?: {
   period?: string | null;
   timezone?: string;
 }): Promise<ServiceResult<FinanceReportSummary>> {
+  const scope = await resolvePartnerScope();
   const store = getFinanceRuntimeStore();
   const portal = getAffiliatePortalStore();
   const timezone = resolveReportingTimezone(
@@ -313,7 +338,7 @@ export async function getFinanceAnalyticsReport(options?: {
   return {
     ok: true,
     value: buildFinanceReport({
-      invoices: store.listInvoices(),
+      invoices: retainAffiliateRows(scope, store.listInvoices(), (invoice) => invoice.affiliate_id),
       timezone,
       currency: store.currency || portal.currency,
       period_start: bounds.start,

@@ -736,19 +736,30 @@ export async function dbPlatformRotatorRollup(input: {
   end: string | null;
   fromDate: string | null;
   toDate: string | null;
+  affiliateIds?: string[];
 }): Promise<ClickRollup | null> {
   try {
+    if (input.affiliateIds && input.affiliateIds.length === 0) {
+      return { total_clicks: 0, fallback_clicks: 0, total_accepted: 0, total_sold: 0 };
+    }
     const supabase = client();
-    const clicks = await withCreatedAt(
-      supabase.from('rotator_clicks').select('id', { count: 'exact', head: true }),
-      input.start,
-      input.end,
-    );
-    const fallback = await withCreatedAt(
-      supabase.from('rotator_clicks').select('id', { count: 'exact', head: true }).eq('is_fallback', true),
-      input.start,
-      input.end,
-    );
+    let clicksQuery = supabase.from('rotator_clicks').select('id', { count: 'exact', head: true });
+    let fallbackQuery = supabase.from('rotator_clicks').select('id', { count: 'exact', head: true }).eq('is_fallback', true);
+    if (input.affiliateIds) {
+      clicksQuery = clicksQuery.in('affiliate_id', input.affiliateIds);
+      fallbackQuery = fallbackQuery.in('affiliate_id', input.affiliateIds);
+    }
+    const clicks = await withCreatedAt(clicksQuery, input.start, input.end);
+    const fallback = await withCreatedAt(fallbackQuery, input.start, input.end);
+    if (input.affiliateIds) {
+      if (clicks.error && fallback.error) return null;
+      return {
+        total_clicks: clicks.count ?? 0,
+        fallback_clicks: fallback.count ?? 0,
+        total_accepted: 0,
+        total_sold: 0,
+      };
+    }
     const stats = await withBusinessDates(
       supabase.from('rotator_daily_stats').select('click_count, fallback_click_count, accepted_count, sold_count'),
       input.fromDate,

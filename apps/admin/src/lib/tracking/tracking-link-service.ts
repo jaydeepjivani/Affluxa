@@ -1,4 +1,5 @@
 import { buildTrackingLink } from '@affluxa/shared';
+import { affiliateIsHidden, affiliateListGate, assertAffiliateVisible, resolvePartnerScope } from '@/lib/affiliates/partner-scope';
 import { lookupLockedTrackingBase } from '@/lib/tracking-domains/domain-service';
 import { createClient } from '@/lib/supabase/server';
 import { getTrackingLinkStore } from '@/lib/leads/lead-runtime-store';
@@ -48,18 +49,26 @@ export async function listTrackingLinks(options?: {
   if (options?.campaign_id && !UUID_RE.test(options.campaign_id)) {
     return { ok: false, error: 'campaign_id must be a valid UUID.', status: 400 };
   }
+  const gate = affiliateListGate(await resolvePartnerScope(), options?.affiliate_id);
+  if (gate.kind === 'empty') return { ok: true, value: [] };
+  const affiliateFilter = gate.kind === 'eq' ? gate.id : undefined;
   if (hasServiceRoleConfigured()) {
     const fromDb = await dbListTrackingLinks({
-      affiliate_id: options?.affiliate_id,
+      affiliate_id: affiliateFilter,
       campaign_id: options?.campaign_id,
     });
-    if (fromDb) return { ok: true, value: fromDb };
+    if (fromDb) {
+      const rows = gate.kind === 'in' ? fromDb.filter((row) => gate.ids.includes(row.affiliate_id)) : fromDb;
+      return { ok: true, value: rows };
+    }
   }
   let rows = [...getTrackingLinkStore()].sort(
     (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at),
   );
-  if (options?.affiliate_id) {
-    rows = rows.filter((row) => row.affiliate_id === options.affiliate_id);
+  if (gate.kind === 'eq') {
+    rows = rows.filter((row) => row.affiliate_id === gate.id);
+  } else if (gate.kind === 'in') {
+    rows = rows.filter((row) => gate.ids.includes(row.affiliate_id));
   }
   if (options?.campaign_id) {
     rows = rows.filter((row) => row.campaign_id === options.campaign_id);
@@ -76,6 +85,8 @@ export async function generateTrackingLink(
   }
   const data = input as Record<string, unknown>;
   const affiliate_id = String(data.affiliate_id ?? '').trim();
+  const hidden = await assertAffiliateVisible(affiliate_id);
+  if (hidden) return { ok: false, error: hidden, status: 404 };
   const campaign_id = String(data.campaign_id ?? '').trim();
   const lockedBase = await lookupLockedTrackingBase(campaign_id);
   const base_url = lockedBase ?? String(data.base_url ?? '').trim();

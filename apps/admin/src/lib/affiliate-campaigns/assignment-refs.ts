@@ -1,3 +1,4 @@
+import { affiliateListGate, resolvePartnerScope } from '@/lib/affiliates/partner-scope';
 import { listCampaigns } from '@/lib/campaigns/campaign-service';
 import { createClient } from '@/lib/supabase/server';
 import type { AffiliateRef, CampaignRef } from './assignment-view';
@@ -39,9 +40,13 @@ export async function loadMissingCampaignRefs(known: CampaignRef[], ids: string[
  * the same queries /assignments/new has always used to fill its pickers.
  */
 export async function loadAssignmentRefs(): Promise<{ affiliates: AffiliateRef[]; campaigns: CampaignsResult }> {
+  const gate = affiliateListGate(await resolvePartnerScope());
   const supabase = await createClient();
+  let affiliateQuery = supabase.from('affiliate_companies').select('id, name, status').order('name', { ascending: true });
+  if (gate.kind === 'eq') affiliateQuery = affiliateQuery.eq('id', gate.id);
+  if (gate.kind === 'in') affiliateQuery = affiliateQuery.in('id', gate.ids);
   const [{ data: affiliates }, campaigns] = await Promise.all([
-    supabase.from('affiliate_companies').select('id, name, status').order('name', { ascending: true }),
+    gate.kind === 'empty' ? Promise.resolve({ data: [] }) : affiliateQuery,
     listCampaigns({ pageSize: '100' }),
   ]);
   return {

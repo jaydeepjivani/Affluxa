@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { managerOptionLabel } from '@affluxa/shared';
 import { requirePermission } from '@/lib/auth/authorize';
+import { listManagerOptions } from '@/lib/affiliates/affiliate-service';
 import { loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { AffiliateForm } from '@/components/affiliate-form';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
@@ -40,13 +42,23 @@ export default async function NewAffiliatePage({
     redirect('/login?error=forbidden');
   }
 
-  const [params, locale] = await Promise.all([searchParams, loadAdminLocale()]);
+  const lockManager = profile.role === 'employee';
+  const [params, locale, managers] = await Promise.all([
+    searchParams,
+    loadAdminLocale(),
+    lockManager ? Promise.resolve([]) : listManagerOptions(),
+  ]);
 
   return (
     <NewAffiliateScreen
       user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role, grants: profile.grants }}
       brand={locale.brand}
       error={params.error}
+      lockManager={lockManager}
+      managers={managers.map((option) => ({
+        id: option.id,
+        label: managerOptionLabel(option.company_name, option.display_name),
+      }))}
     />
   );
 }
@@ -55,10 +67,14 @@ export function NewAffiliateScreen({
   user,
   brand,
   error,
+  managers = [],
+  lockManager = false,
 }: {
   user: { name: string; detail?: string; grants?: readonly string[] };
   brand: string;
   error?: string;
+  managers?: ReadonlyArray<{ id: string; label: string }>;
+  lockManager?: boolean;
 }) {
   return (
     <ClearAdminShell
@@ -82,7 +98,13 @@ export function NewAffiliateScreen({
           </div>
         ) : null}
         <div className={styles.split}>
-          <AffiliateForm action={createAffiliateAction} submitLabel="Create affiliate" cancelHref="/affiliates" />
+          <AffiliateForm
+            action={createAffiliateAction}
+            submitLabel="Create affiliate"
+            cancelHref="/affiliates"
+            managers={lockManager ? undefined : managers}
+            lockManager={lockManager}
+          />
           <section className={styles.card} aria-labelledby="aff-next-title">
             <h2 className={styles.cardTitle} id="aff-next-title">
               After you create it

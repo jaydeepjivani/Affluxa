@@ -7,6 +7,16 @@ import {
 } from '@affluxa/shared';
 import { createClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@/lib/supabase/service';
+import { resolvePartnerScope } from './partner-scope';
+
+const COMPANY_COLS =
+  'id, name, legal_name, company_email, company_address, primary_contact_name, status, external_affiliate_id, manager_id, created_at, updated_at';
+
+export type ManagerOption = {
+  id: string;
+  company_name: string;
+  display_name: string;
+};
 
 type ServiceResult<T> =
   | { ok: true; value: T }
@@ -95,10 +105,13 @@ async function loadUsersForAffiliates(
   return map;
 }
 
+type ManagerName = { company_name: string | null; display_name: string | null };
+
 function mergeAdminRecord(
   row: Record<string, unknown>,
   notes: string,
   users: AffiliateUserSummary[] = [],
+  manager?: ManagerName | null,
 ): AffiliateAdminRecord {
   return {
     id: String(row.id),
@@ -109,6 +122,9 @@ function mergeAdminRecord(
     primary_contact_name: (row.primary_contact_name as string | null) ?? null,
     status: row.status as AffiliateAdminRecord['status'],
     external_affiliate_id: (row.external_affiliate_id as string | null) ?? null,
+    manager_id: (row.manager_id as string | null) ?? null,
+    manager_dba: manager?.company_name?.trim() || null,
+    manager_display_name: manager?.display_name?.trim() || null,
     internal_notes: notes,
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),
@@ -116,18 +132,91 @@ function mergeAdminRecord(
   };
 }
 
+async function loadManagerNames(ids: string[]): Promise<Map<string, ManagerName>> {
+  const map = new Map<string, ManagerName>();
+  const unique = [...new Set(ids.filter(Boolean))];
+  if (unique.length === 0) return map;
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from('profiles')
+    .select('id, company_name, display_name')
+    .in('id', unique);
+  for (const row of data ?? []) {
+    map.set(String(row.id), {
+      company_name: (row.company_name as string | null) ?? null,
+      display_name: (row.display_name as string | null) ?? null,
+    });
+  }
+  return map;
+}
+
+async function assertActiveEmployee(id: string): Promise<boolean> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from('profiles')
+    .select('id')
+    .eq('id', id)
+    .eq('role', 'employee')
+    .eq('is_active', true)
+    .is('deleted_at', null)
+    .maybeSingle();
+  return Boolean(data);
+}
+
+/** Active employees for the manager dropdown, ordered by company name (DBA). */
+export async function listManagerOptions(includeId?: string | null): Promise<ManagerOption[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, company_name, display_name, email')
+    .eq('role', 'employee')
+    .eq('is_active', true)
+    .is('deleted_at', null);
+  if (error) return [];
+  const options: ManagerOption[] = (data ?? []).map((row) => ({
+    id: String(row.id),
+    company_name: String(row.company_name ?? '').trim() || String(row.display_name ?? row.email ?? 'Employee'),
+    display_name: String(row.display_name ?? row.email ?? '').trim(),
+  }));
+  if (includeId && !options.some((option) => option.id === includeId)) {
+    const names = await loadManagerNames([includeId]);
+    const current = names.get(includeId);
+    if (current) {
+      options.push({
+        id: includeId,
+        company_name: current.company_name?.trim() || current.display_name?.trim() || 'Employee',
+        display_name: current.display_name?.trim() || '',
+      });
+    }
+  }
+  options.sort((a, b) => a.company_name.localeCompare(b.company_name) || a.display_name.localeCompare(b.display_name));
+  return options;
+}
+
 export async function listAffiliates(options?: {
   status?: string;
   q?: string;
+  /** Employee profile id, or `none` for partners with no manager. Ignored for employees. */
+  manager?: string;
 }): Promise<ServiceResult<AffiliateAdminRecord[]>> {
+  const scope = await resolvePartnerScope();
   const supabase = await createClient();
   let query = supabase
     .from('affiliate_companies')
-    .select(
-      'id, name, legal_name, company_email, company_address, primary_contact_name, status, external_affiliate_id, created_at, updated_at',
-    )
+    .select(COMPANY_COLS)
     .is('deleted_at', null)
     .order('created_at', { ascending: false });
+
+  if (scope.mode === 'assigned') {
+    query = query.eq('manager_id', scope.managerId);
+  } else if (options?.manager === 'none') {
+    query = query.is('manager_id', null);
+  } else if (options?.manager) {
+    if (!isUuid(options.manager)) {
+      return { ok: false, error: 'manager filter is invalid.', status: 400 };
+    }
+    query = query.eq('manager_id', options.manager);
+  }
 
   if (options?.status) {
     if (!['active', 'suspended', 'inactive'].includes(options.status)) {
@@ -151,9 +240,11 @@ export async function listAffiliates(options?: {
   }
 
   const ids = (data ?? []).map((row) => row.id as string);
-  const [notes, users] = await Promise.all([
+  const managerIds = (data ?? []).map((row) => row.manager_id as string | null).filter((id): id is string => Boolean(id));
+  const [notes, users, managers] = await Promise.all([
     loadNotesMap(ids),
     loadUsersForAffiliates(ids),
+    loadManagerNames(managerIds),
   ]);
 
   return {
@@ -163,6 +254,7 @@ export async function listAffiliates(options?: {
         row as Record<string, unknown>,
         notes.get(row.id) ?? '',
         users.get(row.id) ?? [],
+        row.manager_id ? managers.get(String(row.manager_id)) : null,
       ),
     ),
   };
@@ -174,15 +266,17 @@ export async function getAffiliate(
   if (!isUuid(id)) {
     return { ok: false, error: 'Affiliate not found.', status: 404 };
   }
+  const scope = await resolvePartnerScope();
   const supabase = await createClient();
-  const { data, error } = await supabase
+  let query = supabase
     .from('affiliate_companies')
-    .select(
-      'id, name, legal_name, company_email, company_address, primary_contact_name, status, external_affiliate_id, created_at, updated_at',
-    )
+    .select(COMPANY_COLS)
     .eq('id', id)
-    .is('deleted_at', null)
-    .maybeSingle();
+    .is('deleted_at', null);
+  if (scope.mode === 'assigned') {
+    query = query.eq('manager_id', scope.managerId);
+  }
+  const { data, error } = await query.maybeSingle();
 
   if (error) {
     return { ok: false, error: 'Failed to load affiliate.', status: 500 };
@@ -191,9 +285,10 @@ export async function getAffiliate(
     return { ok: false, error: 'Affiliate not found.', status: 404 };
   }
 
-  const [notes, users] = await Promise.all([
+  const [notes, users, managers] = await Promise.all([
     loadNotesMap([id]),
     loadUsersForAffiliates([id]),
+    data.manager_id ? loadManagerNames([String(data.manager_id)]) : Promise.resolve(new Map()),
   ]);
 
   return {
@@ -202,6 +297,7 @@ export async function getAffiliate(
       data as Record<string, unknown>,
       notes.get(id) ?? '',
       users.get(id) ?? [],
+      data.manager_id ? managers.get(String(data.manager_id)) : null,
     ),
   };
 }
@@ -215,14 +311,20 @@ export async function createAffiliate(
     return { ok: false, error: parsed.error, status: 400 };
   }
 
+  const scope = await resolvePartnerScope();
+  let manager_id = parsed.value.manager_id;
+  if (scope.mode === 'assigned') {
+    manager_id = scope.managerId;
+  } else if (manager_id && !(await assertActiveEmployee(manager_id))) {
+    return { ok: false, error: 'Manager must be an active employee.', status: 400 };
+  }
+
   const supabase = await createClient();
-  const { internal_notes, ...company } = parsed.value;
+  const { internal_notes, manager_id: _ignored, ...company } = parsed.value;
   const { data, error } = await supabase
     .from('affiliate_companies')
-    .insert(company)
-    .select(
-      'id, name, legal_name, company_email, company_address, primary_contact_name, status, external_affiliate_id, created_at, updated_at',
-    )
+    .insert({ ...company, manager_id })
+    .select(COMPANY_COLS)
     .maybeSingle();
 
   if (error || !data) {
@@ -266,16 +368,26 @@ export async function updateAffiliate(
     return { ok: false, error: parsed.error, status: 400 };
   }
 
+  const scope = await resolvePartnerScope();
+  if (scope.mode === 'assigned') {
+    const existing = await getAffiliate(id);
+    if (!existing.ok) return existing;
+  }
+
+  let manager_id = parsed.value.manager_id;
+  if (scope.mode === 'all') {
+    if (manager_id && !(await assertActiveEmployee(manager_id))) {
+      return { ok: false, error: 'Manager must be an active employee.', status: 400 };
+    }
+  }
+
   const supabase = await createClient();
-  const { internal_notes, ...company } = parsed.value;
-  const { data, error } = await supabase
-    .from('affiliate_companies')
-    .update(company)
-    .eq('id', id)
-    .select(
-      'id, name, legal_name, company_email, company_address, primary_contact_name, status, external_affiliate_id, created_at, updated_at',
-    )
-    .maybeSingle();
+  const { internal_notes, manager_id: _ignored, ...company } = parsed.value;
+  let update = supabase.from('affiliate_companies').update(scope.mode === 'all' ? { ...company, manager_id } : company).eq('id', id);
+  if (scope.mode === 'assigned') {
+    update = update.eq('manager_id', scope.managerId);
+  }
+  const { data, error } = await update.select(COMPANY_COLS).maybeSingle();
 
   if (error) {
     const duplicate = error.code === '23505';

@@ -4,7 +4,7 @@ import { SearchSelect } from '@affluxa/ui';
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useFormStatus } from 'react-dom';
-import type { AffiliateAdminRecord } from '@affluxa/shared';
+import { managerOptionLabel, type AffiliateAdminRecord } from '@affluxa/shared';
 import styles from '@/app/clear-ui.module.css';
 import { keepControlledValues } from '@/lib/forms/keep-controlled-values';
 
@@ -16,6 +16,7 @@ type Values = {
   primary_contact_name: string;
   external_affiliate_id: string;
   status: string;
+  manager_id: string;
   internal_notes: string;
 };
 
@@ -28,6 +29,7 @@ function initialValues(affiliate?: AffiliateAdminRecord): Values {
     primary_contact_name: affiliate?.primary_contact_name ?? '',
     external_affiliate_id: affiliate?.external_affiliate_id ?? '',
     status: affiliate?.status ?? 'active',
+    manager_id: affiliate?.manager_id ?? '',
     internal_notes: affiliate?.internal_notes ?? '',
   };
 }
@@ -65,6 +67,8 @@ export function AffiliateForm({
   submitLabel,
   cancelHref,
   footerNote,
+  managers,
+  lockManager,
 }: {
   action: (formData: FormData) => Promise<void>;
   affiliate?: AffiliateAdminRecord;
@@ -72,6 +76,10 @@ export function AffiliateForm({
   /** New-affiliate form: a Cancel link instead of Discard. */
   cancelHref?: string;
   footerNote?: ReactNode;
+  /** Active employees. Admin and super admin pick one as this partner's manager. */
+  managers?: ReadonlyArray<{ id: string; label: string }>;
+  /** Employees keep themselves as manager and cannot reassign the partner. */
+  lockManager?: boolean;
 }) {
   const [saved] = useState(() => initialValues(affiliate));
   const [values, setValues] = useState(saved);
@@ -135,6 +143,31 @@ export function AffiliateForm({
             <option value="inactive">Inactive</option>
           </SearchSelect>
         </label>
+        {lockManager ? (
+          <label className={styles.field} htmlFor="aff-manager-locked">
+            Manager
+            <input
+              id="aff-manager-locked"
+              className={styles.input}
+              readOnly
+              value={affiliate ? managerOptionLabel(affiliate.manager_dba, affiliate.manager_display_name) : 'Assigned to you'}
+            />
+            <span className={styles.fieldHint}>Partners you create stay assigned to your account.</span>
+          </label>
+        ) : managers ? (
+          <label className={styles.field} htmlFor="aff-manager_id">
+            Manager
+            <SearchSelect {...bind('manager_id')} className={styles.input}>
+              <option value="">Unassigned</option>
+              {managers.map((manager) => (
+                <option key={manager.id} value={manager.id}>
+                  {manager.label}
+                </option>
+              ))}
+            </SearchSelect>
+            <span className={styles.fieldHint}>Employee DBA. That person sees only these partners.</span>
+          </label>
+        ) : null}
         <label className={`${styles.field} ${styles.span2}`} htmlFor="aff-internal_notes">
           <span className={styles.fieldLabel}>
             Internal notes (admin only)

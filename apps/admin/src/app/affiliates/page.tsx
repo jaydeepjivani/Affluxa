@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { buildTableHref, PaginationBar, SearchSelect } from '@affluxa/ui';
+import { managerOptionLabel } from '@affluxa/shared';
 import { requirePermission } from '@/lib/auth/authorize';
-import { listAffiliates } from '@/lib/affiliates/affiliate-service';
+import { listAffiliates, listManagerOptions } from '@/lib/affiliates/affiliate-service';
 import { formatAffiliateDate, loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { paginateRows, tableHrefFactory } from '@/lib/table-query';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
@@ -12,9 +13,23 @@ import styles from '../clear-ui.module.css';
 type SearchParams = Promise<{
   q?: string;
   status?: string;
+  manager?: string;
+  sort?: string;
   page?: string;
   pageSize?: string;
 }>;
+
+type ManagerChoice = { id: string; label: string };
+
+function byManager<T extends { name: string; manager_dba: string | null }>(rows: T[], sort?: string): T[] {
+  if (sort !== 'manager' && sort !== '-manager') return rows;
+  const dir = sort === 'manager' ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    const cmp = (a.manager_dba ?? '').localeCompare(b.manager_dba ?? '', undefined, { sensitivity: 'base' });
+    if (cmp) return cmp * dir;
+    return a.name.localeCompare(b.name) * dir;
+  });
+}
 
 const STATUS_TABS = [
   { value: '', label: 'All' },
@@ -42,12 +57,15 @@ export default async function AffiliatesPage({
   }
 
   const params = await searchParams;
+  const showManagerFilter = profile.role === 'admin' || profile.role === 'super_admin';
+  const manager = showManagerFilter ? params.manager : undefined;
   // Rows use the same filtered query as before; the unfiltered-by-status query
   // only feeds the counts on the status tabs.
-  const [result, allStatuses, locale] = await Promise.all([
-    listAffiliates({ q: params.q, status: params.status }),
-    params.status ? listAffiliates({ q: params.q }) : Promise.resolve(null),
+  const [result, allStatuses, locale, managerOptions] = await Promise.all([
+    listAffiliates({ q: params.q, status: params.status, manager }),
+    params.status ? listAffiliates({ q: params.q, manager }) : Promise.resolve(null),
     loadAdminLocale(),
+    showManagerFilter ? listManagerOptions() : Promise.resolve([]),
   ]);
   return (
     <AffiliatesListScreen
@@ -57,6 +75,11 @@ export default async function AffiliatesPage({
       params={params}
       result={result}
       allStatuses={allStatuses}
+      showManagerFilter={showManagerFilter}
+      managers={managerOptions.map((option) => ({
+        id: option.id,
+        label: managerOptionLabel(option.company_name, option.display_name),
+      }))}
     />
   );
 }
@@ -70,20 +93,27 @@ export function AffiliatesListScreen({
   params,
   result,
   allStatuses,
+  showManagerFilter = false,
+  managers = [],
 }: {
   user: { name: string; detail?: string; grants?: readonly string[] };
   brand: string;
   timezone: string;
-  params: { q?: string; status?: string; page?: string; pageSize?: string };
+  params: { q?: string; status?: string; manager?: string; sort?: string; page?: string; pageSize?: string };
   result: ListResult;
   allStatuses: ListResult | null;
+  showManagerFilter?: boolean;
+  managers?: ManagerChoice[];
 }) {
+  const sorted = result.ok ? byManager(result.value, params.sort) : [];
   const page = result.ok
-    ? paginateRows(result.value, { page: params.page, pageSize: params.pageSize })
+    ? paginateRows(sorted, { page: params.page, pageSize: params.pageSize })
     : null;
   const query = {
     q: params.q,
     status: params.status,
+    manager: params.manager,
+    sort: params.sort,
     pageSize: params.pageSize,
   };
   const countSource = allStatuses ?? result;
@@ -95,7 +125,7 @@ export function AffiliatesListScreen({
         inactive: countSource.value.filter((row) => row.status === 'inactive').length,
       }
     : null;
-  const filtered = Boolean(params.q?.trim() || params.status);
+  const filtered = Boolean(params.q?.trim() || params.status || params.manager);
   const rows =
     page?.items.map((row) => ({ ...row, createdLabel: formatAffiliateDate(row.created_at, timezone) })) ?? [];
   const currentStatus = params.status ?? '';
@@ -127,7 +157,7 @@ export function AffiliatesListScreen({
                 <Link
                   key={tab.value || 'all'}
                   className={styles.tab}
-                  href={buildTableHref('/affiliates', { q: params.q, pageSize: params.pageSize }, { status: tab.value || undefined })}
+                  href={buildTableHref('/affiliates', { q: params.q, pageSize: params.pageSize, manager: params.manager, sort: params.sort }, { status: tab.value || undefined })}
                   aria-current={currentStatus === tab.value ? 'page' : undefined}
                 >
                   {tab.label}
@@ -139,10 +169,25 @@ export function AffiliatesListScreen({
               {params.status && ['active', 'suspended', 'inactive'].includes(params.status) ? (
                 <input type="hidden" name="status" value={params.status} />
               ) : null}
+              {params.sort ? <input type="hidden" name="sort" value={params.sort} /> : null}
               <label className={styles.searchBox}>
                 <span>Search</span>
                 <input type="search" name="q" defaultValue={params.q ?? ''} placeholder="Name, email, external ID" />
               </label>
+              {showManagerFilter ? (
+                <label>
+                  <span className="afx-visually-hidden">Manager</span>
+                  <SearchSelect name="manager" defaultValue={params.manager ?? ''} className={styles.pageSize}>
+                    <option value="">All managers</option>
+                    <option value="none">Unassigned</option>
+                    {managers.map((manager) => (
+                      <option key={manager.id} value={manager.id}>
+                        {manager.label}
+                      </option>
+                    ))}
+                  </SearchSelect>
+                </label>
+              ) : null}
               <label>
                 <span className="afx-visually-hidden">Rows per page</span>
                 <SearchSelect name="pageSize" defaultValue={String(page?.pageSize ?? 25)} className={styles.pageSize}>
@@ -184,7 +229,14 @@ export function AffiliatesListScreen({
             )
           ) : (
             <>
-              <AffiliatesTable rows={rows} />
+              <AffiliatesTable
+                rows={rows}
+                managerSortHref={buildTableHref(
+                  '/affiliates',
+                  { q: params.q, status: params.status, manager: params.manager, pageSize: params.pageSize },
+                  { sort: params.sort === 'manager' ? '-manager' : 'manager' },
+                )}
+              />
               <div className={styles.pagination}>
                 <PaginationBar
                   page={page.page}

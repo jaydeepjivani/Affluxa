@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  managerOptionLabel,
   sanitizeAffiliateSearch,
   toAffiliateSafeCompany,
   validateAffiliateInvite,
@@ -47,6 +48,22 @@ describe('affiliate validation', () => {
     });
     expect(safe).toEqual({ id: '1', name: 'Acme' });
     expect('internal_notes' in safe).toBe(false);
+  });
+
+  it('accepts a manager id and rejects a non-uuid', () => {
+    const ok = validateAffiliateWrite({ name: 'Acme', status: 'active', manager_id: '11111111-1111-4111-8111-111111111111' });
+    expect(ok.ok).toBe(true);
+    if (ok.ok) expect(ok.value.manager_id).toBe('11111111-1111-4111-8111-111111111111');
+    expect(validateAffiliateWrite({ name: 'Acme', status: 'active', manager_id: 'nope' }).ok).toBe(false);
+    const cleared = validateAffiliateWrite({ name: 'Acme', status: 'active', manager_id: '  ' });
+    expect(cleared.ok).toBe(true);
+    if (cleared.ok) expect(cleared.value.manager_id).toBeNull();
+  });
+
+  it('labels a manager by DBA and adds the person name when it differs', () => {
+    expect(managerOptionLabel('North Desk', 'Ada')).toBe('North Desk · Ada');
+    expect(managerOptionLabel('North Desk', 'north desk')).toBe('North Desk');
+    expect(managerOptionLabel('', 'Ada')).toBe('Ada');
   });
 
   it('sanitizes PostgREST filter metacharacters from search input', () => {

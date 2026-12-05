@@ -7,6 +7,7 @@ import {
   type PostbackLog,
   type PostbackMacroContext,
 } from '@affluxa/shared';
+import { affiliateIsHidden, affiliateListGate, assertAffiliateVisible, resolvePartnerScope } from '@/lib/affiliates/partner-scope';
 import { createClient } from '@/lib/supabase/server';
 import {
   getPostbackConfigStore,
@@ -78,21 +79,24 @@ export async function listPostbackConfigs(options?: {
   if (options?.affiliate_id && !UUID_RE.test(options.affiliate_id)) {
     return { ok: false, error: 'affiliate_id must be a valid UUID.', status: 400 };
   }
+  const gate = affiliateListGate(await resolvePartnerScope(), options?.affiliate_id);
+  if (gate.kind === 'empty') return { ok: true, value: [] };
+  const affiliateFilter = gate.kind === 'eq' ? gate.id : undefined;
   if (hasServiceRoleConfigured()) {
     const fromDb = await dbListPostbackConfigs({
-      affiliate_id: options?.affiliate_id,
+      affiliate_id: affiliateFilter,
     });
     if (fromDb) {
+      const rows = gate.kind === 'in' ? fromDb.filter((row) => gate.ids.includes(row.affiliate_id)) : fromDb;
       return {
         ok: true,
-        value: fromDb.map(toPublic).sort((a, b) => a.name.localeCompare(b.name)),
+        value: rows.map(toPublic).sort((a, b) => a.name.localeCompare(b.name)),
       };
     }
   }
   let rows = [...getPostbackConfigStore().values()];
-  if (options?.affiliate_id) {
-    rows = rows.filter((row) => row.affiliate_id === options.affiliate_id);
-  }
+  if (gate.kind === 'eq') rows = rows.filter((row) => row.affiliate_id === gate.id);
+  else if (gate.kind === 'in') rows = rows.filter((row) => gate.ids.includes(row.affiliate_id));
   return {
     ok: true,
     value: rows.map(toPublic).sort((a, b) => a.name.localeCompare(b.name)),
@@ -105,6 +109,8 @@ export async function createPostbackConfig(
 ): Promise<ServiceResult<PostbackConfig>> {
   const parsed = validatePostbackConfigWrite(input);
   if (!parsed.ok) return { ok: false, error: parsed.error, status: 400 };
+  const hidden = await assertAffiliateVisible(parsed.value.affiliate_id);
+  if (hidden) return { ok: false, error: hidden, status: 404 };
 
   const now = new Date().toISOString();
   const record: StoredPostback = {
@@ -147,7 +153,7 @@ export async function updatePostbackConfig(
     return { ok: false, error: 'Postback not found.', status: 404 };
   }
   const current = await resolveConfig(id);
-  if (!current) {
+  if (!current || (await affiliateIsHidden(current.affiliate_id))) {
     return { ok: false, error: 'Postback not found.', status: 404 };
   }
 
@@ -204,21 +210,26 @@ export async function listPostbackLogs(options?: {
   if (options?.postback_config_id && !UUID_RE.test(options.postback_config_id)) {
     return { ok: false, error: 'postback_config_id must be a valid UUID.', status: 400 };
   }
+  const gate = affiliateListGate(await resolvePartnerScope(), options?.affiliate_id);
+  if (gate.kind === 'empty') return { ok: true, value: [] };
+  const affiliateFilter = gate.kind === 'eq' ? gate.id : undefined;
   if (hasServiceRoleConfigured()) {
     const fromDb = await dbListPostbackLogs({
-      affiliate_id: options?.affiliate_id,
+      affiliate_id: affiliateFilter,
       postback_config_id: options?.postback_config_id,
       outcome: options?.outcome,
       q: options?.q,
     });
-    if (fromDb) return { ok: true, value: fromDb };
+    if (fromDb) {
+      const rows = gate.kind === 'in' ? fromDb.filter((row) => gate.ids.includes(row.affiliate_id)) : fromDb;
+      return { ok: true, value: rows };
+    }
   }
   let rows = [...getPostbackLogs()].sort(
     (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at),
   );
-  if (options?.affiliate_id) {
-    rows = rows.filter((row) => row.affiliate_id === options.affiliate_id);
-  }
+  if (gate.kind === 'eq') rows = rows.filter((row) => row.affiliate_id === gate.id);
+  else if (gate.kind === 'in') rows = rows.filter((row) => gate.ids.includes(row.affiliate_id));
   if (options?.postback_config_id) {
     rows = rows.filter((row) => row.postback_config_id === options.postback_config_id);
   }

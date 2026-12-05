@@ -53,15 +53,18 @@ function mapInvoice(row: Record<string, unknown>): InvoiceRecord {
 
 export async function dbListInvoices(filter?: {
   affiliate_id?: string;
+  affiliate_ids?: string[];
   period_start?: string;
   period_end?: string;
   invoice_status?: string;
 }): Promise<InvoiceRecord[] | null> {
   try {
+    if (filter?.affiliate_ids && filter.affiliate_ids.length === 0) return [];
     let query = client().from('affiliate_invoices').select('*').is('deleted_at', null).order('created_at', {
       ascending: false,
     });
     if (filter?.affiliate_id) query = query.eq('affiliate_id', filter.affiliate_id);
+    else if (filter?.affiliate_ids?.length) query = query.in('affiliate_id', filter.affiliate_ids);
     if (filter?.period_start) query = query.eq('period_start', filter.period_start);
     if (filter?.period_end) query = query.eq('period_end', filter.period_end);
     if (filter?.invoice_status) {

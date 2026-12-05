@@ -10,8 +10,9 @@ function inBounds(createdAt: string, start: string | null, end: string | null): 
   return true;
 }
 
-async function rowsFromDatabase(filter: { affiliateId?: string; start: string | null; end: string | null }): Promise<DomainClickRow[] | null> {
+async function rowsFromDatabase(filter: { affiliateId?: string; affiliateIds?: string[]; start: string | null; end: string | null }): Promise<DomainClickRow[] | null> {
   if (!hasServiceRoleConfigured()) return null;
+  if (filter.affiliateIds && filter.affiliateIds.length === 0) return [];
   try {
     const supabase = createServiceClient();
     let query = supabase
@@ -19,6 +20,7 @@ async function rowsFromDatabase(filter: { affiliateId?: string; start: string | 
       .select('tracking_domain_id, tracking_hostname, affiliate_id, campaign_id, created_at')
       .not('tracking_domain_id', 'is', null);
     if (filter.affiliateId) query = query.eq('affiliate_id', filter.affiliateId);
+    else if (filter.affiliateIds?.length) query = query.in('affiliate_id', filter.affiliateIds);
     if (filter.start) query = query.gte('created_at', filter.start);
     if (filter.end) query = query.lt('created_at', filter.end);
     const { data, error } = await query;
@@ -34,11 +36,13 @@ async function rowsFromDatabase(filter: { affiliateId?: string; start: string | 
   }
 }
 
-function rowsFromMemory(filter: { affiliateId?: string; start: string | null; end: string | null }): DomainClickRow[] {
+function rowsFromMemory(filter: { affiliateId?: string; affiliateIds?: string[]; start: string | null; end: string | null }): DomainClickRow[] {
+  const allowed = filter.affiliateIds ? new Set(filter.affiliateIds) : null;
   return getRotatorMemoryStore()
     .clicks.filter((click) => inBounds(click.created_at, filter.start, filter.end))
     .filter((click) => Boolean(click.tracking_domain_id))
     .filter((click) => (filter.affiliateId ? click.affiliate_id === filter.affiliateId : true))
+    .filter((click) => (allowed ? click.affiliate_id != null && allowed.has(click.affiliate_id) : true))
     .map((click) => ({
       tracking_domain_id: click.tracking_domain_id ?? null,
       tracking_hostname: click.tracking_hostname ?? null,
@@ -47,9 +51,12 @@ function rowsFromMemory(filter: { affiliateId?: string; start: string | null; en
     }));
 }
 
-export async function domainClickBreakdown(bounds: { start: string | null; end: string | null }): Promise<DomainClickBreakdown[]> {
-  const fromDb = await rowsFromDatabase({ start: bounds.start, end: bounds.end });
-  const rows = fromDb ?? rowsFromMemory({ start: bounds.start, end: bounds.end });
+export async function domainClickBreakdown(
+  bounds: { start: string | null; end: string | null },
+  affiliateIds?: string[],
+): Promise<DomainClickBreakdown[]> {
+  const fromDb = await rowsFromDatabase({ start: bounds.start, end: bounds.end, affiliateIds });
+  const rows = fromDb ?? rowsFromMemory({ start: bounds.start, end: bounds.end, affiliateIds });
   return summarizeDomainClicks(rows);
 }
 

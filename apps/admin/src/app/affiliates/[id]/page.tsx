@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { managerOptionLabel } from '@affluxa/shared';
 import { requirePermission, sessionAllows } from '@/lib/auth/authorize';
-import { getAffiliate } from '@/lib/affiliates/affiliate-service';
+import { getAffiliate, listManagerOptions } from '@/lib/affiliates/affiliate-service';
 import { listAssignments } from '@/lib/affiliate-campaigns/assignment-service';
 import { listCampaigns } from '@/lib/campaigns/campaign-service';
 import {
@@ -81,14 +82,16 @@ export default async function AffiliateDetailPage({
 
   const { id } = await params;
   const query = await searchParams;
+  const lockManager = profile.role === 'employee';
   const [result, locale] = await Promise.all([getAffiliate(id), loadAdminLocale()]);
-  const [assignments, activity] = result.ok
+  const [assignments, activity, managerOptions] = result.ok
     ? await Promise.all([
         // Only read other areas' data when the role may see it there too.
         sessionAllows(profile, 'campaigns.manage') ? loadAssignments(result.value.id) : Promise.resolve(null),
         sessionAllows(profile, 'audit.read') ? loadAffiliateActivity(result.value.id, locale.timezone) : Promise.resolve([]),
+        lockManager ? Promise.resolve([]) : listManagerOptions(result.value.manager_id),
       ])
-    : [null, []];
+    : [null, [], []];
 
   return (
     <AffiliateDetailScreen
@@ -99,6 +102,11 @@ export default async function AffiliateDetailPage({
       result={result}
       assignments={assignments}
       activity={activity}
+      lockManager={lockManager}
+      managers={managerOptions.map((option) => ({
+        id: option.id,
+        label: managerOptionLabel(option.company_name, option.display_name),
+      }))}
     />
   );
 }
@@ -111,6 +119,8 @@ export function AffiliateDetailScreen({
   result,
   assignments,
   activity,
+  managers = [],
+  lockManager = false,
 }: {
   user: { name: string; detail?: string; grants?: readonly string[] };
   brand: string;
@@ -119,6 +129,8 @@ export function AffiliateDetailScreen({
   result: Awaited<ReturnType<typeof getAffiliate>>;
   assignments: AssignmentView[] | null;
   activity: AffiliateActivity[];
+  managers?: ReadonlyArray<{ id: string; label: string }>;
+  lockManager?: boolean;
 }) {
   const locale = { brand, timezone };
   const baseCrumbs = [{ label: 'Partners' }, { label: 'Affiliates', href: '/affiliates' }];
@@ -201,6 +213,8 @@ export function AffiliateDetailScreen({
               affiliate={affiliate}
               submitLabel="Save changes"
               footerNote={`Last change ${formatAffiliateDate(affiliate.updated_at, locale.timezone)}`}
+              managers={lockManager ? undefined : managers}
+              lockManager={lockManager}
             />
           </div>
 
