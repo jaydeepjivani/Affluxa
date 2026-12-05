@@ -8,6 +8,8 @@ const PUBLIC_PATHS = [
   '/login',
   '/reset-password',
   '/auth/callback',
+  // Host logos and favicons. The route only returns the file for the request host.
+  '/brand-asset',
   // CI4 integration API authenticates via HMAC, not admin session cookies.
   '/api/v1/integration',
   // Public rotator redirect engine (ADR-014); selection is server-side.

@@ -33,6 +33,7 @@ export function ClearAdminShell({
     <ClearTheme className={styles.shell}>
       <AdminShell
         brand={brand || 'Affluxa'}
+        autoHostLogo
         activeHref={activeHref}
         user={user}
         navGroups={permissions ? filterAdminNav(permissions) : undefined}

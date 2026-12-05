@@ -9,6 +9,7 @@ import {
   type NavIconName,
 } from './nav';
 import { Mark } from './primitives';
+import { SafeLogo } from './safe-logo';
 
 export type ShellUser = {
   name: string;
@@ -22,10 +23,22 @@ function initials(name: string): string {
   return (letters || '?').toUpperCase();
 }
 
-function Brand({ brand, logoUrl, href }: { brand: string; logoUrl?: string | null; href: string }) {
+function Brand({
+  brand,
+  logoUrl,
+  autoHostLogo,
+  href,
+}: {
+  brand: string;
+  logoUrl?: string | null;
+  autoHostLogo?: boolean;
+  href: string;
+}) {
   return (
     <a className="afx-brand" href={href}>
-      {logoUrl ? (
+      {autoHostLogo ? (
+        <SafeLogo width={32} height={32} fallback={<Mark size={32} />} />
+      ) : logoUrl ? (
         // eslint-disable-next-line @next/next/no-img-element -- tenant logo; package has no next/image
         <img src={logoUrl} alt="" width={32} height={32} style={{ objectFit: 'contain' }} />
       ) : (
@@ -53,6 +66,7 @@ export function NavIcon({ name, className = 'afx-nav-icon' }: { name: NavIconNam
 export function AdminShell({
   brand = 'Affluxa',
   logoUrl,
+  autoHostLogo,
   activeHref,
   user,
   navGroups,
@@ -65,6 +79,8 @@ export function AdminShell({
 }: {
   brand?: string;
   logoUrl?: string | null;
+  /** Probe this domain's uploaded navigation logo and fall back to the mark. */
+  autoHostLogo?: boolean;
   activeHref?: string;
   user?: ShellUser;
   /** When set, replaces the full admin menu (used to hide screens the person cannot open). */
@@ -92,7 +108,7 @@ export function AdminShell({
   return (
     <div className="afx-admin">
       <aside className="afx-sidebar" aria-label="Admin navigation">
-        <Brand brand={brand} logoUrl={logoUrl} href={homeHref} />
+        <Brand brand={brand} logoUrl={logoUrl} autoHostLogo={autoHostLogo} href={homeHref} />
         <nav className="afx-sidenav">
           {groups.map((group) => {
             const current = openGroup?.id === group.id;

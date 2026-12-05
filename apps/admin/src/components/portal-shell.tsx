@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { NavIcon, type NavIconName } from '@affluxa/ui';
+import { NavIcon, SafeLogo, type NavIconName } from '@affluxa/ui';
 import { signOut } from '@/app/auth/actions';
 import styles from '@/app/portal/portal-shell.module.css';
 import { ClearTheme, ClearThemeToggle } from './clear-theme';
@@ -73,7 +73,7 @@ export function PortalShell({
       <div className={styles.layout}>
         <aside className={styles.sidebar} aria-label="Partner navigation">
           <Link href="/portal/dashboard" className={styles.brand}>
-            <span className={styles.mark} aria-hidden="true" />
+            <SafeLogo width={28} height={28} fallback={<span className={styles.mark} aria-hidden="true" />} />
             <span>
               <b>{(brand || 'Affluxa').toUpperCase()}</b>
               <small>PARTNER</small>
