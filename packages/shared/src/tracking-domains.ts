@@ -2,7 +2,7 @@
 
 import { isVercelAssignedCname, normalizeHost, VERCEL_ASSIGNED_CNAME } from './tracking-host-gate';
 
-export { appHostsFromEnv, chooseCnameTarget, isVercelAssignedCname, normalizeHost, trackingCnameTarget, trackingHostGate, usableCnameTarget, VERCEL_ASSIGNED_CNAME } from './tracking-host-gate';
+export { appHostsFromEnv, chooseCnameTarget, hostSkipsTrackingLookup, isVercelAssignedCname, normalizeHost, trackingCnameTarget, trackingHostGate, usableCnameTarget, VERCEL_ASSIGNED_CNAME } from './tracking-host-gate';
 
 export const TRACKING_DOMAIN_STATUSES = ['pending_dns', 'active', 'disabled'] as const;
 export type TrackingDomainStatus = (typeof TRACKING_DOMAIN_STATUSES)[number];
