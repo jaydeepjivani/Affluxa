@@ -603,6 +603,11 @@ a.btn {
   white-space: nowrap;
 }
 
+.wrap {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .nameCell b {
   font-weight: 700;
 }
@@ -621,6 +626,12 @@ a.btn {
   text-align: left;
   cursor: pointer;
   max-width: 100%;
+}
+
+.wrap .rowButton,
+.rowButton.wrap {
+  display: block;
+  width: 100%;
 }
 
 .openLink {

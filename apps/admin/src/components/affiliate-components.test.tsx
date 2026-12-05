@@ -105,10 +105,13 @@ describe('AffiliatesTable', () => {
       createElement(AffiliatesTable, { rows: [{ ...affiliate, createdLabel: '01 Oct 2026' }] }),
     );
     expect(html).toContain('Northwind Leads');
+    expect(html).toContain('Northwind Leads B.V.');
     expect(html).toContain('ops@northwind.example');
-    expect(html).toContain('NW-1042');
+    expect(html).toContain('Sam Visser');
+    expect(html).toContain('North Desk');
     expect(html).toContain('Suspended');
-    expect(html).toMatch(/· (<!-- -->)?1(<!-- -->)? active/);
+    expect(html).not.toContain('>External ID<');
+    expect(html).not.toContain('>Users<');
     expect(html).toContain(`href="/affiliates/${affiliate.id}"`);
     expect(html).toContain('01 Oct 2026');
   });
