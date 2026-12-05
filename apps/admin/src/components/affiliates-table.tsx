@@ -91,7 +91,8 @@ export function AffiliatesTable({ rows, managerSortHref }: { rows: AffiliateRow[
                         setSelectedId(row.id);
                       }}
                     >
-                      <b>{row.name}</b>
+                      <b className={styles.mono}>{row.id}</b>
+                      <span className={styles.sub}>{row.name}</span>
                       <span className={styles.sub}>{row.legal_name || '—'}</span>
                     </button>
                   </td>

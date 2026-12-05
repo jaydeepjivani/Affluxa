@@ -608,6 +608,11 @@ a.btn {
   white-space: normal;
 }
 
+.nameCell b,
+.nameCell .sub {
+  display: block;
+}
+
 .nameCell b {
   font-weight: 700;
 }
