@@ -22,11 +22,6 @@ export function StatusPill({ status, large }: { status: string; large?: boolean 
   );
 }
 
-function usersSummary(row: AffiliateAdminRecord) {
-  const users = row.users ?? [];
-  return { total: users.length, active: users.filter((user) => user.is_active).length };
-}
-
 /** Affiliate companies table (cards on phones) with a quick-view drawer. */
 export function AffiliatesTable({ rows, managerSortHref }: { rows: AffiliateRow[]; managerSortHref?: string }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -47,15 +42,13 @@ export function AffiliatesTable({ rows, managerSortHref }: { rows: AffiliateRow[
         <table className={styles.table}>
           <caption className="afx-visually-hidden">Affiliate companies</caption>
           <colgroup>
-            <col style={{ width: '18%' }} />
+            <col style={{ width: '24%' }} />
+            <col style={{ width: '24%' }} />
+            <col className={styles.colContact} style={{ width: '16%' }} />
             <col style={{ width: '16%' }} />
-            <col className={styles.colContact} style={{ width: '12%' }} />
-            <col style={{ width: '14%' }} />
-            <col style={{ width: '108px' }} />
-            <col style={{ width: '11%' }} />
-            <col style={{ width: '100px' }} />
-            <col className={styles.colCreated} style={{ width: '100px' }} />
-            <col style={{ width: '72px' }} />
+            <col style={{ width: '110px' }} />
+            <col className={styles.colCreated} style={{ width: '110px' }} />
+            <col style={{ width: '88px' }} />
           </colgroup>
           <thead>
             <tr>
@@ -68,10 +61,6 @@ export function AffiliatesTable({ rows, managerSortHref }: { rows: AffiliateRow[
                 {managerSortHref ? <Link href={managerSortHref}>Manager</Link> : 'Manager'}
               </th>
               <th scope="col">Status</th>
-              <th scope="col">External ID</th>
-              <th scope="col" className={styles.num}>
-                Users
-              </th>
               <th scope="col" className={styles.colCreated}>
                 Created
               </th>
@@ -81,9 +70,7 @@ export function AffiliatesTable({ rows, managerSortHref }: { rows: AffiliateRow[
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => {
-              const users = usersSummary(row);
-              return (
+            {rows.map((row) => (
                 <tr
                   key={row.id}
                   className={row.id === selectedId ? styles.rowActive : undefined}
@@ -93,10 +80,10 @@ export function AffiliatesTable({ rows, managerSortHref }: { rows: AffiliateRow[
                     setSelectedId(row.id);
                   }}
                 >
-                  <td className={styles.nameCell}>
+                  <td className={`${styles.nameCell} ${styles.wrap}`}>
                     <button
                       type="button"
-                      className={styles.rowButton}
+                      className={`${styles.rowButton} ${styles.wrap}`}
                       aria-haspopup="dialog"
                       aria-label={`Quick view ${row.name}`}
                       onClick={(event) => {
@@ -104,29 +91,17 @@ export function AffiliatesTable({ rows, managerSortHref }: { rows: AffiliateRow[
                         setSelectedId(row.id);
                       }}
                     >
-                      <b className={styles.ellipsis}>{row.name}</b>
-                      <span className={`${styles.sub} ${styles.ellipsis}`}>{row.legal_name || '—'}</span>
+                      <b>{row.name}</b>
+                      <span className={styles.sub}>{row.legal_name || '—'}</span>
                     </button>
                   </td>
-                  <td>
-                    <span className={`${styles.ellipsis} ${row.company_email ? '' : styles.muted}`}>{row.company_email ?? '—'}</span>
+                  <td className={styles.wrap}>
+                    <span className={row.company_email ? '' : styles.muted}>{row.company_email ?? '—'}</span>
                   </td>
-                  <td className={styles.colContact}>
-                    <span className={styles.ellipsis}>{row.primary_contact_name || '—'}</span>
-                  </td>
-                  <td>
-                    <span className={styles.ellipsis}>{row.manager_dba || '—'}</span>
-                  </td>
+                  <td className={`${styles.colContact} ${styles.wrap}`}>{row.primary_contact_name || '—'}</td>
+                  <td className={styles.wrap}>{row.manager_dba || '—'}</td>
                   <td>
                     <StatusPill status={row.status} />
-                  </td>
-                  <td>
-                    <span className={`${styles.ellipsis} ${styles.mono} ${row.external_affiliate_id ? '' : styles.muted}`}>
-                      {row.external_affiliate_id ?? '—'}
-                    </span>
-                  </td>
-                  <td className={styles.num}>
-                    <b>{users.total}</b> <span className={styles.sub}>· {users.active} active</span>
                   </td>
                   <td className={`${styles.colCreated} ${styles.muted}`}>{row.createdLabel}</td>
                   <td className={styles.num}>
@@ -138,31 +113,25 @@ export function AffiliatesTable({ rows, managerSortHref }: { rows: AffiliateRow[
                     </span>
                   </td>
                 </tr>
-              );
-            })}
+            ))}
           </tbody>
         </table>
       </div>
 
       <ul className={styles.cards} aria-label="Affiliate companies">
-        {rows.map((row) => {
-          const users = usersSummary(row);
-          return (
-            <li key={row.id}>
-              <Link className={styles.mCard} href={`/affiliates/${row.id}`}>
-                <span className={styles.mCardTop}>
-                  <b>{row.name}</b>
-                  <StatusPill status={row.status} />
-                </span>
-                <span className={styles.sub}>{row.company_email ?? '—'}</span>
-                <span className={styles.sub}>Manager {row.manager_dba || '—'}</span>
-                <span className={styles.sub}>
-                  <span className={styles.mono}>{row.external_affiliate_id ?? '—'}</span> · {users.total} users ({users.active} active)
-                </span>
-              </Link>
-            </li>
-          );
-        })}
+        {rows.map((row) => (
+          <li key={row.id}>
+            <Link className={styles.mCard} href={`/affiliates/${row.id}`}>
+              <span className={styles.mCardTop}>
+                <b>{row.name}</b>
+                <StatusPill status={row.status} />
+              </span>
+              <span className={styles.sub}>{row.company_email ?? '—'}</span>
+              <span className={styles.sub}>{row.primary_contact_name || '—'}</span>
+              <span className={styles.sub}>Manager {row.manager_dba || '—'}</span>
+            </Link>
+          </li>
+        ))}
       </ul>
 
       <dialog
