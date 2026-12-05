@@ -16,7 +16,9 @@ describe('login page', () => {
     expect(html).toContain('name="password"');
     expect(html).toContain('autoComplete="current-password"');
     expect(html).toContain('name="next" value=""');
-    expect(html).toContain('href="/reset-password"');
+    expect(html).not.toContain('href="/reset-password"');
+    expect(html).not.toContain('Forgot password?');
+    expect(html).toContain('Contact an admin or super admin.');
     expect(html).toContain('Sign in');
   });
 
