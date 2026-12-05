@@ -103,28 +103,39 @@ describe('new profile', () => {
     expect(html).toContain('Don&#x27;t copy');
     expect(html).toContain(`value="${profile.id}"`);
     expect(html).toContain('Leave empty to start with no mappings.');
+    expect(html).toContain('Default tracking - Solar NL');
   });
 
-  it('offers copy sources only from the selected campaign', () => {
+  it('lists every profile as profile name - campaign name', () => {
+    const otherCampaign = '99999999-9999-4999-8999-999999999999';
     const html = renderToStaticMarkup(
       createElement(NewProfileScreen, {
         user,
         brand: 'AFFLUXA',
-        params: { campaign_id: CAMP },
-        campaigns: { ok: true, value: page } as Parameters<typeof NewProfileScreen>[0]['campaigns'],
+        params: {},
+        campaigns: {
+          ok: true,
+          value: {
+            items: [
+              { id: CAMP, name: 'Solar NL', status: 'active' },
+              { id: otherCampaign, name: 'Roofing UK', status: 'draft' },
+            ],
+          },
+        } as Parameters<typeof NewProfileScreen>[0]['campaigns'],
         existingProfiles: [
           { id: profile.id, campaign_id: CAMP, name: profile.name, status: profile.status },
           {
             id: '66666666-6666-4666-8666-666666666666',
-            campaign_id: '99999999-9999-4999-8999-999999999999',
+            campaign_id: otherCampaign,
             name: 'Other campaign map',
             status: 'draft',
           },
         ],
       }),
     );
-    expect(html).toContain('Default tracking (active)');
-    expect(html).not.toContain('Other campaign map');
+    expect(html).toContain('Default tracking - Solar NL');
+    expect(html).toContain('Other campaign map - Roofing UK');
+    expect(html).not.toContain('Select a campaign to copy');
   });
 
   it('shows error, unavailable and no-campaign states', () => {

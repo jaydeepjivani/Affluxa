@@ -94,6 +94,26 @@ type MappingCopyRow = {
   sort_order: number;
 };
 
+/**
+ * Rows to insert for a copied profile. A source on another campaign cannot keep
+ * its landing pages, so those mappings become campaign-wide and later rows that
+ * would repeat a destination parameter are dropped.
+ */
+export function prepareCopiedMappings(
+  rows: readonly MappingCopyRow[],
+  sameCampaign: boolean,
+): MappingCopyRow[] {
+  if (sameCampaign) return rows.map((row) => ({ ...row }));
+  const seen = new Set<string>();
+  const prepared: MappingCopyRow[] = [];
+  for (const row of rows) {
+    if (seen.has(row.destination_param)) continue;
+    seen.add(row.destination_param);
+    prepared.push({ ...row, landing_page_id: null });
+  }
+  return prepared;
+}
+
 export async function createProfile(
   input: unknown,
   actorId: string,
@@ -126,13 +146,6 @@ export async function createProfile(
     if (!source) {
       return { ok: false, error: 'Copy source profile does not exist.', status: 400 };
     }
-    if (String(source.campaign_id) !== profileInsert.campaign_id) {
-      return {
-        ok: false,
-        error: 'Copy source must belong to the same campaign.',
-        status: 400,
-      };
-    }
     const { data: mappings, error: mappingsError } = await supabase
       .from('campaign_parameter_mappings')
       .select(
@@ -144,7 +157,10 @@ export async function createProfile(
     if (mappingsError) {
       return { ok: false, error: 'Failed to load mappings to copy.', status: 500 };
     }
-    mappingsToCopy = (mappings ?? []) as MappingCopyRow[];
+    mappingsToCopy = prepareCopiedMappings(
+      (mappings ?? []) as MappingCopyRow[],
+      String(source.campaign_id) === profileInsert.campaign_id,
+    );
   }
 
   const { data, error } = await supabase

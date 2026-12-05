@@ -33,7 +33,7 @@ export default async function NewCampaignParameterProfilePage({
   const params = await searchParams;
   const [campaigns, profiles, locale] = await Promise.all([
     listCampaigns({ pageSize: '100' }),
-    // Only to list a campaign's existing profiles beside the form.
+    // Every profile, for the copy list and the campaign's existing-profile list.
     listProfiles().catch(() => null),
     loadAdminLocale(),
   ]);

@@ -66,7 +66,7 @@ vi.mock('@/lib/supabase/server', () => ({
   createClient: async () => ({ from: harness.from }),
 }));
 
-const { createProfile } = await import('./parameter-service');
+const { createProfile, prepareCopiedMappings } = await import('./parameter-service');
 
 describe('M02.5 parameter service domain rules', () => {
   it('requires campaigns.manage', () => {
@@ -222,7 +222,7 @@ describe('createProfile mapping copy', () => {
     expect(JSON.stringify(harness.calls.at(-1)?.payload)).not.toContain('copied_from_profile_id');
   });
 
-  it('rejects a missing source and a source from another campaign before insert', async () => {
+  it('rejects a missing source before insert', async () => {
     harness.setSteps([
       { data: { id: campaignId }, error: null },
       { data: null, error: null },
@@ -237,21 +237,41 @@ describe('createProfile mapping copy', () => {
       status: 400,
     });
     expect(harness.calls.some((call) => call.op === 'insert')).toBe(false);
+  });
 
+  it('copies a profile from another campaign without its landing pages', async () => {
     harness.setSteps([
       { data: { id: campaignId }, error: null },
       { data: { id: sourceId, campaign_id: newId }, error: null },
+      { data: sourceMappings, error: null },
+      { data: profileRow(), error: null },
+      { error: null },
+      { error: null },
     ]);
-    const other = await createProfile(
+
+    const result = await createProfile(
       { campaign_id: campaignId, name: 'Copied tracking', source_profile_id: sourceId },
       actorId,
     );
-    expect(other).toEqual({
-      ok: false,
-      error: 'Copy source must belong to the same campaign.',
-      status: 400,
-    });
-    expect(harness.calls.some((call) => call.op === 'insert')).toBe(false);
+
+    expect(result.ok).toBe(true);
+    const mappingInsert = harness.calls.find(
+      (call) => call.table === 'campaign_parameter_mappings' && call.op === 'insert',
+    );
+    expect(mappingInsert?.payload).toEqual(
+      sourceMappings.map((row) => ({ ...row, profile_id: newId, landing_page_id: null })),
+    );
+  });
+
+  it('drops repeated destination parameters when landing pages cannot be copied', () => {
+    const rows = [
+      { ...sourceMappings[0], destination_param: 'cid', sort_order: 0 },
+      { ...sourceMappings[1], destination_param: 'cid', landing_page_id: pageId, sort_order: 1 },
+      { ...sourceMappings[1], destination_param: 's1', sort_order: 2 },
+    ];
+    expect(prepareCopiedMappings(rows, false).map((row) => row.destination_param)).toEqual(['cid', 's1']);
+    expect(prepareCopiedMappings(rows, false).every((row) => row.landing_page_id === null)).toBe(true);
+    expect(prepareCopiedMappings(rows, true)).toHaveLength(3);
   });
 
   it('removes the new profile when copying mappings fails', async () => {

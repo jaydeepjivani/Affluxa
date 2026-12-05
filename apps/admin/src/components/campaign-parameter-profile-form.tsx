@@ -28,7 +28,8 @@ function CreateButton() {
 /**
  * New parameter profile. Posts campaign_id, name, status, description, and an
  * optional source_profile_id. When a source is chosen, that profile's mappings
- * are created on the new profile. Existing profiles for the campaign stay listed beside the form.
+ * are created on the new profile. Every profile is offered as a copy source.
+ * Profiles for the chosen campaign stay listed beside the form.
  */
 export function CampaignParameterProfileForm({
   action,
@@ -39,7 +40,7 @@ export function CampaignParameterProfileForm({
   action: (formData: FormData) => Promise<void>;
   campaigns: readonly { id: string; name: string; status?: string }[];
   defaultCampaignId?: string;
-  /** All profiles (name/status/campaign), to list the chosen campaign's existing ones. */
+  /** All profiles, shown in the copy list and filtered beside the form. */
   existingProfiles?: ReadonlyArray<{ id: string; campaign_id: string; name: string; status: string }>;
 }) {
   const [campaignId, setCampaignId] = useState(campaigns.some((c) => c.id === defaultCampaignId) ? defaultCampaignId : '');
@@ -51,7 +52,12 @@ export function CampaignParameterProfileForm({
 
   const campaign = campaigns.find((c) => c.id === campaignId) ?? null;
   const siblings = existingProfiles.filter((p) => p.campaign_id === campaignId);
-  const source = siblings.find((profile) => profile.id === sourceProfileId) ?? null;
+  const campaignName = (id: string) => campaigns.find((item) => item.id === id)?.name ?? 'Unknown campaign';
+  const copySources = [...existingProfiles].sort((a, b) => {
+    const byCampaign = campaignName(a.campaign_id).localeCompare(campaignName(b.campaign_id));
+    return byCampaign || a.name.localeCompare(b.name);
+  });
+  const source = existingProfiles.find((profile) => profile.id === sourceProfileId) ?? null;
   const duplicate = siblings.some((p) => p.name.trim().toLowerCase() === name.trim().toLowerCase() && name.trim());
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -86,7 +92,6 @@ export function CampaignParameterProfileForm({
             value={campaignId}
             onChange={(event) => {
               setCampaignId(event.target.value);
-              setSourceProfileId('');
               setError(null);
             }}
             className={ui.input}
@@ -118,20 +123,20 @@ export function CampaignParameterProfileForm({
             className={ui.input}
           >
             <option value="">Don&apos;t copy</option>
-            {siblings.map((profile) => (
+            {copySources.map((profile) => (
               <option key={profile.id} value={profile.id}>
-                {profile.name} ({profile.status})
+                {profile.name} - {campaignName(profile.campaign_id)}
               </option>
             ))}
           </SearchSelect>
           <span className={ui.fieldHint}>
             {source
-              ? `All parameter mappings from ${source.name} will be created on this profile.`
-              : campaign
-                ? siblings.length
-                  ? 'Leave empty to start with no mappings.'
-                  : 'This campaign has no profiles to copy yet.'
-                : 'Select a campaign to copy from one of its profiles.'}
+              ? source.campaign_id === campaignId
+                ? `All parameter mappings from ${source.name} will be created on this profile.`
+                : `All parameter mappings from ${source.name} will be created on this profile. Landing pages on that profile are not copied.`
+              : copySources.length
+                ? 'Leave empty to start with no mappings.'
+                : 'No profiles to copy yet.'}
           </span>
         </label>
         <label className={ui.field} htmlFor="prof-name">
