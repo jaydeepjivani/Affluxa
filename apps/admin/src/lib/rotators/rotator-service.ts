@@ -1,4 +1,5 @@
 import {
+  auditChangeMetadata,
   businessDateForTimezone,
   getRotatorMemoryStore,
   sanitizeRotatorSearch,
@@ -163,10 +164,13 @@ export async function createRotator(
     }
   }
 
-  await writeAudit(actorId, 'rotator.create', result.value.id, {
+  await writeAudit(actorId, 'rotator.create', result.value.id, auditChangeMetadata(null, {
+    name: result.value.name,
     slug: result.value.slug,
     status: result.value.status,
-  });
+    timezone: result.value.timezone,
+    notes: result.value.notes,
+  }));
   return { ok: true, value: result.value };
 }
 
@@ -193,6 +197,8 @@ export async function updateRotator(
     }
   }
 
+  const previous = store.getRotator(id);
+  const before = previous ? { ...previous } : null;
   const result = store.updateRotator(id, input);
   if (!result.ok) {
     const status = result.error === 'Rotator not found.' ? 404 : 400;
@@ -208,10 +214,7 @@ export async function updateRotator(
     }
   }
 
-  await writeAudit(actorId, 'rotator.update', id, {
-    slug: result.value.slug,
-    status: result.value.status,
-  });
+  await writeAudit(actorId, 'rotator.update', id, auditChangeMetadata(before, result.value));
   return { ok: true, value: result.value };
 }
 
@@ -228,6 +231,8 @@ export async function setRotatorStatus(
     const live = await dbGetRotator(id);
     if (live) store.rotators.set(id, live);
   }
+  const previous = store.getRotator(id);
+  const beforeStatus = previous?.status ?? null;
   const result = store.setStatus(id, status as RotatorRecord['status']);
   if (!result.ok) {
     return { ok: false, error: result.error, status: 404 };
@@ -239,7 +244,10 @@ export async function setRotatorStatus(
       return { ok: false, error: persisted.error, status: 500 };
     }
   }
-  await writeAudit(actorId, 'rotator.status', id, { status });
+  await writeAudit(actorId, 'rotator.status', id, auditChangeMetadata(
+    { status: beforeStatus },
+    { status: result.value.status },
+  ));
   return { ok: true, value: result.value };
 }
 
@@ -267,6 +275,7 @@ export async function upsertDestination(
     }
   }
 
+  const beforeDestination = destinationId ? store.getDestination(destinationId) : null;
   const result = destinationId
     ? store.updateDestination(destinationId, input)
     : store.addDestination(input);
@@ -289,12 +298,30 @@ export async function upsertDestination(
     actorId,
     destinationId ? 'rotator.destination.update' : 'rotator.destination.create',
     result.value.id,
-    {
-      rotator_id: result.value.rotator_id,
-      weight: result.value.weight,
-      daily_cap: result.value.daily_cap,
-      is_fallback: result.value.is_fallback,
-    },
+    auditChangeMetadata(
+      beforeDestination
+        ? {
+            label: beforeDestination.label,
+            landing_page_id: beforeDestination.landing_page_id,
+            weight: beforeDestination.weight,
+            daily_cap: beforeDestination.daily_cap,
+            status: beforeDestination.status,
+            is_fallback: beforeDestination.is_fallback,
+            destination_url: beforeDestination.destination_url,
+            sort_order: beforeDestination.sort_order,
+          }
+        : null,
+      {
+        label: result.value.label,
+        landing_page_id: result.value.landing_page_id,
+        weight: result.value.weight,
+        daily_cap: result.value.daily_cap,
+        status: result.value.status,
+        is_fallback: result.value.is_fallback,
+        destination_url: result.value.destination_url,
+        sort_order: result.value.sort_order,
+      },
+    ),
   );
   return { ok: true, value: result.value };
 }
@@ -363,6 +390,7 @@ export async function setDestinationParams(
     }
   }
 
+  const previousParams = store.listDestinationParams(destinationId).map((row) => `${row.param_key}=${row.macro_template}`).join(', ');
   const result = store.setDestinationParams(destinationId, normalized);
   if (!result.ok) {
     return { ok: false, error: result.error, status: 404 };
@@ -375,9 +403,10 @@ export async function setDestinationParams(
     }
   }
 
-  await writeAudit(actorId, 'rotator.destination.params', destinationId, {
-    count: normalized.length,
-  });
+  await writeAudit(actorId, 'rotator.destination.params', destinationId, auditChangeMetadata(
+    { mappings: previousParams },
+    { mappings: normalized.map((row) => `${row.param_key}=${row.macro_template}`).join(', ') },
+  ));
   return { ok: true, value: normalized };
 }
 

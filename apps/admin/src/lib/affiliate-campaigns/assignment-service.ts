@@ -1,4 +1,5 @@
 import {
+  auditChangeMetadata,
   validateAffiliateCampaignWrite,
   type AffiliateCampaignRecord,
   type AssignmentStatus,
@@ -74,11 +75,20 @@ async function assertRefs(
 async function supabasePair(
   affiliateId: string,
   campaignId: string,
-): Promise<ServiceResult<{ id: string; activated_at: string | null } | null>> {
+): Promise<ServiceResult<{
+  id: string;
+  activated_at: string | null;
+  status: string;
+  payout_amount: number | null;
+  payout_currency: string;
+  payout_model: string;
+  notes: string | null;
+  permissions: unknown;
+} | null>> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('affiliate_campaigns')
-    .select('id, activated_at')
+    .select('id, activated_at, status, payout_amount, payout_currency, payout_model, notes, permissions')
     .eq('affiliate_id', affiliateId)
     .eq('campaign_id', campaignId)
     .is('deleted_at', null)
@@ -218,11 +228,28 @@ export async function upsertAssignment(
       ? 'affiliate_campaign.assign'
       : 'affiliate_campaign.unassign',
     data.id,
-    {
-      affiliate_id: data.affiliate_id,
-      campaign_id: data.campaign_id,
-      status: data.status,
-    },
+    auditChangeMetadata(
+      existing.value
+        ? {
+            status: existing.value.status,
+            payout_amount: existing.value.payout_amount,
+            payout_currency: existing.value.payout_currency,
+            payout_model: existing.value.payout_model,
+            notes: existing.value.notes,
+            permissions: existing.value.permissions,
+          }
+        : null,
+      {
+        affiliate_id: data.affiliate_id,
+        campaign_id: data.campaign_id,
+        status: data.status,
+        payout_amount: data.payout_amount,
+        payout_currency: data.payout_currency,
+        payout_model: data.payout_model,
+        notes: data.notes,
+        permissions: data.permissions,
+      },
+    ),
   );
   if (auditError) {
     return {

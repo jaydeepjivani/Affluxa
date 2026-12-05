@@ -35,17 +35,57 @@
   white-space: nowrap;
 }
 
+.box :global(.afx-datetime) {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 9.5rem;
+}
+
 .box input,
 .box select,
 .box :global(.afx-datetime-trigger) {
+  box-sizing: border-box;
+  height: 36px;
+  min-height: 36px;
   min-width: 0;
   border: 0;
   background: transparent;
   color: var(--p-ink);
-  padding: 9px 6px;
+  padding: 0 8px;
   font: inherit;
   font-size: 13.5px;
+  line-height: 36px;
   outline: none;
+  box-shadow: none;
+}
+
+.box :global(.afx-datetime-trigger) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  border-radius: 8px;
+}
+
+.box :global(.afx-datetime-badge) {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  font-size: 11px;
+  box-shadow: none;
+}
+
+.box :global(.afx-datetime-copy) {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.box :global(.afx-datetime-value) {
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 18px;
 }
 
 .box input[type='search'] {
@@ -58,6 +98,33 @@
 
 .box:focus-within {
   border-color: var(--p-acc);
+}
+
+.table {
+  width: 100%;
+}
+
+.colWhen {
+  width: 11.5rem;
+}
+
+.colAction {
+  width: 16%;
+}
+
+.colDetail {
+  width: auto;
+}
+
+.colActor {
+  width: 14%;
+}
+
+.cellText {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
 }
 
 .sortBtn {
@@ -150,6 +217,7 @@
   .box input,
   .box select,
   .box input[type='search'],
+  .box :global(.afx-datetime),
   .box :global(.afx-datetime-trigger) {
     flex: 1;
     width: auto;

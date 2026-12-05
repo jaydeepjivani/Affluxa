@@ -227,6 +227,15 @@ export class RotatorMemoryStore {
       .sort((a, b) => a.sort_order - b.sort_order || a.label.localeCompare(b.label));
   }
 
+  getDestination(destinationId: string): RotatorDestinationRecord | null {
+    const row = this.destinations.get(destinationId);
+    return row ? { ...row } : null;
+  }
+
+  listDestinationParams(destinationId: string): RotatorDestinationParamRecord[] {
+    return [...(this.params.get(destinationId) ?? [])];
+  }
+
   setDestinationParams(
     destinationId: string,
     mappings: DestinationParamMapping[],

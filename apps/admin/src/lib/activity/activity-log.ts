@@ -14,6 +14,8 @@ export type ActivityLogEntry = {
   correlationId?: string | null;
   before?: string | null;
   after?: string | null;
+  /** Field-level from/to captured for this action. */
+  changes?: Array<{ field: string; from: string; to: string }>;
   /** Pretty-printed, already-redacted metadata. */
   metadata?: string;
 };
@@ -86,7 +88,18 @@ export function filterActivityEntries(entries: ActivityLogEntry[], filter: Activ
     if (fromMs != null && (at == null || at < fromMs)) return false;
     if (toMs != null && (at == null || at > toMs)) return false;
     if (!q) return true;
-    const haystack = [entry.action, entry.detail, entry.when, entry.actorLabel ?? '', entry.actorId ?? '', entry.resourceType ?? '', entry.resourceId ?? '', entry.metadata ?? '', entry.correlationId ?? '']
+    const haystack = [
+      entry.action,
+      entry.detail,
+      entry.when,
+      entry.actorLabel ?? '',
+      entry.actorId ?? '',
+      entry.resourceType ?? '',
+      entry.resourceId ?? '',
+      entry.metadata ?? '',
+      entry.correlationId ?? '',
+      ...(entry.changes ?? []).flatMap((change) => [change.field, change.from, change.to]),
+    ]
       .join(' ')
       .toLowerCase();
     return haystack.includes(q);

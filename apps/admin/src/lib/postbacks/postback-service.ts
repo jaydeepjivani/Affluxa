@@ -1,4 +1,5 @@
 import {
+  auditChangeMetadata,
   planPostbackDispatch,
   redactPostbackConfig,
   validatePostbackConfigWrite,
@@ -136,11 +137,20 @@ export async function createPostbackConfig(
     }
   }
   getPostbackConfigStore().set(record.id, record);
-  await writeAudit(actorId, 'postback.create', record.id, {
-    affiliate_id: record.affiliate_id,
-    fire_on: record.fire_on,
-    has_secret: record.has_secret,
-  });
+  await writeAudit(
+    actorId,
+    'postback.create',
+    record.id,
+    auditChangeMetadata(null, {
+      name: record.name,
+      affiliate_id: record.affiliate_id,
+      status: record.status,
+      url_template: record.url_template,
+      fire_on: record.fire_on,
+      http_method: record.http_method,
+      has_secret: record.has_secret,
+    }),
+  );
   return { ok: true, value: toPublic(record) };
 }
 
@@ -190,10 +200,29 @@ export async function updatePostbackConfig(
     }
   }
   getPostbackConfigStore().set(id, updated);
-  await writeAudit(actorId, 'postback.update', id, {
-    status: updated.status,
-    has_secret: updated.has_secret,
-  });
+  await writeAudit(
+    actorId,
+    'postback.update',
+    id,
+    auditChangeMetadata(
+      {
+        name: current.name,
+        status: current.status,
+        url_template: current.url_template,
+        fire_on: current.fire_on,
+        http_method: current.http_method,
+        has_secret: current.has_secret,
+      },
+      {
+        name: updated.name,
+        status: updated.status,
+        url_template: updated.url_template,
+        fire_on: updated.fire_on,
+        http_method: updated.http_method,
+        has_secret: updated.has_secret,
+      },
+    ),
+  );
   return { ok: true, value: toPublic(updated) };
 }
 

@@ -1,4 +1,5 @@
 import {
+  auditChangeMetadata,
   generateIntegrationSecret,
   generateKeyId,
   hashIntegrationSecret,
@@ -181,9 +182,15 @@ export async function createIntegration(
   }
 
   store.integrations.set(record.id, record);
-  await writeAudit(actorId, 'integration.create', record.id, {
+  await writeAudit(actorId, 'integration.create', record.id, auditChangeMetadata(null, {
+    name: record.name,
     slug: record.slug,
-  });
+    status: record.status,
+    description: record.description,
+    ip_allowlist: record.ip_allowlist,
+    rate_limit_per_minute: record.rate_limit_per_minute,
+    permissions: record.permissions,
+  }));
   return { ok: true, value: record };
 }
 
@@ -244,9 +251,26 @@ export async function updateIntegration(
   }
 
   store.integrations.set(id, updated);
-  await writeAudit(actorId, 'integration.update', id, {
-    keys: Object.keys(parsed.value),
-  });
+  await writeAudit(actorId, 'integration.update', id, auditChangeMetadata(
+    {
+      name: current.name,
+      slug: current.slug,
+      status: current.status,
+      description: current.description,
+      ip_allowlist: current.ip_allowlist,
+      rate_limit_per_minute: current.rate_limit_per_minute,
+      permissions: current.permissions,
+    },
+    {
+      name: updated.name,
+      slug: updated.slug,
+      status: updated.status,
+      description: updated.description,
+      ip_allowlist: updated.ip_allowlist,
+      rate_limit_per_minute: updated.rate_limit_per_minute,
+      permissions: updated.permissions,
+    },
+  ));
   return { ok: true, value: updated };
 }
 
@@ -313,10 +337,11 @@ export async function createIntegrationKey(
   });
   getAdminKeyRegistry().set(adminKey.id, adminKey);
 
-  await writeAudit(actorId, 'integration.key.create', integrationId, {
+  await writeAudit(actorId, 'integration.key.create', integrationId, auditChangeMetadata(null, {
     key_id: keyId,
-    secret_hash_prefix: hashIntegrationSecret(secret).slice(0, 8),
-  });
+    label: adminKey.label,
+    status: 'active',
+  }));
 
   return {
     ok: true,
@@ -446,9 +471,10 @@ export async function revokeIntegrationKey(
   if (material) {
     store.keys.set(key.key_id, { ...material, status: 'revoked' });
   }
-  await writeAudit(actorId, 'integration.key.revoke', integrationId, {
-    key_id: key.key_id,
-  });
+  await writeAudit(actorId, 'integration.key.revoke', integrationId, auditChangeMetadata(
+    { key_id: key.key_id, status: key.status, label: key.label },
+    { key_id: revoked.key_id, status: 'revoked', label: revoked.label },
+  ));
   return { ok: true, value: toPublicIntegrationKey(revoked) };
 }
 
@@ -465,10 +491,10 @@ export async function rotateIntegrationKey(
     actorId,
   );
   if (created.ok) {
-    await writeAudit(actorId, 'integration.key.rotate', integrationId, {
-      old_key_id: revoked.value.key_id,
-      new_key_id: created.value.key_id,
-    });
+    await writeAudit(actorId, 'integration.key.rotate', integrationId, auditChangeMetadata(
+      { key_id: revoked.value.key_id, status: 'active' },
+      { key_id: created.value.key_id, status: 'active', label: created.value.label },
+    ));
   }
   return created;
 }
@@ -496,6 +522,9 @@ export async function upsertFieldMapping(
     field_mappings: [],
     status_mappings: [],
   };
+  const previousField = current.field_mappings.find(
+    (item) => item.source_path === parsed.value.source_path && item.target_path === parsed.value.target_path,
+  );
   const mappingId = store.newId();
   const next: MappingConfig = {
     ...current,
@@ -538,9 +567,18 @@ export async function upsertFieldMapping(
   }
 
   store.setMapping(integrationId, next);
-  await writeAudit(actorId, 'integration.mapping.upsert', integrationId, {
-    target_path: parsed.value.target_path,
-  });
+  await writeAudit(actorId, 'integration.mapping.upsert', integrationId, auditChangeMetadata(
+    previousField
+      ? {
+          source_path: previousField.source_path,
+          target_path: previousField.target_path,
+          value_type: previousField.value_type,
+          required: previousField.required,
+          default_value: previousField.default_value,
+        }
+      : null,
+    parsed.value,
+  ));
   return { ok: true, value: { mapping: parsed.value } };
 }
 
@@ -560,6 +598,7 @@ export async function upsertStatusMapping(
     field_mappings: [],
     status_mappings: [],
   };
+  const previousStatus = current.status_mappings.find((item) => item.source_status === parsed.value.source_status);
   const next: MappingConfig = {
     ...current,
     status_mappings: [
@@ -595,9 +634,10 @@ export async function upsertStatusMapping(
   }
 
   store.setMapping(integrationId, next);
-  await writeAudit(actorId, 'integration.status_mapping.upsert', integrationId, {
-    source_status: parsed.value.source_status,
-  });
+  await writeAudit(actorId, 'integration.status_mapping.upsert', integrationId, auditChangeMetadata(
+    previousStatus ?? null,
+    parsed.value,
+  ));
   return { ok: true, value: { mapping: parsed.value } };
 }
 

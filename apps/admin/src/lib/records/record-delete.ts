@@ -1,4 +1,4 @@
-import { roleHasPermission, type Permission } from '@affluxa/shared';
+import { auditChangeMetadata, roleHasPermission, type Permission } from '@affluxa/shared';
 import { getRotatorMemoryStore } from '@affluxa/shared';
 import { appendAuditLog } from '@/lib/audit/audit-service';
 import { syncPortalInvoices } from '@/lib/finance/finance-service';
@@ -291,7 +291,7 @@ export async function deleteRecord(
     action: resource.action,
     resourceType: resource.resourceType,
     resourceId: recordId,
-    metadata: { ...metadata, label: resource.label },
+    metadata: auditChangeMetadata({ deleted: 'no' }, { deleted: 'yes' }, { label: resource.label, ...metadata }),
   });
   if (databaseWritesEnabled()) {
     forgetMemory(resource.key, recordId);

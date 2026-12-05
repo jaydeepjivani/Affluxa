@@ -3,6 +3,7 @@ import {
   paginateArray,
   parsePageParams,
   sanitizeCampaignSearch,
+  auditChangeMetadata,
   validateCampaignWrite,
   type CampaignRecord,
   type CampaignStatus,
@@ -161,10 +162,8 @@ export async function createCampaign(
     };
   }
 
-  const auditError = await writeAudit(actorId, 'campaign.create', data.id, {
-    status: data.status,
-    name: data.name,
-  });
+  const created = mapRow(data as Record<string, unknown>);
+  const auditError = await writeAudit(actorId, 'campaign.create', data.id, auditChangeMetadata(null, created));
   if (auditError) {
     return {
       ok: false,
@@ -174,7 +173,7 @@ export async function createCampaign(
   }
 
   clearRefCache();
-  return { ok: true, value: mapRow(data as Record<string, unknown>) };
+  return { ok: true, value: created };
 }
 
 export async function updateCampaign(
@@ -227,11 +226,8 @@ export async function updateCampaign(
     return { ok: false, error: 'Campaign not found.', status: 404 };
   }
 
-  const auditError = await writeAudit(actorId, 'campaign.update', id, {
-    status: data.status,
-    name: data.name,
-    from_status: existing.value.status,
-  });
+  const updated = mapRow(data as Record<string, unknown>);
+  const auditError = await writeAudit(actorId, 'campaign.update', id, auditChangeMetadata(existing.value, updated));
   if (auditError) {
     return {
       ok: false,
@@ -241,7 +237,7 @@ export async function updateCampaign(
   }
 
   clearRefCache();
-  return { ok: true, value: mapRow(data as Record<string, unknown>) };
+  return { ok: true, value: updated };
 }
 
 export async function setCampaignStatus(

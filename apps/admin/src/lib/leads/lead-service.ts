@@ -1,4 +1,5 @@
 import {
+  auditChangeMetadata,
   filterLeadsInMemory,
   parseLeadListFilters,
   safeDynamicFieldEntries,
@@ -266,10 +267,10 @@ export async function getLeadDetail(
   const fromDb = await getLeadDetailFromDb(id);
   if (fromDb) {
     if (actorId) {
-      await writeAudit(actorId, 'lead.view', id, {
+      await writeAudit(actorId, 'lead.view', id, auditChangeMetadata(null, null, {
         external_lead_id: fromDb.external_lead_id,
-        fields_keys: Object.keys(fromDb.fields),
-      });
+        viewed_fields: Object.keys(fromDb.fields).join(', '),
+      }));
     }
     return { ok: true, value: fromDb };
   }
@@ -280,10 +281,10 @@ export async function getLeadDetail(
   }
 
   if (actorId) {
-    await writeAudit(actorId, 'lead.view', id, {
+    await writeAudit(actorId, 'lead.view', id, auditChangeMetadata(null, null, {
       external_lead_id: lead.external_lead_id,
-      fields_keys: Object.keys(lead.fields),
-    });
+      viewed_fields: Object.keys(lead.fields).join(', '),
+    }));
   }
 
   return {

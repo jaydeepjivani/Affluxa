@@ -79,6 +79,7 @@ export * from './reporting-metrics';
 export * from './platform-analytics';
 export * from './report-exports';
 export * from './audit-redaction';
+export * from './audit-change';
 export * from './whatsapp-macros';
 export * from './whatsapp-settings';
 export * from './whatsapp-templates';

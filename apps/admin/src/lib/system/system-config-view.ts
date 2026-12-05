@@ -1,4 +1,4 @@
-import type { BrandingThemeColors, SystemSettings, SystemThemeMode } from '@affluxa/shared';
+import { summarizeAuditMetadata, type BrandingThemeColors, type SystemSettings, type SystemThemeMode } from '@affluxa/shared';
 
 /**
  * View helpers for the /system editor: an editable draft of the settings, the
@@ -279,8 +279,5 @@ export function formatTimestamp(iso: string, timeZone: string): string {
 
 /** Short "what changed" line for an audit entry. */
 export function summarizeHistory(entry: SystemHistoryEntry): string {
-  const keys = entry.metadata.keys;
-  if (Array.isArray(keys) && keys.length) return keys.map(String).join(', ');
-  const fields = Object.keys(entry.metadata);
-  return fields.length ? fields.join(', ') : '—';
+  return summarizeAuditMetadata(entry.metadata);
 }

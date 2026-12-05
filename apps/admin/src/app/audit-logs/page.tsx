@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { buildTableHref, DateTimePicker, PaginationBar, SearchSelect } from '@affluxa/ui';
+import { readAuditFieldChanges, summarizeAuditChanges } from '@affluxa/shared';
 import { requirePermission } from '@/lib/auth/authorize';
 import { getAuditGovernanceNotes, listAuditLogs } from '@/lib/audit/audit-service';
 import { loadActorNames, type ActorName } from '@/lib/audit/actor-names';
@@ -120,6 +121,7 @@ export function AuditLogsScreen({
         const when = istParts(item.created_at);
         const link = resourceLink(item.resource_type, item.resource_id);
         const actor = item.actor_id ? actors[item.actor_id] : undefined;
+        const changes = readAuditFieldChanges(item.metadata);
         return {
           id: item.id,
           day: when.day,
@@ -142,8 +144,10 @@ export function AuditLogsScreen({
               : null,
           before: item.before_summary,
           after: item.after_summary,
+          changes,
+          summary: summarizeAuditChanges(changes),
           metadata: formatMetadata(item.metadata),
-          metadataLine: JSON.stringify(item.metadata),
+          metadataLine: summarizeAuditChanges(changes, 6),
           redacted: countRedacted(item.metadata),
         };
       })

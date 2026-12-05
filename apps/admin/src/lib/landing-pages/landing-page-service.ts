@@ -1,4 +1,5 @@
 import {
+  auditChangeMetadata,
   isAssignableLandingPage,
   sanitizeLandingPageSearch,
   validateLandingPageWrite,
@@ -166,10 +167,8 @@ export async function createLandingPage(
     };
   }
 
-  const auditError = await writeAudit(actorId, 'landing_page.create', data.id, {
-    status: data.status,
-    campaign_id: data.campaign_id,
-  });
+  const created = mapRow(data as Record<string, unknown>);
+  const auditError = await writeAudit(actorId, 'landing_page.create', data.id, auditChangeMetadata(null, created));
   if (auditError) {
     return {
       ok: false,
@@ -178,7 +177,7 @@ export async function createLandingPage(
     };
   }
 
-  return { ok: true, value: mapRow(data as Record<string, unknown>) };
+  return { ok: true, value: created };
 }
 
 export async function updateLandingPage(
@@ -186,9 +185,8 @@ export async function updateLandingPage(
   input: unknown,
   actorId: string,
 ): Promise<ServiceResult<LandingPageRecord>> {
-  if (!isUuid(id)) {
-    return { ok: false, error: 'Landing page not found.', status: 404 };
-  }
+  const existing = await getLandingPage(id);
+  if (!existing.ok) return existing;
   const parsed = validateLandingPageWrite(input);
   if (!parsed.ok) {
     return { ok: false, error: parsed.error, status: 400 };
@@ -220,11 +218,16 @@ export async function updateLandingPage(
     return { ok: false, error: 'Landing page not found.', status: 404 };
   }
 
-  const auditError = await writeAudit(actorId, 'landing_page.update', id, {
-    status: data.status,
-    campaign_id: data.campaign_id,
-    assignable: isAssignableLandingPage(mapRow(data as Record<string, unknown>)),
-  });
+  const updated = mapRow(data as Record<string, unknown>);
+  const auditError = await writeAudit(
+    actorId,
+    'landing_page.update',
+    id,
+    auditChangeMetadata(
+      { ...existing.value, assignable: isAssignableLandingPage(existing.value) ? 'yes' : 'no' },
+      { ...updated, assignable: isAssignableLandingPage(updated) ? 'yes' : 'no' },
+    ),
+  );
   if (auditError) {
     return {
       ok: false,
@@ -233,5 +236,5 @@ export async function updateLandingPage(
     };
   }
 
-  return { ok: true, value: mapRow(data as Record<string, unknown>) };
+  return { ok: true, value: updated };
 }

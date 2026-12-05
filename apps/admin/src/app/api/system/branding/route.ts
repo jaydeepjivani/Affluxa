@@ -1,11 +1,17 @@
 import { NextResponse } from 'next/server';
 import {
   DEFAULT_BRANDING_THEME,
+  auditChangeMetadata,
   validateAssetUpload,
   validateBrandingTheme,
 } from '@affluxa/shared';
 import { requirePermission } from '@/lib/auth/authorize';
 import { createClient } from '@/lib/supabase/server';
+
+function themeSnapshot(row: Record<string, unknown> | null): Record<string, unknown> | null {
+  if (!row) return null;
+  return Object.fromEntries([...Object.keys(DEFAULT_BRANDING_THEME), 'status'].map((key) => [key, row[key] ?? null]));
+}
 
 export async function GET() {
   try {
@@ -38,6 +44,7 @@ export async function PUT(request: Request) {
     const body = await request.json();
     const action = String(body.action ?? 'save');
     const supabase = await createClient();
+    const { data: previous } = await supabase.from('branding_theme').select('*').eq('id', 1).maybeSingle();
 
     if (action === 'reset') {
       await supabase
@@ -49,7 +56,7 @@ export async function PUT(request: Request) {
         action: 'branding.reset',
         resource_type: 'branding_theme',
         resource_id: '1',
-        metadata: {},
+        metadata: auditChangeMetadata(themeSnapshot(previous), { ...DEFAULT_BRANDING_THEME, status: 'draft' }),
       });
       return NextResponse.json({ data: { ...DEFAULT_BRANDING_THEME, status: 'draft' } });
     }
@@ -78,7 +85,7 @@ export async function PUT(request: Request) {
       action: `branding.${action}`,
       resource_type: 'branding_theme',
       resource_id: '1',
-      metadata: { status },
+      metadata: auditChangeMetadata(themeSnapshot(previous), { ...parsed.value, status }),
     });
 
     return NextResponse.json({ data: { ...parsed.value, status } });
@@ -132,7 +139,7 @@ export async function POST(request: Request) {
       action: 'branding.asset.upsert',
       resource_type: 'system_assets',
       resource_id: meta.asset_key,
-      metadata: { content_type: meta.content_type, byte_size: meta.byte_size },
+      metadata: auditChangeMetadata(null, { asset_key: meta.asset_key, content_type: meta.content_type, byte_size: meta.byte_size }),
     });
 
     return NextResponse.json({

@@ -1,4 +1,4 @@
-import { effectivePermissions, type Permission } from '@affluxa/shared';
+import { auditChangeMetadata, effectivePermissions, type Permission } from '@affluxa/shared';
 import { createServiceClient } from '@/lib/supabase/service';
 import type { SessionProfile } from '@/lib/auth/session';
 import {
@@ -188,12 +188,19 @@ export async function createStaff(
     return { ok: false, error: 'Employee saved but permissions could not be stored.', status: 500 };
   }
 
-  await writeAudit(actor.id, 'employee.create', created.user.id, {
-    email: parsed.value.email,
-    role: parsed.value.role,
-    is_active: parsed.value.is_active,
-    permissions: parsed.value.permissions,
-  });
+  await writeAudit(
+    actor.id,
+    'employee.create',
+    created.user.id,
+    auditChangeMetadata(null, {
+      email: parsed.value.email,
+      display_name: parsed.value.display_name,
+      company_name: parsed.value.company_name,
+      role: parsed.value.role,
+      is_active: parsed.value.is_active,
+      permissions: parsed.value.permissions,
+    }),
+  );
 
   const loaded = await getStaff(created.user.id);
   return loaded.ok ? loaded : { ok: true, value: { id: created.user.id, ...parsed.value, password: undefined, permissions: parsed.value.permissions, created_at: new Date().toISOString() } as StaffRecord };
@@ -253,13 +260,30 @@ export async function updateStaff(
   const grantError = await replaceGrants(id, parsed.value.role, parsed.value.permissions);
   if (grantError) return { ok: false, error: 'Profile saved but permissions could not be updated.', status: 500 };
 
-  await writeAudit(actor.id, 'employee.update', id, {
-    email: parsed.value.email,
-    role: parsed.value.role,
-    is_active: parsed.value.is_active,
-    permissions: parsed.value.permissions,
-    password_reset: Boolean(parsed.value.password),
-  });
+  await writeAudit(
+    actor.id,
+    'employee.update',
+    id,
+    auditChangeMetadata(
+      {
+        email: existing.value.email,
+        display_name: existing.value.display_name,
+        company_name: existing.value.company_name,
+        role: existing.value.role,
+        is_active: existing.value.is_active,
+        permissions: existing.value.permissions,
+      },
+      {
+        email: parsed.value.email,
+        display_name: parsed.value.display_name,
+        company_name: parsed.value.company_name,
+        role: parsed.value.role,
+        is_active: parsed.value.is_active,
+        permissions: parsed.value.permissions,
+        ...(parsed.value.password ? { password_reset: 'yes' } : {}),
+      },
+    ),
+  );
 
   return getStaff(id);
 }

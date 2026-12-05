@@ -14,15 +14,24 @@ import {
   type ActivitySortDir,
   type ActivitySortKey,
 } from '@/lib/activity/activity-log';
+import { auditFieldLabel } from '@affluxa/shared';
 import { CopyButton } from '@/components/copy-button';
 import styles from './activity-log.module.css';
 
-const COLUMNS: Array<{ key: ActivitySortKey; label: string }> = [
-  { key: 'when', label: 'When' },
-  { key: 'action', label: 'Action' },
-  { key: 'detail', label: 'Detail' },
-  { key: 'actor', label: 'Actor' },
+const COLUMNS: Array<{ key: ActivitySortKey; label: string; className: string }> = [
+  { key: 'when', label: 'When', className: styles.colWhen },
+  { key: 'action', label: 'Action', className: styles.colAction },
+  { key: 'detail', label: 'What changed', className: styles.colDetail },
+  { key: 'actor', label: 'Actor', className: styles.colActor },
 ];
+
+function actionLabel(action: string): string {
+  return action
+    .split(/[._]+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
 
 /** Activity rows with search, action, from/to, sorting, page length, and the side drawer. */
 export function ActivityLogTable({
@@ -108,7 +117,7 @@ export function ActivityLogTable({
           <div className={ui.drawerHead}>
             <div className={ui.drawerTitle}>
               <span className={`${ui.eyebrow} ${ui.mono}`}>{selected.action}</span>
-              <h2 id={drawerTitleId}>{selected.detail === '—' ? selected.action : selected.detail}</h2>
+              <h2 id={drawerTitleId}>{actionLabel(selected.action)}</h2>
               <span className={ui.muted}>
                 {selected.when} · {timeZone}
               </span>
@@ -146,10 +155,34 @@ export function ActivityLogTable({
             </dd>
           </dl>
           <div className={ui.noteBox}>
-            <span>Summary</span>
-            <p>{selected.detail}</p>
+            <span>What happened</span>
+            <p>{selected.detail === '—' ? actionLabel(selected.action) : selected.detail}</p>
           </div>
-          {selected.before || selected.after ? (
+          {selected.changes && selected.changes.length ? (
+            <div className={styles.section}>
+              <h3 className={styles.sectionTitle}>WHAT CHANGED</h3>
+              <table className={styles.diff}>
+                <thead>
+                  <tr>
+                    <th scope="col">Field</th>
+                    <th scope="col">From</th>
+                    <th scope="col">To</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {selected.changes.map((change) => (
+                    <tr key={change.field}>
+                      <th scope="row">{auditFieldLabel(change.field)}</th>
+                      <td className={ui.mono}>{change.from}</td>
+                      <td className={ui.mono}>
+                        <b>{change.to}</b>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : selected.before || selected.after ? (
             <div className={styles.section}>
               <h3 className={styles.sectionTitle}>BEFORE → AFTER</h3>
               <table className={styles.diff}>
@@ -287,14 +320,20 @@ export function ActivityLogTable({
       ) : (
         <>
           <div className={ui.tableWrap}>
-            <table className={ui.table}>
+            <table className={`${ui.table} ${styles.table}`}>
               <caption className="afx-visually-hidden">{caption}</caption>
+              <colgroup>
+                <col className={styles.colWhen} />
+                <col className={styles.colAction} />
+                <col className={styles.colDetail} />
+                <col className={styles.colActor} />
+              </colgroup>
               <thead>
                 <tr>
                   {COLUMNS.map((column) => {
                     const active = sortKey === column.key;
                     return (
-                      <th key={column.key} scope="col" aria-sort={active ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                      <th key={column.key} scope="col" className={column.className} aria-sort={active ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
                         <button type="button" className={styles.sortBtn} onClick={() => toggleSort(column.key)}>
                           {column.label}
                           <span className={styles.sortMark} aria-hidden="true">
@@ -323,16 +362,18 @@ export function ActivityLogTable({
                         <b>{entry.when}</b>
                       </button>
                     </td>
-                    <td>
-                      <span className={`${ui.mono} ${ui.ellipsis}`}>{entry.action}</span>
+                    <td className={styles.colAction}>
+                      <span className={styles.cellText} title={actionLabel(entry.action)}>
+                        {actionLabel(entry.action)}
+                      </span>
                     </td>
-                    <td>
-                      <span className={ui.ellipsis} title={entry.detail}>
+                    <td className={styles.colDetail}>
+                      <span className={styles.cellText} title={entry.detail}>
                         {entry.detail}
                       </span>
                     </td>
-                    <td>
-                      <span className={ui.ellipsis}>{activityActor(entry)}</span>
+                    <td className={styles.colActor}>
+                      <span className={styles.cellText}>{activityActor(entry)}</span>
                     </td>
                   </tr>
                 ))}
@@ -351,7 +392,7 @@ export function ActivityLogTable({
                   aria-haspopup="dialog"
                 >
                   <span className={ui.mCardTop}>
-                    <b className={ui.mono}>{entry.action}</b>
+                    <b>{actionLabel(entry.action)}</b>
                   </span>
                   <span className={ui.sub}>{entry.detail}</span>
                   <span className={ui.sub}>

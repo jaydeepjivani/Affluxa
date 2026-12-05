@@ -1,4 +1,5 @@
 import {
+  auditChangeMetadata,
   validateParameterMappingWrite,
   validateParameterProfileWrite,
   type ParameterMappingRecord,
@@ -211,16 +212,20 @@ export async function createProfile(
     'campaign_parameter_profile.create',
     'campaign_parameter_profile',
     data.id,
-    {
-      campaign_id: data.campaign_id,
-      name: data.name,
-      ...(sourceProfileId
-        ? {
-            copied_from_profile_id: sourceProfileId,
-            copied_mapping_count: mappingsToCopy.length,
-          }
-        : {}),
-    },
+    auditChangeMetadata(
+      null,
+      { campaign_id: data.campaign_id, name: data.name, status: data.status },
+      {
+        campaign_id: data.campaign_id,
+        name: data.name,
+        ...(sourceProfileId
+          ? {
+              copied_from_profile_id: sourceProfileId,
+              copied_mapping_count: mappingsToCopy.length,
+            }
+          : {}),
+      },
+    ),
   );
   if (auditError) {
     return { ok: false, error: 'Profile created but audit log failed.', status: 500 };
@@ -295,11 +300,14 @@ export async function createMapping(
     'campaign_parameter_mapping.create',
     'campaign_parameter_mapping',
     data.id,
-    {
+    auditChangeMetadata(null, {
       profile_id: data.profile_id,
+      landing_page_id: data.landing_page_id,
       source_key: data.source_key,
       destination_param: data.destination_param,
-    },
+      macro_template: data.macro_template,
+      is_required: data.is_required,
+    }),
   );
   if (auditError) {
     return { ok: false, error: 'Mapping created but audit log failed.', status: 500 };

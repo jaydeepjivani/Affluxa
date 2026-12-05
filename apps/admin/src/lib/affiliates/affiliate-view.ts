@@ -1,4 +1,4 @@
-import { DEFAULT_SYSTEM_SETTINGS, type AuditExplorerRecord } from '@affluxa/shared';
+import { DEFAULT_SYSTEM_SETTINGS, readAuditFieldChanges, summarizeAuditMetadata, type AuditExplorerRecord } from '@affluxa/shared';
 import { listAuditLogsAll } from '@/lib/audit/audit-service';
 import { formatMetadata } from '@/lib/audit/audit-view';
 import { loadActorNames, type ActorName } from '@/lib/audit/actor-names';
@@ -60,6 +60,7 @@ export function auditItemToActivity(
     when: formatAffiliateDateTime(item.created_at, timeZone),
     action: item.action,
     detail: describeAuditMetadata(item.metadata),
+    changes: readAuditFieldChanges(item.metadata),
     actorId: item.actor_id,
     actorLabel: actor?.name ?? (item.actor_id ? `${item.actor_id.slice(0, 8)}…` : 'System'),
     resourceType: item.resource_type,
@@ -71,13 +72,9 @@ export function auditItemToActivity(
   };
 }
 
-/** Readable summary of an audit entry's metadata, e.g. "status: suspended". */
+/** Readable summary of an audit entry: what changed, from which value to which. */
 export function describeAuditMetadata(metadata: Record<string, unknown>): string {
-  const parts = Object.entries(metadata)
-    .filter(([, value]) => value !== null && value !== undefined && value !== '')
-    .slice(0, 3)
-    .map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(', ') : typeof value === 'object' ? JSON.stringify(value) : String(value)}`);
-  return parts.length ? parts.join(' · ') : '—';
+  return summarizeAuditMetadata(metadata);
 }
 
 /** Audit entries for one resource (empty if the audit log can't be read). */

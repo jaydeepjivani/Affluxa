@@ -1,4 +1,5 @@
 import {
+  auditChangeMetadata,
   createGreenApiClient,
   extractWebhookSecret,
   hashWebhookSecret,
@@ -118,12 +119,22 @@ export async function updateWhatsAppSettings(
     }
   }
 
-  await writeAudit(actorId, 'whatsapp.settings.update', store.settings.id, {
-    instance_id: parsed.value.instance_id,
-    is_enabled: parsed.value.is_enabled,
-    token_rotated: Boolean(parsed.value.api_token),
-    webhook_rotated: Boolean(parsed.value.webhook_secret),
-  });
+  await writeAudit(actorId, 'whatsapp.settings.update', store.settings.id, auditChangeMetadata(
+    {
+      instance_id: current.instance_id,
+      api_url: current.api_url,
+      is_enabled: current.is_enabled,
+      last4: current.token_last4,
+    },
+    {
+      instance_id: store.settings.instance_id,
+      api_url: store.settings.api_url,
+      is_enabled: store.settings.is_enabled,
+      last4: store.settings.token_last4,
+      ...(parsed.value.api_token ? { token_rotated: 'yes' } : {}),
+      ...(parsed.value.webhook_secret ? { webhook_rotated: 'yes' } : {}),
+    },
+  ));
 
   return { ok: true, value: toWhatsAppSettingsPublic(store.settings) };
 }
@@ -167,9 +178,10 @@ export async function testWhatsAppConnection(
   if (hasServiceRoleConfigured()) {
     await dbUpsertWhatsAppSettings(store.settings);
   }
-  await writeAudit(actorId, 'whatsapp.connection_test', settings.id, {
-    ok: result.ok,
-  });
+  await writeAudit(actorId, 'whatsapp.connection_test', settings.id, auditChangeMetadata(
+    { connection_status: settings.connection_status },
+    { connection_status: result.ok ? 'connected' : result.status, ok: result.ok ? 'yes' : 'no' },
+  ));
 
   if (!result.ok) {
     return {
@@ -237,9 +249,10 @@ export async function upsertTemplate(
         return { ok: false, error: persisted.error, status: 500 };
       }
     }
-    await writeAudit(actorId, 'whatsapp.template.update', templateId, {
-      version,
-    });
+    await writeAudit(actorId, 'whatsapp.template.update', templateId, auditChangeMetadata(
+      { name: current.name, event_type: current.event_type, body: current.body, status: current.status, version: current.version },
+      { name: updated.name, event_type: updated.event_type, body: updated.body, status: updated.status, version: updated.version },
+    ));
     return { ok: true, value: updated };
   }
 
@@ -277,7 +290,13 @@ export async function upsertTemplate(
       return { ok: false, error: persisted.error, status: 500 };
     }
   }
-  await writeAudit(actorId, 'whatsapp.template.create', created.id, {});
+  await writeAudit(actorId, 'whatsapp.template.create', created.id, auditChangeMetadata(null, {
+    name: created.name,
+    event_type: created.event_type,
+    body: created.body,
+    status: created.status,
+    version: created.version,
+  }));
   return { ok: true, value: created };
 }
 
@@ -326,7 +345,7 @@ export async function upsertRule(
         return { ok: false, error: persisted.error, status: 500 };
       }
     }
-    await writeAudit(actorId, 'whatsapp.rule.update', ruleId, {});
+    await writeAudit(actorId, 'whatsapp.rule.update', ruleId, auditChangeMetadata(current, updated));
     return { ok: true, value: updated };
   }
 
@@ -343,7 +362,7 @@ export async function upsertRule(
       return { ok: false, error: persisted.error, status: 500 };
     }
   }
-  await writeAudit(actorId, 'whatsapp.rule.create', created.id, {});
+  await writeAudit(actorId, 'whatsapp.rule.create', created.id, auditChangeMetadata(null, created));
   return { ok: true, value: created };
 }
 
@@ -415,10 +434,22 @@ export async function adminSetAffiliateNotification(
       return { ok: false, error: persisted.error, status: 500 };
     }
   }
-  await writeAudit(actorId, 'whatsapp.affiliate_preference.update', affiliateId, {
-    admin_suspended: next.admin_suspended,
-    verification_status: next.verification_status,
-  });
+  await writeAudit(actorId, 'whatsapp.affiliate_preference.update', affiliateId, auditChangeMetadata(
+    {
+      admin_suspended: current.admin_suspended,
+      verification_status: current.verification_status,
+      whatsapp_enabled: current.whatsapp_enabled,
+      whatsapp_number: current.whatsapp_number,
+      event_preferences: current.event_preferences,
+    },
+    {
+      admin_suspended: next.admin_suspended,
+      verification_status: next.verification_status,
+      whatsapp_enabled: next.whatsapp_enabled,
+      whatsapp_number: next.whatsapp_number,
+      event_preferences: next.event_preferences,
+    },
+  ));
   return { ok: true, value: next };
 }
 
@@ -534,12 +565,12 @@ export async function runWhatsAppWorker(
     }
   }
 
-  await writeAudit(actorId, 'whatsapp.worker.run', 'batch', {
+  await writeAudit(actorId, 'whatsapp.worker.run', 'batch', auditChangeMetadata(null, null, {
     processed: claimed.length,
     accepted,
     skipped,
     failed,
-  });
+  }));
 
   return {
     ok: true,
