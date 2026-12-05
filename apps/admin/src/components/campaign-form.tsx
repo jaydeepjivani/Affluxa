@@ -6,8 +6,10 @@ import { useFormStatus } from 'react-dom';
 import { DateTimePicker, SearchSelect } from '@affluxa/ui';
 import {
   CAMPAIGN_STATUSES,
+  HOST_BRAND_HOSTS,
   PAYOUT_MODELS,
   canTransitionCampaignStatus,
+  defaultHostBrand,
   validateCampaignWrite,
   type CampaignRecord,
   type CampaignStatus,
@@ -25,6 +27,7 @@ type Values = {
   vertical: string;
   category: string;
   external_campaign_id: string;
+  hostname: string;
   tracking_domain_id: string;
   status: string;
   payout_amount: string;
@@ -42,6 +45,7 @@ function initialValues(campaign?: CampaignRecord): Values {
     vertical: campaign?.vertical ?? '',
     category: campaign?.category ?? '',
     external_campaign_id: campaign?.external_campaign_id ?? '',
+    hostname: campaign?.hostname ?? '',
     tracking_domain_id: campaign?.tracking_domain_id ?? '',
     status: campaign?.status ?? 'draft',
     payout_amount: campaign?.payout_amount != null ? String(campaign.payout_amount) : '',
@@ -147,6 +151,7 @@ export function CampaignForm({
 
   const checks = [
     { ok: Boolean(values.name.trim()), text: values.name.trim() ? 'Name set' : 'Add a campaign name' },
+    { ok: Boolean(values.hostname), text: values.hostname ? 'Host set' : 'Choose the host this campaign is offered on' },
     { ok: amount != null, text: amount != null ? 'Default payout set' : 'No default payout — set one or per assignment' },
     { ok: !regions.invalid.length, text: regions.invalid.length ? `Invalid region codes: ${regions.invalid.join(', ')}` : regions.codes.length ? `${regions.codes.length} regions` : 'All regions' },
     { ok: !capsError, text: capsError ?? (daily == null && total == null ? 'No caps (unlimited)' : 'Caps valid') },
@@ -188,6 +193,18 @@ export function CampaignForm({
               className={`${ui.input} ${ui.inputMono}`}
             />
             <span className={ui.fieldHint}>Must be unique · maps leads from CI4</span>
+          </label>
+          <label className={ui.field} htmlFor="cmp-host">
+            Host *
+            <SearchSelect id="cmp-host" name="hostname" required value={values.hostname} onChange={set('hostname')} className={ui.input}>
+              <option value="">Select a host</option>
+              {HOST_BRAND_HOSTS.map((host) => (
+                <option key={host} value={host}>
+                  {defaultHostBrand(host)?.label ?? host} · {host}
+                </option>
+              ))}
+            </SearchSelect>
+            <span className={ui.fieldHint}>Employees and partners on this host see the campaign. Admins see every host.</span>
           </label>
           <label className={ui.field} htmlFor="cmp-domain">
             Tracking domain
@@ -388,6 +405,10 @@ export function CampaignForm({
           <dt>Campaign</dt>
           <dd>
             <b>{values.name.trim() || '—'}</b>
+          </dd>
+          <dt>Host</dt>
+          <dd>
+            <b>{values.hostname ? (defaultHostBrand(values.hostname)?.label ?? values.hostname) : '—'}</b>
           </dd>
           <dt>Status</dt>
           <dd>

@@ -6,6 +6,7 @@ import {
   type ParameterProfileRecord,
   type ParameterProfileStatus,
 } from '@affluxa/shared';
+import { hostnameBlocked } from '@/lib/campaigns/campaign-host-scope';
 import { createClient } from '@/lib/supabase/server';
 
 type ServiceResult<T> =
@@ -126,10 +127,10 @@ export async function createProfile(
   const supabase = await createClient();
   const { data: campaign } = await supabase
     .from('campaigns')
-    .select('id')
+    .select('id, hostname')
     .eq('id', profileInsert.campaign_id)
     .maybeSingle();
-  if (!campaign) {
+  if (!campaign || (await hostnameBlocked((campaign as { hostname?: string | null }).hostname))) {
     return { ok: false, error: 'campaign_id does not exist.', status: 400 };
   }
 

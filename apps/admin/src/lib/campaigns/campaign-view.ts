@@ -1,11 +1,17 @@
 import {
   CAMPAIGN_STATUSES,
   canTransitionCampaignStatus,
+  defaultHostBrand,
   type CampaignRecord,
   type CampaignStatus,
 } from '@affluxa/shared';
 
 /** View helpers for the campaign pages (pure; no I/O). */
+
+export function campaignHostLabel(hostname: string | null | undefined): string {
+  if (!hostname) return 'No host';
+  return defaultHostBrand(hostname)?.label ?? hostname;
+}
 
 export const PAYOUT_MODEL_HINT: Record<string, string> = {
   CPL: 'per accepted lead',

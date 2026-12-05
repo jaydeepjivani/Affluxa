@@ -5,6 +5,7 @@ import { isPublicPath } from './middleware';
 describe('admin auth route guards', () => {
   it('allows unauthenticated public auth paths', () => {
     expect(isPublicPath('/login')).toBe(true);
+    expect(isPublicPath('/brand-asset/logo_login')).toBe(true);
     expect(isPublicPath('/reset-password')).toBe(true);
     expect(isPublicPath('/auth/callback')).toBe(true);
     expect(isPublicPath('/auth/callback/extra')).toBe(true);

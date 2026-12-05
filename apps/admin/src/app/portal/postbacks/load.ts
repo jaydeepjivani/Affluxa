@@ -1,4 +1,5 @@
 import type { Permission } from '@affluxa/shared';
+import { visibleCampaignIds } from '@/lib/campaigns/campaign-host-scope';
 import { requirePortalPage } from '@/lib/affiliate-portal/portal-page';
 import { listAffiliateOwnLinks } from '@/lib/affiliate-portal/portal-service';
 import { firstName, greetingFor } from '@/lib/format';
@@ -20,8 +21,10 @@ export type PostbackCampaign = { id: string; name: string };
 export async function loadPostbacksPage(permission: Permission, path: string, crumb?: string) {
   const ctx = await requirePortalPage(permission, path);
   const links = await listAffiliateOwnLinks(ctx.profile.affiliate_id).catch(() => null);
-  const campaigns: PostbackCampaign[] =
+  const assigned: PostbackCampaign[] =
     links && links.ok ? links.value.campaigns.map((c) => ({ id: c.campaign_id, name: c.campaign_name })) : [];
+  const visible = await visibleCampaignIds(assigned.map((campaign) => campaign.id));
+  const campaigns = visible === 'all' ? assigned : assigned.filter((campaign) => visible.has(campaign.id));
   const shell: PostbacksShell = {
     user: ctx.user,
     company: {

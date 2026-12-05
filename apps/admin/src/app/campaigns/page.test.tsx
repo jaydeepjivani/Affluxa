@@ -24,6 +24,7 @@ const campaign: CampaignRecord = {
   starts_at: '2026-11-01T08:00:00.000Z',
   ends_at: null,
   tracking_domain_id: null,
+  hostname: 'leads.adafftech.com',
   created_at: '2026-10-01T10:00:00.000Z',
   updated_at: '2026-11-02T10:00:00.000Z',
 };
@@ -38,6 +39,7 @@ describe('campaigns list', () => {
     const html = list({}, page([campaign]));
     expect(html).toContain('Solar NL');
     expect(html).toContain('CI4-77');
+    expect(html).toContain('Adafftech');
     expect(html).toContain('30 EUR');
     expect(html).toContain('+1');
     expect(html).toContain('Live');
@@ -77,7 +79,7 @@ describe('campaign detail', () => {
     const html = detail({ saved: '1' }, { ok: true, value: campaign });
     for (const name of [
       'id', 'name', 'vertical', 'category', 'status', 'payout_amount', 'payout_currency', 'payout_model', 'daily_cap',
-      'total_cap', 'allowed_regions', 'external_campaign_id', 'tracking_domain_id', 'availability_notes', 'starts_at', 'ends_at',
+      'total_cap', 'allowed_regions', 'external_campaign_id', 'hostname', 'tracking_domain_id', 'availability_notes', 'starts_at', 'ends_at',
     ]) {
       expect(html).toContain(`name="${name}"`);
     }
@@ -85,6 +87,7 @@ describe('campaign detail', () => {
     expect(html).toMatch(/value="paused"[^>]*>Pause|name="status" value="paused"/);
     expect(html).toContain('Archive this campaign? Archived is terminal.');
     expect(html).toContain('Not ready for traffic.');
+    expect(html).toContain('Host: Adafftech');
     expect(html).toContain('campaign.update');
     expect(html).toContain(`href="/assignments?campaign_id=${campaign.id}"`);
   });

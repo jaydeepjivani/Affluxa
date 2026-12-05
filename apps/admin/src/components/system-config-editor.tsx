@@ -11,12 +11,12 @@ import {
 } from '@affluxa/shared';
 import type { HostBrandDraft } from '@affluxa/shared';
 import { saveBrandingThemeAction, saveSystemSettingsAction } from '@/app/system/actions';
+import { HostAssetEditor } from '@/components/host-asset-editor';
 import { HostBrandEditor } from '@/components/host-brand-editor';
 import { formatMetadata } from '@/lib/audit/audit-view';
 import { ActivityLogTable } from '@/components/activity-log-table';
 import styles from '@/app/system/system.module.css';
 import {
-  ASSET_LABELS,
   BRANDING_COLOR_FIELDS,
   FIELD_TAB,
   HEX_COLOR,
@@ -24,7 +24,6 @@ import {
   contrastLabel,
   contrastRatio,
   diffDrafts,
-  formatBytes,
   formatDateExample,
   formatMoneyExample,
   formatTimestamp,
@@ -376,7 +375,6 @@ export function SystemConfigEditor({
     resourceId: entry.resource_id,
     metadata: formatMetadata(entry.metadata),
   }));
-  const assetByKey = new Map(assets.map((asset) => [asset.asset_key, asset]));
   const brandingStatus = brandingDirty ? 'Unsaved color changes' : branding.status === 'published' ? 'Published' : 'Draft';
   const brandingTone = brandingDirty || branding.status !== 'published' ? 'warn' : 'ok';
 
@@ -796,35 +794,13 @@ export function SystemConfigEditor({
 
           {/* Assets */}
           <div role="tabpanel" id="sys-panel-assets" aria-labelledby="sys-tab-assets" hidden={tab !== 'assets'} className={styles.panel}>
-            <Card title="Brand assets" note="PNG, JPEG, WebP, SVG or ICO · max 5 MB · stored privately">
-              <ul className={styles.assetList}>
-                {Object.entries(ASSET_LABELS).map(([key, meta]) => {
-                  const asset = assetByKey.get(key);
-                  return (
-                    <li key={key} className={styles.assetRow}>
-                      <span className={cls(styles.assetThumb, asset ? styles.assetStored : styles.assetEmpty)} aria-hidden="true">
-                        {asset ? 'stored' : 'empty'}
-                      </span>
-                      <span className={styles.assetText}>
-                        <span className={styles.assetName}>
-                          <b>{meta.label}</b>
-                          <code className={styles.code}>{key}</code>
-                        </span>
-                        <span className={asset ? styles.muted : styles.toneWarn}>
-                          {asset
-                            ? `${asset.content_type} · ${formatBytes(asset.byte_size)}${asset.updated_at ? ` · updated ${stamp(asset.updated_at, draft.timezone)}` : ''}`
-                            : `Not uploaded · ${meta.hint}`}
-                        </span>
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-              <span className={styles.muted}>
-                Files live in the private <code className={styles.code}>branding-private</code> bucket and are served via signed URLs —
-                never public by default.
-              </span>
-            </Card>
+            <p className={styles.muted}>
+              Each logo belongs to one hostname. Assigning a file on Adafftech does not change Adtekneka. Login uses the login logo, the shell uses the navigation logo (light or dark when those are set), and the browser tab uses the favicon.
+            </p>
+            <HostAssetEditor assets={assets} canManageBranding={canManageBranding} />
+            <span className={styles.muted}>
+              Files live in the private <code className={styles.code}>branding-private</code> bucket. PNG, JPEG, WebP, SVG or ICO · max 5 MB.
+            </span>
           </div>
 
           {/* Maintenance */}

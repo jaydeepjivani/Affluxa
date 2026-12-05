@@ -4,6 +4,7 @@ import {
   auditChangeMetadata,
   validateAssetUpload,
   validateBrandingTheme,
+  validateHostAsset,
 } from '@affluxa/shared';
 import { requirePermission } from '@/lib/auth/authorize';
 import { createClient } from '@/lib/supabase/server';
@@ -103,29 +104,31 @@ export async function POST(request: Request) {
     const profile = await requirePermission('branding.manage');
     const body = await request.json();
     const meta = {
+      hostname: String(body.hostname ?? ''),
       asset_key: String(body.asset_key ?? ''),
       content_type: String(body.content_type ?? ''),
       byte_size: Number(body.byte_size ?? 0),
     };
-    const valid = validateAssetUpload(meta);
+    const valid = validateHostAsset(meta);
     if (!valid.ok) {
       return NextResponse.json({ error: valid.error }, { status: 400 });
     }
 
-    const storage_path = `branding/${meta.asset_key}/${Date.now()}`;
+    const storage_path = `branding/${valid.value.hostname}/${valid.value.asset_key}/${Date.now()}`;
     const supabase = await createClient();
     const { data, error } = await supabase
       .from('system_assets')
       .upsert(
         {
-          asset_key: meta.asset_key,
+          hostname: valid.value.hostname,
+          asset_key: valid.value.asset_key,
           storage_path,
-          content_type: meta.content_type,
-          byte_size: meta.byte_size,
+          content_type: valid.value.content_type,
+          byte_size: valid.value.byte_size,
           is_private: true,
           created_by: profile.id,
         },
-        { onConflict: 'asset_key' },
+        { onConflict: 'hostname,asset_key' },
       )
       .select('*')
       .maybeSingle();

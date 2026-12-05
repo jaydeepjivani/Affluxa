@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { DEFAULT_SYSTEM_SETTINGS, presentSettingsForHost, type HostBrand, type SystemSettings } from '@affluxa/shared';
 import styles from '@/app/auth.module.css';
+import { requestHostAssetUrl } from '@/lib/system/host-assets';
 import { resolveRequestHostBrand } from '@/lib/system/host-brands';
 import { getSystemSettings } from '@/lib/system/settings-service';
 import { ClearTheme, ClearThemeToggle } from './clear-theme';
@@ -28,6 +29,8 @@ export async function getAuthPageSettings(): Promise<SystemSettings> {
 
 export async function getAuthPageLogo(): Promise<string | null> {
   try {
+    const uploaded = await requestHostAssetUrl('logo_login');
+    if (uploaded) return uploaded;
     const brand = await resolveRequestHostBrand();
     return brand?.logo_url ?? null;
   } catch {

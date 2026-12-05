@@ -17,6 +17,7 @@ import {
   type WhatsAppSettingsPublic,
 } from '@affluxa/shared';
 import { affiliateListGate, assertAffiliateVisible, resolvePartnerScope, retainAffiliateRows } from '@/lib/affiliates/partner-scope';
+import { anyCampaignHiddenFromActor } from '@/lib/campaigns/campaign-host-scope';
 import { createClient } from '@/lib/supabase/server';
 import { hasServiceRoleConfigured } from '@/lib/supabase/env';
 import { encryptSecret, decryptSecret } from '@/lib/integration/secret-crypto';
@@ -320,6 +321,9 @@ export async function upsertRule(
 ): Promise<ServiceResult<NotificationRule>> {
   const parsed = validateNotificationRuleWrite(input);
   if (!parsed.ok) return { ok: false, error: parsed.error, status: 400 };
+  if (await anyCampaignHiddenFromActor(parsed.value.campaign_ids)) {
+    return { ok: false, error: 'Campaign not found.', status: 404 };
+  }
   const store = getWhatsAppRuntimeStore();
   if (hasServiceRoleConfigured() && !store.templates.has(parsed.value.template_id)) {
     const templates = await dbListTemplates();

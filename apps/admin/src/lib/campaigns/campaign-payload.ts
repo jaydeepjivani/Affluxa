@@ -24,5 +24,6 @@ export function campaignPayloadFromForm(formData: FormData) {
     starts_at: formString(formData, 'starts_at') || null,
     ends_at: formString(formData, 'ends_at') || null,
     tracking_domain_id: formString(formData, 'tracking_domain_id') || null,
+    hostname: formString(formData, 'hostname'),
   };
 }
