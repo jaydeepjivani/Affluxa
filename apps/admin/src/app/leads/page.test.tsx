@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { LeadDetail } from '@affluxa/shared';
+import type { ClickAttribution } from '@/lib/leads/lead-attribution';
 import { LeadsListScreen } from './page';
 import { LeadDetailScreen } from './[id]/page';
 
@@ -35,23 +36,62 @@ const lead: LeadDetail = {
   filter_logs: [],
 };
 const pageOf = (items: LeadDetail[]) => ({ ok: true as const, value: { items, page: 1, pageSize: 25, total: items.length, totalPages: 1 } });
+const attribution: ClickAttribution = {
+  campaign: { name: 'Solar NL', id: '22222222-2222-4222-8222-222222222222', shortCode: '123456789' },
+  partner: { name: 'Northwind', id: '33333333-3333-4333-8333-333333333333', shortCode: '987654321' },
+  rotator: { name: 'Roof rotator', id: '44444444-4444-4444-8444-444444444444', shortCode: '111111111' },
+  destination: { name: 'Offer A', id: '55555555-5555-4555-8555-555555555555', shortCode: '222222222' },
+};
 
 describe('leads list', () => {
-  const list = (params: Record<string, string>, result: Parameters<typeof LeadsListScreen>[0]['result']) =>
+  const list = (
+    params: Record<string, string>,
+    result: Parameters<typeof LeadsListScreen>[0]['result'],
+    attributions: Record<string, ClickAttribution> = { c_123: attribution },
+  ) =>
     renderToStaticMarkup(
-      createElement(LeadsListScreen, { user, brand: 'AFFLUXA', timezone: 'UTC', params, result, campaigns: [{ id: lead.campaign_id!, name: 'Solar NL' }], affiliates: [] }),
+      createElement(LeadsListScreen, {
+        user,
+        brand: 'AFFLUXA',
+        timezone: 'UTC',
+        params,
+        result,
+        attributions,
+        campaigns: [{ id: lead.campaign_id!, name: 'Solar NL' }],
+        affiliates: [],
+      }),
     );
 
-  it('renders rows with names, tracking and all filters', () => {
+  it('renders the click identity in full and the CRM ids beside it', () => {
     const html = list({}, pageOf([lead]));
     expect(html).toContain('CI4-1001');
+    expect(html).toContain(lead.id);
     expect(html).toContain('Solar NL');
+    expect(html).toContain('22222222-2222-4222-8222-222222222222');
+    expect(html).toContain('123456789');
+    expect(html).toContain('Northwind');
+    expect(html).toContain('33333333-3333-4333-8333-333333333333');
+    expect(html).toContain('987654321');
+    expect(html).toContain('Roof rotator');
+    expect(html).toContain('Offer A');
+    expect(html).toContain('CMP-1');
     expect(html).toContain('AFF-1');
     expect(html).toContain('30 EUR');
-    expect(html).toContain('click=');
+    expect(html).toContain('click=</span>c_123');
+    expect(html).toContain('subid=</span>fb');
+    expect(html).not.toContain('…');
+    expect(html).not.toContain('>Region<');
     expect(html).toContain('ADMIN ONLY');
     for (const name of ['q', 'country', 'click_id', 'campaign_id', 'affiliate_id', 'pageSize']) expect(html).toContain(`name="${name}"`);
     expect(html).toContain('href="/leads?status=sold"');
+  });
+
+  it('shows a dash when the click does not match an Affluxa rotator click', () => {
+    const html = list({}, pageOf([lead]), {});
+    expect(html).toContain('CI4-1001');
+    expect(html).toContain('CMP-1');
+    expect(html).not.toContain('>Solar NL</span>');
+    expect(html).not.toContain('Northwind');
   });
 
   it('keeps region / external_lead_id filters and shows states', () => {
@@ -66,15 +106,30 @@ describe('leads list', () => {
 
 describe('lead detail', () => {
   it('shows summary, history, fields, tracking and the audit notice', () => {
-    const html = renderToStaticMarkup(createElement(LeadDetailScreen, { user, brand: 'AFFLUXA', timezone: 'UTC', result: { ok: true, value: lead } }));
+    const html = renderToStaticMarkup(
+      createElement(LeadDetailScreen, { user, brand: 'AFFLUXA', timezone: 'UTC', result: { ok: true, value: lead }, attribution }),
+    );
     expect(html).toContain('Lead <span');
     expect(html).toContain('CI4-1001');
+    expect(html).toContain(lead.id);
     expect(html).toContain('lead.view');
     expect(html).toContain('postcode');
     expect(html).toContain('1011AB');
     expect(html).toContain('Status → sold');
     expect(html).toContain('c_123');
+    expect(html).toContain('Solar NL');
+    expect(html).toContain('123456789');
+    expect(html).toContain('Northwind');
+    expect(html).toContain('987654321');
+    expect(html).toContain('Roof rotator');
+    expect(html).toContain('Offer A');
+    expect(html).toContain('222222222');
+    expect(html).toContain('CMP-1');
+    expect(html).toContain('AFF-1');
     expect(html).toContain('href="/campaigns/22222222-2222-4222-8222-222222222222"');
+    expect(html).toContain('href="/affiliates/33333333-3333-4333-8333-333333333333"');
+    expect(html).toContain('href="/rotators/44444444-4444-4444-8444-444444444444"');
+    expect(html).not.toContain('…');
   });
 
   it('shows load errors', () => {
