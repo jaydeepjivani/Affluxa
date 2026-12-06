@@ -150,9 +150,6 @@ Content-Type: application/json`}
             </tr>
           ))}
         </DataTable>
-        <pre style={codeBlockStyle} tabIndex={0}>
-          {phpSnippetV2}
-        </pre>
       </Card>
 
       <Card
@@ -195,10 +192,15 @@ Content-Type: application/json`}
       <Card
         className="afx-section"
         title="CI4 PHP example"
-        description="Minimal curl delivery. Full outbox worker lives in examples/ci4-outbox/."
+        description="Version 1 signs an HMAC. Version 2 sends the integration secret as a bearer token."
       >
+        <h3 style={{ margin: '0 0 0.35rem', fontSize: '1rem' }}>Version 1</h3>
         <pre style={codeBlockStyle} tabIndex={0}>
           {phpSnippet}
+        </pre>
+        <h3 style={{ margin: '1.25rem 0 0.35rem', fontSize: '1rem' }}>Version 2</h3>
+        <pre style={codeBlockStyle} tabIndex={0}>
+          {phpSnippetV2}
         </pre>
       </Card>
     </div>

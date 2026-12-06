@@ -330,6 +330,9 @@ describe('CI4 webhook docs', () => {
     expect(html).toContain('external_lead_id');
     expect(html).toContain('evt_ci4_lead_1001_sold');
     expect(html).toContain('hash_hmac');
+    expect(html).toContain('Version 1');
+    expect(html).toContain('Version 2');
+    expect(html).toContain('aria-label="CI4 PHP example"');
     expect(html).toContain('Responses &amp; retries');
     expect(html).toContain('Rate limit exceeded.');
     expect(html).toContain('Test a signature');
