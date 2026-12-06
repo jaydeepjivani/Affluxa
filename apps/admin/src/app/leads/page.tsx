@@ -11,7 +11,7 @@ import { LEAD_STATUS_TONE, leadPayoutLabel, trackingEntries } from '@/lib/leads/
 import { tableHrefFactory } from '@/lib/table-query';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
 import { DeleteRecordButton } from '@/components/delete-record-button';
-import { IdentityLines, PlainValue, attributionFor } from './lead-identity';
+import { CopyIcon, CopyId, IdentityLines, IdOrDash, TrackingStack, attributionFor } from './lead-identity';
 import ui from '../clear-ui.module.css';
 import styles from './leads.module.css';
 
@@ -246,18 +246,26 @@ export function LeadsListScreen({
             )
           ) : (
             <>
-              <div className={`${ui.tableWrap} ${styles.scroll}`}>
+              <div className={ui.tableWrap}>
                 <table className={`${ui.table} ${styles.fullTable}`}>
                   <caption className="afx-visually-hidden">Synchronized leads</caption>
+                  <colgroup>
+                    <col style={{ width: '16%' }} />
+                    <col style={{ width: '18%' }} />
+                    <col style={{ width: '18%' }} />
+                    <col style={{ width: '14%' }} />
+                    <col style={{ width: '8%' }} />
+                    <col style={{ width: '8%' }} />
+                    <col style={{ width: '14%' }} />
+                    <col style={{ width: '12%' }} />
+                    <col style={{ width: '72px' }} />
+                  </colgroup>
                   <thead>
                     <tr>
                       <th scope="col">External ID</th>
                       <th scope="col">Campaign</th>
                       <th scope="col">Partner</th>
-                      <th scope="col">Rotator</th>
-                      <th scope="col">Destination</th>
-                      <th scope="col">CRM Campaign</th>
-                      <th scope="col">CRM Affiliate</th>
+                      <th scope="col">CRM C/A</th>
                       <th scope="col">Status</th>
                       <th scope="col">Payout</th>
                       <th scope="col">Tracking</th>
@@ -269,57 +277,42 @@ export function LeadsListScreen({
                   </thead>
                   <tbody>
                     {result.value.items.map((lead) => {
-                      const track = trackingEntries(lead.tracking);
                       const attribution = attributionFor(lead.tracking.click_id, attributions);
                       return (
                         <tr key={lead.id}>
                           <td>
                             <span className={styles.cellStack}>
-                              <Link href={`/leads/${lead.id}`} className={`${styles.extLink} ${styles.full}`}>
-                                {lead.external_lead_id}
-                              </Link>
-                              <span className={`${ui.sub} ${ui.mono} ${styles.full}`}>{lead.id}</span>
+                              <span className={styles.idRow}>
+                                <Link href={`/leads/${lead.id}`} className={styles.extLink}>
+                                  {lead.external_lead_id}
+                                </Link>
+                                <CopyIcon value={lead.external_lead_id} label="Copy CRM lead id" />
+                              </span>
+                              <CopyId value={lead.id} label="Copy Affluxa lead id" />
                             </span>
                           </td>
                           <td>
-                            <IdentityLines entity={attribution.campaign} />
+                            <IdentityLines entity={attribution.campaign} kind="campaign" />
                           </td>
                           <td>
-                            <IdentityLines entity={attribution.partner} />
+                            <IdentityLines entity={attribution.partner} kind="partner" />
                           </td>
                           <td>
-                            <span className={styles.full}>{attribution.rotator?.name || '-'}</span>
-                          </td>
-                          <td>
-                            <span className={styles.full}>{attribution.destination?.name || '-'}</span>
-                          </td>
-                          <td>
-                            <PlainValue value={lead.campaign_external_id} />
-                          </td>
-                          <td>
-                            <PlainValue value={lead.affiliate_external_id} />
+                            <span className={styles.cellStack}>
+                              <IdOrDash value={lead.campaign_external_id} label="Copy CRM campaign id" />
+                              <IdOrDash value={lead.affiliate_external_id} label="Copy CRM affiliate id" />
+                            </span>
                           </td>
                           <td>
                             <span className={`${ui.pill} ${ui[LEAD_STATUS_TONE[lead.status] ?? 'tone-archived']}`}>{cap(lead.status)}</span>
                           </td>
                           <td>
-                            <b className={styles.full}>{leadPayoutLabel(lead)}</b>
+                            <b>{leadPayoutLabel(lead)}</b>
                           </td>
                           <td>
-                            {track.length ? (
-                              <span className={styles.track}>
-                                {track.map((entry) => (
-                                  <span key={entry.key} className={styles.trackValue}>
-                                    <span className={styles.trackKey}>{entry.label}=</span>
-                                    {entry.value}
-                                  </span>
-                                ))}
-                              </span>
-                            ) : (
-                              <span className={ui.muted}>-</span>
-                            )}
+                            <TrackingStack entries={trackingEntries(lead.tracking)} />
                           </td>
-                          <td className={`${ui.sub} ${styles.full}`}>{formatAffiliateDateTime(lead.source_occurred_at ?? lead.created_at, timezone)}</td>
+                          <td className={ui.sub}>{formatAffiliateDateTime(lead.source_occurred_at ?? lead.created_at, timezone)}</td>
                           <td className={ui.num}>
                             <span className={ui.actionCluster}>
                               <DeleteRecordButton resource="leads" id={lead.id} name={lead.external_lead_id} kind="lead" />
@@ -339,39 +332,34 @@ export function LeadsListScreen({
                   const attribution = attributionFor(lead.tracking.click_id, attributions);
                   return (
                     <li key={lead.id} className={ui.mCard}>
-                      <Link href={`/leads/${lead.id}`}>
-                        <span className={ui.mCardTop}>
-                          <b className={`${ui.mono} ${styles.full}`}>{lead.external_lead_id}</b>
-                          <span className={`${ui.pill} ${ui[LEAD_STATUS_TONE[lead.status] ?? 'tone-archived']}`}>{cap(lead.status)}</span>
+                      <span className={ui.mCardTop}>
+                        <span className={styles.idRow}>
+                          <Link href={`/leads/${lead.id}`} className={styles.extLink}>
+                            {lead.external_lead_id}
+                          </Link>
+                          <CopyIcon value={lead.external_lead_id} label="Copy CRM lead id" />
                         </span>
-                        <span className={`${ui.sub} ${ui.mono} ${styles.full}`}>{lead.id}</span>
-                        <span className={styles.cardLine}>
-                          <span className={styles.cardKey}>Campaign</span>
-                          <IdentityLines entity={attribution.campaign} />
+                        <span className={`${ui.pill} ${ui[LEAD_STATUS_TONE[lead.status] ?? 'tone-archived']}`}>{cap(lead.status)}</span>
+                      </span>
+                      <CopyId value={lead.id} label="Copy Affluxa lead id" />
+                      <span className={styles.cardLine}>
+                        <span className={styles.cardKey}>Campaign</span>
+                        <IdentityLines entity={attribution.campaign} kind="campaign" />
+                      </span>
+                      <span className={styles.cardLine}>
+                        <span className={styles.cardKey}>Partner</span>
+                        <IdentityLines entity={attribution.partner} kind="partner" />
+                      </span>
+                      <span className={styles.cardLine}>
+                        <span className={styles.cardKey}>CRM C/A</span>
+                        <span className={styles.cellStack}>
+                          <IdOrDash value={lead.campaign_external_id} label="Copy CRM campaign id" />
+                          <IdOrDash value={lead.affiliate_external_id} label="Copy CRM affiliate id" />
                         </span>
-                        <span className={styles.cardLine}>
-                          <span className={styles.cardKey}>Partner</span>
-                          <IdentityLines entity={attribution.partner} />
-                        </span>
-                        <span className={styles.cardLine}>
-                          <span className={styles.cardKey}>Rotator</span>
-                          <span className={styles.full}>{attribution.rotator?.name || '-'}</span>
-                        </span>
-                        <span className={styles.cardLine}>
-                          <span className={styles.cardKey}>Destination</span>
-                          <span className={styles.full}>{attribution.destination?.name || '-'}</span>
-                        </span>
-                        <span className={styles.cardLine}>
-                          <span className={styles.cardKey}>CRM campaign</span>
-                          <PlainValue value={lead.campaign_external_id} />
-                        </span>
-                        <span className={styles.cardLine}>
-                          <span className={styles.cardKey}>CRM affiliate</span>
-                          <PlainValue value={lead.affiliate_external_id} />
-                        </span>
-                        <span className={ui.sub}>{leadPayoutLabel(lead)}</span>
-                        <span className={ui.sub}>{formatAffiliateDateTime(lead.source_occurred_at ?? lead.created_at, timezone)}</span>
-                      </Link>
+                      </span>
+                      <TrackingStack entries={trackingEntries(lead.tracking)} />
+                      <span className={ui.sub}>{leadPayoutLabel(lead)}</span>
+                      <span className={ui.sub}>{formatAffiliateDateTime(lead.source_occurred_at ?? lead.created_at, timezone)}</span>
                       <DeleteRecordButton resource="leads" id={lead.id} name={lead.external_lead_id} kind="lead" />
                     </li>
                   );

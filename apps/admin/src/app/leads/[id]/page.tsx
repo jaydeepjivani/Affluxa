@@ -9,7 +9,7 @@ import { LEAD_STATUS_TONE, leadPayoutLabel, leadTimeline, regionLabel, trackingE
 import { ClearAdminShell } from '@/components/clear-admin-shell';
 import { DeleteRecordButton } from '@/components/delete-record-button';
 import { LeadHistory } from '@/components/lead-history';
-import { AttributionBlock, TextBlock, attributionFor } from '../lead-identity';
+import { AttributionBlock, CopyId, TextBlock, TrackingStack, attributionFor } from '../lead-identity';
 import ui from '../../clear-ui.module.css';
 import styles from '../leads.module.css';
 
@@ -100,7 +100,7 @@ export function LeadDetailScreen({
               <span className={`${ui.pill} ${ui.pillLg} ${ui[LEAD_STATUS_TONE[lead.status] ?? 'tone-archived']}`}>{cap(lead.status)}</span>
             </div>
             <p className={ui.lede}>
-              <span className={ui.mono}>{lead.id}</span>
+              <CopyId value={lead.id} label="Copy Affluxa lead id" />
             </p>
           </div>
           <div className={ui.headerActions}>
@@ -122,8 +122,8 @@ export function LeadDetailScreen({
             <span className={ui.cardNote}>Resolved from the click id on this lead</span>
           </div>
           <div className={styles.attrib}>
-            <TextBlock label="CRM lead id" value={lead.external_lead_id} />
-            <TextBlock label="Affluxa lead" value={lead.id} />
+            <TextBlock label="CRM lead id" value={lead.external_lead_id} copyLabel="Copy CRM lead id" />
+            <TextBlock label="Affluxa lead" value={lead.id} copyLabel="Copy Affluxa lead id" />
             <AttributionBlock
               label="Campaign"
               entity={attribution.campaign}
@@ -140,8 +140,8 @@ export function LeadDetailScreen({
               href={attribution.rotator ? `/rotators/${attribution.rotator.id}` : undefined}
             />
             <AttributionBlock label="Destination" entity={attribution.destination} />
-            <TextBlock label="CRM campaign" value={lead.campaign_external_id} />
-            <TextBlock label="CRM affiliate" value={lead.affiliate_external_id} />
+            <TextBlock label="CRM campaign" value={lead.campaign_external_id} copyLabel="Copy CRM campaign id" />
+            <TextBlock label="CRM affiliate" value={lead.affiliate_external_id} copyLabel="Copy CRM affiliate id" />
           </div>
         </section>
 
@@ -155,9 +155,11 @@ export function LeadDetailScreen({
                 <dt>Status</dt>
                 <dd>{lead.status}</dd>
                 <dt>Integration</dt>
-                <dd className={`${ui.mono} ${styles.full}`}>{lead.integration_id}</dd>
+                <dd>
+                  <CopyId value={lead.integration_id} label="Copy integration id" />
+                </dd>
                 <dt>Click id</dt>
-                <dd className={`${ui.mono} ${styles.full}`}>{lead.tracking.click_id || '-'}</dd>
+                <dd>{lead.tracking.click_id ? <CopyId value={lead.tracking.click_id} label="Copy click id" /> : '-'}</dd>
                 <dt>Region / Country</dt>
                 <dd>{regionLabel(lead, ' / ')}</dd>
                 <dt>Occurred</dt>
@@ -249,18 +251,7 @@ export function LeadDetailScreen({
                 </h2>
                 <span className={ui.cardNote}>{track.length ? `${track.length} values` : 'No tracking data'}</span>
               </div>
-              {track.length ? (
-                <dl className={ui.kv}>
-                  {track.map((entry) => (
-                    <div key={entry.key} style={{ display: 'contents' }}>
-                      <dt className={ui.mono}>{entry.key}</dt>
-                      <dd className={ui.mono}>{entry.value}</dd>
-                    </div>
-                  ))}
-                </dl>
-              ) : (
-                <p className={ui.note}>—</p>
-              )}
+              <TrackingStack entries={track} />
             </section>
             <section className={ui.card} aria-labelledby="lead-links">
               <h2 className={ui.cardTitle} id="lead-links">
