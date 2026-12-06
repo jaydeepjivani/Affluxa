@@ -3,13 +3,15 @@ import { redirect } from 'next/navigation';
 import { buildTableHref, PaginationBar, SearchSelect } from '@affluxa/ui';
 import { LEAD_STATUSES } from '@affluxa/shared';
 import { requirePermission } from '@/lib/auth/authorize';
-import { listLeads } from '@/lib/leads/lead-service';
-import { LEAD_STATUS_TONE, leadPayoutLabel, regionLabel, trackingEntries } from '@/lib/leads/lead-view';
 import { loadAssignmentRefs } from '@/lib/affiliate-campaigns/assignment-refs';
 import { formatAffiliateDateTime, loadAdminLocale } from '@/lib/affiliates/affiliate-view';
+import { loadClickAttributions, type ClickAttribution } from '@/lib/leads/lead-attribution';
+import { listLeads } from '@/lib/leads/lead-service';
+import { LEAD_STATUS_TONE, leadPayoutLabel, trackingEntries } from '@/lib/leads/lead-view';
 import { tableHrefFactory } from '@/lib/table-query';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
 import { DeleteRecordButton } from '@/components/delete-record-button';
+import { IdentityLines, PlainValue, attributionFor } from './lead-identity';
 import ui from '../clear-ui.module.css';
 import styles from './leads.module.css';
 
@@ -67,6 +69,9 @@ export default async function LeadsPage({
     loadAssignmentRefs().catch(() => null),
     loadAdminLocale(),
   ]);
+  const attributions = result.ok
+    ? await loadClickAttributions(result.value.items.map((lead) => lead.tracking.click_id))
+    : {};
 
   return (
     <LeadsListScreen
@@ -75,6 +80,7 @@ export default async function LeadsPage({
       timezone={locale.timezone}
       params={params}
       result={result}
+      attributions={attributions}
       campaigns={refs && refs.campaigns.ok ? refs.campaigns.value.map(({ id, name }) => ({ id, name })) : []}
       affiliates={refs ? refs.affiliates.map(({ id, name }) => ({ id, name })) : []}
     />
@@ -87,6 +93,7 @@ export function LeadsListScreen({
   timezone,
   params,
   result,
+  attributions,
   campaigns,
   affiliates,
 }: {
@@ -95,6 +102,7 @@ export function LeadsListScreen({
   timezone: string;
   params: Params;
   result: ListResult;
+  attributions: Record<string, ClickAttribution>;
   campaigns: Ref[];
   affiliates: Ref[];
 }) {
@@ -109,9 +117,7 @@ export function LeadsListScreen({
     affiliate_id: params.affiliate_id,
     pageSize: params.pageSize,
   };
-  const campaignName = new Map(campaigns.map((c) => [c.id, c.name]));
-  const affiliateName = new Map(affiliates.map((a) => [a.id, a.name]));
-  const withCurrent = (list: Ref[], id?: string) => (id && !list.some((item) => item.id === id) ? [{ id, name: `${id.slice(0, 8)}…` }, ...list] : list);
+  const withCurrent = (list: Ref[], id?: string) => (id && !list.some((item) => item.id === id) ? [{ id, name: id }, ...list] : list);
   const hasFilters = Boolean(
     params.q?.trim() || params.status || params.region || params.country || params.click_id || params.external_lead_id || params.campaign_id || params.affiliate_id,
   );
@@ -169,7 +175,7 @@ export function LeadsListScreen({
             {params.external_lead_id ? <input type="hidden" name="external_lead_id" value={params.external_lead_id} /> : null}
             <label className={styles.box}>
               <span>Search</span>
-              <input type="search" name="q" defaultValue={params.q ?? ''} placeholder="External ID, click, region" />
+              <input type="search" name="q" defaultValue={params.q ?? ''} placeholder="External ID or click" />
             </label>
             <label className={styles.box}>
               <span>Country</span>
@@ -177,7 +183,7 @@ export function LeadsListScreen({
             </label>
             <label className={styles.box}>
               <span>Click ID</span>
-              <input name="click_id" className={styles.mid} defaultValue={params.click_id ?? ''} placeholder="ck_…" />
+              <input name="click_id" className={styles.mid} defaultValue={params.click_id ?? ''} placeholder="clk_abc" />
             </label>
             <label className={styles.box}>
               <span>Campaign</span>
@@ -240,31 +246,21 @@ export function LeadsListScreen({
             )
           ) : (
             <>
-              <div className={ui.tableWrap}>
-                <table className={ui.table}>
+              <div className={`${ui.tableWrap} ${styles.scroll}`}>
+                <table className={`${ui.table} ${styles.fullTable}`}>
                   <caption className="afx-visually-hidden">Synchronized leads</caption>
-                  <colgroup>
-                    <col style={{ width: '15%' }} />
-                    <col className={ui.colContact} style={{ width: '18%' }} />
-                    <col style={{ width: '104px' }} />
-                    <col style={{ width: '11%' }} />
-                    <col style={{ width: '10%' }} />
-                    <col className={ui.colCreated} style={{ width: '19%' }} />
-                    <col style={{ width: '14%' }} />
-                    <col style={{ width: '64px' }} />
-                  </colgroup>
                   <thead>
                     <tr>
                       <th scope="col">External ID</th>
-                      <th scope="col" className={ui.colContact}>
-                        Campaign · affiliate
-                      </th>
+                      <th scope="col">Campaign</th>
+                      <th scope="col">Partner</th>
+                      <th scope="col">Rotator</th>
+                      <th scope="col">Destination</th>
+                      <th scope="col">CRM Campaign</th>
+                      <th scope="col">CRM Affiliate</th>
                       <th scope="col">Status</th>
-                      <th scope="col">Region</th>
                       <th scope="col">Payout</th>
-                      <th scope="col" className={ui.colCreated}>
-                        Tracking
-                      </th>
+                      <th scope="col">Tracking</th>
                       <th scope="col">Occurred</th>
                       <th scope="col">
                         <span className="afx-visually-hidden">Actions</span>
@@ -274,51 +270,56 @@ export function LeadsListScreen({
                   <tbody>
                     {result.value.items.map((lead) => {
                       const track = trackingEntries(lead.tracking);
+                      const attribution = attributionFor(lead.tracking.click_id, attributions);
                       return (
                         <tr key={lead.id}>
                           <td>
                             <span className={styles.cellStack}>
-                              <Link href={`/leads/${lead.id}`} className={`${styles.extLink} ${ui.ellipsis}`}>
+                              <Link href={`/leads/${lead.id}`} className={`${styles.extLink} ${styles.full}`}>
                                 {lead.external_lead_id}
                               </Link>
-                              <span className={`${ui.sub} ${ui.mono} ${ui.ellipsis}`}>{lead.integration_id.slice(0, 8)}</span>
+                              <span className={`${ui.sub} ${ui.mono} ${styles.full}`}>{lead.id}</span>
                             </span>
                           </td>
-                          <td className={ui.colContact}>
-                            <span className={styles.cellStack}>
-                              <span className={ui.ellipsis}>
-                                {(lead.campaign_id && campaignName.get(lead.campaign_id)) ?? lead.campaign_external_id ?? '—'}
-                              </span>
-                              <span className={`${ui.sub} ${ui.ellipsis}`}>
-                                {(lead.affiliate_id && affiliateName.get(lead.affiliate_id)) ?? lead.affiliate_external_id ?? '—'}
-                              </span>
-                            </span>
+                          <td>
+                            <IdentityLines entity={attribution.campaign} />
+                          </td>
+                          <td>
+                            <IdentityLines entity={attribution.partner} />
+                          </td>
+                          <td>
+                            <span className={styles.full}>{attribution.rotator?.name || '-'}</span>
+                          </td>
+                          <td>
+                            <span className={styles.full}>{attribution.destination?.name || '-'}</span>
+                          </td>
+                          <td>
+                            <PlainValue value={lead.campaign_external_id} />
+                          </td>
+                          <td>
+                            <PlainValue value={lead.affiliate_external_id} />
                           </td>
                           <td>
                             <span className={`${ui.pill} ${ui[LEAD_STATUS_TONE[lead.status] ?? 'tone-archived']}`}>{cap(lead.status)}</span>
                           </td>
                           <td>
-                            <span className={ui.ellipsis}>{regionLabel(lead)}</span>
+                            <b className={styles.full}>{leadPayoutLabel(lead)}</b>
                           </td>
                           <td>
-                            <b>{leadPayoutLabel(lead)}</b>
-                          </td>
-                          <td className={ui.colCreated}>
                             {track.length ? (
                               <span className={styles.track}>
-                                {track.slice(0, 2).map((entry) => (
-                                  <span key={entry.key} className={ui.chip} title={`${entry.label}=${entry.value}`}>
+                                {track.map((entry) => (
+                                  <span key={entry.key} className={styles.trackValue}>
                                     <span className={styles.trackKey}>{entry.label}=</span>
-                                    {entry.value.length > 12 ? `${entry.value.slice(0, 12)}…` : entry.value}
+                                    {entry.value}
                                   </span>
                                 ))}
-                                {track.length > 2 ? <span className={ui.chip}>+{track.length - 2}</span> : null}
                               </span>
                             ) : (
-                              <span className={ui.muted}>—</span>
+                              <span className={ui.muted}>-</span>
                             )}
                           </td>
-                          <td className={ui.sub}>{formatAffiliateDateTime(lead.source_occurred_at ?? lead.created_at, timezone)}</td>
+                          <td className={`${ui.sub} ${styles.full}`}>{formatAffiliateDateTime(lead.source_occurred_at ?? lead.created_at, timezone)}</td>
                           <td className={ui.num}>
                             <span className={ui.actionCluster}>
                               <DeleteRecordButton resource="leads" id={lead.id} name={lead.external_lead_id} kind="lead" />
@@ -334,21 +335,47 @@ export function LeadsListScreen({
                 </table>
               </div>
               <ul className={ui.cards} aria-label="Synchronized leads">
-                {result.value.items.map((lead) => (
-                  <li key={lead.id} className={ui.mCard}>
-                    <Link href={`/leads/${lead.id}`}>
-                      <span className={ui.mCardTop}>
-                        <b className={ui.mono}>{lead.external_lead_id}</b>
-                        <span className={`${ui.pill} ${ui[LEAD_STATUS_TONE[lead.status] ?? 'tone-archived']}`}>{cap(lead.status)}</span>
-                      </span>
-                      <span className={ui.sub}>
-                        {regionLabel(lead)} · {leadPayoutLabel(lead)}
-                      </span>
-                      <span className={ui.sub}>{formatAffiliateDateTime(lead.source_occurred_at ?? lead.created_at, timezone)}</span>
-                    </Link>
-                    <DeleteRecordButton resource="leads" id={lead.id} name={lead.external_lead_id} kind="lead" />
-                  </li>
-                ))}
+                {result.value.items.map((lead) => {
+                  const attribution = attributionFor(lead.tracking.click_id, attributions);
+                  return (
+                    <li key={lead.id} className={ui.mCard}>
+                      <Link href={`/leads/${lead.id}`}>
+                        <span className={ui.mCardTop}>
+                          <b className={`${ui.mono} ${styles.full}`}>{lead.external_lead_id}</b>
+                          <span className={`${ui.pill} ${ui[LEAD_STATUS_TONE[lead.status] ?? 'tone-archived']}`}>{cap(lead.status)}</span>
+                        </span>
+                        <span className={`${ui.sub} ${ui.mono} ${styles.full}`}>{lead.id}</span>
+                        <span className={styles.cardLine}>
+                          <span className={styles.cardKey}>Campaign</span>
+                          <IdentityLines entity={attribution.campaign} />
+                        </span>
+                        <span className={styles.cardLine}>
+                          <span className={styles.cardKey}>Partner</span>
+                          <IdentityLines entity={attribution.partner} />
+                        </span>
+                        <span className={styles.cardLine}>
+                          <span className={styles.cardKey}>Rotator</span>
+                          <span className={styles.full}>{attribution.rotator?.name || '-'}</span>
+                        </span>
+                        <span className={styles.cardLine}>
+                          <span className={styles.cardKey}>Destination</span>
+                          <span className={styles.full}>{attribution.destination?.name || '-'}</span>
+                        </span>
+                        <span className={styles.cardLine}>
+                          <span className={styles.cardKey}>CRM campaign</span>
+                          <PlainValue value={lead.campaign_external_id} />
+                        </span>
+                        <span className={styles.cardLine}>
+                          <span className={styles.cardKey}>CRM affiliate</span>
+                          <PlainValue value={lead.affiliate_external_id} />
+                        </span>
+                        <span className={ui.sub}>{leadPayoutLabel(lead)}</span>
+                        <span className={ui.sub}>{formatAffiliateDateTime(lead.source_occurred_at ?? lead.created_at, timezone)}</span>
+                      </Link>
+                      <DeleteRecordButton resource="leads" id={lead.id} name={lead.external_lead_id} kind="lead" />
+                    </li>
+                  );
+                })}
               </ul>
               <div className={ui.pagination}>
                 <PaginationBar

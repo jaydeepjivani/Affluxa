@@ -1,13 +1,15 @@
 import Link from 'next/link';
 import { redirect, notFound } from 'next/navigation';
 import type { LeadDetail } from '@affluxa/shared';
+import { formatAffiliateDateTime, loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { requirePermission } from '@/lib/auth/authorize';
+import { EMPTY_ATTRIBUTION, loadClickAttributions, type ClickAttribution } from '@/lib/leads/lead-attribution';
 import { getLeadDetail, leadDynamicFieldsForUi } from '@/lib/leads/lead-service';
 import { LEAD_STATUS_TONE, leadPayoutLabel, leadTimeline, regionLabel, trackingEntries } from '@/lib/leads/lead-view';
-import { formatAffiliateDateTime, loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
 import { DeleteRecordButton } from '@/components/delete-record-button';
 import { LeadHistory } from '@/components/lead-history';
+import { AttributionBlock, TextBlock, attributionFor } from '../lead-identity';
 import ui from '../../clear-ui.module.css';
 import styles from '../leads.module.css';
 
@@ -32,6 +34,7 @@ export default async function LeadDetailPage({ params }: { params: Params }) {
   const { id } = await params;
   const [result, locale] = await Promise.all([getLeadDetail(id, actorId), loadAdminLocale()]);
   if (!result.ok && result.status === 404) notFound();
+  const attributions = result.ok ? await loadClickAttributions([result.value.tracking.click_id]) : {};
 
   return (
     <LeadDetailScreen
@@ -39,6 +42,7 @@ export default async function LeadDetailPage({ params }: { params: Params }) {
       brand={locale.brand}
       timezone={locale.timezone}
       result={result}
+      attribution={result.ok ? attributionFor(result.value.tracking.click_id, attributions) : EMPTY_ATTRIBUTION}
     />
   );
 }
@@ -48,11 +52,13 @@ export function LeadDetailScreen({
   brand,
   timezone,
   result,
+  attribution = EMPTY_ATTRIBUTION,
 }: {
   user: { name: string; detail?: string; grants?: readonly string[] };
   brand: string;
   timezone: string;
   result: { ok: true; value: LeadDetail } | { ok: false; error: string; status?: number };
+  attribution?: ClickAttribution;
 }) {
   const crumbs = [{ label: 'Traffic' }, { label: 'Leads', href: '/leads' }];
 
@@ -93,7 +99,9 @@ export function LeadDetailScreen({
               </h1>
               <span className={`${ui.pill} ${ui.pillLg} ${ui[LEAD_STATUS_TONE[lead.status] ?? 'tone-archived']}`}>{cap(lead.status)}</span>
             </div>
-            <p className={ui.lede}>Complete projection, dynamic fields, status/payout history. PII access is audited.</p>
+            <p className={ui.lede}>
+              <span className={ui.mono}>{lead.id}</span>
+            </p>
           </div>
           <div className={ui.headerActions}>
             <DeleteRecordButton resource="leads" id={lead.id} name={lead.external_lead_id} kind="lead" redirectTo="/leads" />
@@ -106,6 +114,37 @@ export function LeadDetailScreen({
           </span>
         </div>
 
+        <section className={ui.card} aria-labelledby="lead-attribution">
+          <div className={ui.cardHead}>
+            <h2 className={ui.cardTitle} id="lead-attribution">
+              Attribution
+            </h2>
+            <span className={ui.cardNote}>Resolved from the click id on this lead</span>
+          </div>
+          <div className={styles.attrib}>
+            <TextBlock label="CRM lead id" value={lead.external_lead_id} />
+            <TextBlock label="Affluxa lead" value={lead.id} />
+            <AttributionBlock
+              label="Campaign"
+              entity={attribution.campaign}
+              href={attribution.campaign ? `/campaigns/${attribution.campaign.id}` : undefined}
+            />
+            <AttributionBlock
+              label="Partner"
+              entity={attribution.partner}
+              href={attribution.partner ? `/affiliates/${attribution.partner.id}` : undefined}
+            />
+            <AttributionBlock
+              label="Rotator"
+              entity={attribution.rotator}
+              href={attribution.rotator ? `/rotators/${attribution.rotator.id}` : undefined}
+            />
+            <AttributionBlock label="Destination" entity={attribution.destination} />
+            <TextBlock label="CRM campaign" value={lead.campaign_external_id} />
+            <TextBlock label="CRM affiliate" value={lead.affiliate_external_id} />
+          </div>
+        </section>
+
         <div className={ui.split}>
           <div className={ui.col}>
             <section className={ui.card} aria-labelledby="lead-summary">
@@ -116,11 +155,9 @@ export function LeadDetailScreen({
                 <dt>Status</dt>
                 <dd>{lead.status}</dd>
                 <dt>Integration</dt>
-                <dd className={ui.mono}>{lead.integration_id}</dd>
-                <dt>Campaign (external)</dt>
-                <dd>{lead.campaign_external_id ?? '—'}</dd>
-                <dt>Affiliate (external)</dt>
-                <dd>{lead.affiliate_external_id ?? '—'}</dd>
+                <dd className={`${ui.mono} ${styles.full}`}>{lead.integration_id}</dd>
+                <dt>Click id</dt>
+                <dd className={`${ui.mono} ${styles.full}`}>{lead.tracking.click_id || '-'}</dd>
                 <dt>Region / Country</dt>
                 <dd>{regionLabel(lead, ' / ')}</dd>
                 <dt>Occurred</dt>
@@ -230,20 +267,29 @@ export function LeadDetailScreen({
                 Related
               </h2>
               <ul className={ui.list}>
-                {lead.campaign_id ? (
+                {attribution.campaign ? (
                   <li className={ui.listRow}>
                     <span>Campaign</span>
-                    <span />
-                    <Link className={ui.cardLink} href={`/campaigns/${lead.campaign_id}`}>
+                    <span className={styles.full}>{attribution.campaign.name}</span>
+                    <Link className={ui.cardLink} href={`/campaigns/${attribution.campaign.id}`}>
                       Open →
                     </Link>
                   </li>
                 ) : null}
-                {lead.affiliate_id ? (
+                {attribution.partner ? (
                   <li className={ui.listRow}>
-                    <span>Affiliate</span>
-                    <span />
-                    <Link className={ui.cardLink} href={`/affiliates/${lead.affiliate_id}`}>
+                    <span>Partner</span>
+                    <span className={styles.full}>{attribution.partner.name}</span>
+                    <Link className={ui.cardLink} href={`/affiliates/${attribution.partner.id}`}>
+                      Open →
+                    </Link>
+                  </li>
+                ) : null}
+                {attribution.rotator ? (
+                  <li className={ui.listRow}>
+                    <span>Rotator</span>
+                    <span className={styles.full}>{attribution.rotator.name}</span>
+                    <Link className={ui.cardLink} href={`/rotators/${attribution.rotator.id}`}>
                       Open →
                     </Link>
                   </li>
