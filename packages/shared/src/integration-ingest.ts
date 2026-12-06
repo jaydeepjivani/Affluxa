@@ -1,6 +1,10 @@
 import {
+  authenticateIntegrationBearer,
   authenticateIntegrationRequest,
+  hashIntegrationSecret,
   INTEGRATION_REPLAY_TTL_SECONDS,
+  safeEqualHex,
+  type IntegrationAuthMode,
 } from './integration-auth';
 import {
   applyFieldMappings,
@@ -72,6 +76,7 @@ export type DownstreamResult = {
 
 export interface IntegrationIngestStore {
   getKeyByKeyId(keyId: string): Promise<IntegrationKeyMaterial | null>;
+  getKeyBySecretHash(secretHash: string): Promise<IntegrationKeyMaterial | null>;
   getIntegration(integrationId: string): Promise<IntegrationRecord | null>;
   getMappingConfig(integrationId: string): Promise<MappingConfig>;
   hasReplay(integrationId: string, requestId: string): Promise<boolean>;
@@ -241,11 +246,15 @@ async function applyDownstream(
   return result;
 }
 
-async function authorizeRequest(
+function integrationLogPath(authMode: IntegrationAuthMode | undefined, suffix: string): string {
+  const version = authMode === 'bearer' ? 'v2' : 'v1';
+  return `/${version}/integration${suffix}`;
+}
+
+async function authorizeBearerRequest(
   store: IntegrationIngestStore,
   input: {
     headers: Headers | Record<string, string | null | undefined>;
-    rawBody: string;
     clientIp?: string | null;
   },
 ): Promise<
@@ -257,6 +266,85 @@ async function authorizeRequest(
     }
   | { ok: false; result: IngestHttpResult }
 > {
+  const parsed = authenticateIntegrationBearer({ headers: input.headers });
+  if (!parsed.ok) {
+    return { ok: false, result: { status: parsed.status, body: { error: parsed.error } } };
+  }
+
+  const presentedHash = hashIntegrationSecret(parsed.token);
+  const key = await store.getKeyBySecretHash(presentedHash);
+  const secretMatches = key
+    ? safeEqualHex(presentedHash, hashIntegrationSecret(key.secret))
+    : false;
+  if (!key || !secretMatches || key.status !== 'active') {
+    return {
+      ok: false,
+      result: { status: 401, body: { error: 'Invalid or revoked integration key.' } },
+    };
+  }
+
+  const integration = await store.getIntegration(key.integration_id);
+  if (!integration || integration.status !== 'active') {
+    return {
+      ok: false,
+      result: { status: 403, body: { error: 'Integration is inactive.' } },
+    };
+  }
+
+  if (parsed.requestId) {
+    const alreadySeen = await store.hasReplay(key.integration_id, parsed.requestId);
+    if (alreadySeen) {
+      return {
+        ok: false,
+        result: { status: 401, body: { error: 'Replay detected for request ID.' } },
+      };
+    }
+  }
+
+  if (!isClientIpAllowed(input.clientIp ?? null, integration.ip_allowlist)) {
+    return {
+      ok: false,
+      result: { status: 403, body: { error: 'Client IP not allowlisted.' } },
+    };
+  }
+
+  if (parsed.requestId) {
+    await store.recordReplay(
+      integration.id,
+      parsed.requestId,
+      INTEGRATION_REPLAY_TTL_SECONDS,
+    );
+  }
+
+  return {
+    ok: true,
+    integration,
+    keyId: key.key_id,
+    requestId: parsed.requestId || `v2_${store.newId()}`,
+  };
+}
+
+async function authorizeRequest(
+  store: IntegrationIngestStore,
+  input: {
+    headers: Headers | Record<string, string | null | undefined>;
+    rawBody: string;
+    clientIp?: string | null;
+    authMode?: IntegrationAuthMode;
+  },
+): Promise<
+  | {
+      ok: true;
+      integration: IntegrationRecord;
+      keyId: string;
+      requestId: string;
+    }
+  | { ok: false; result: IngestHttpResult }
+> {
+  if (input.authMode === 'bearer') {
+    return authorizeBearerRequest(store, input);
+  }
+
   const headers =
     typeof (input.headers as Headers).get === 'function'
       ? input.headers
@@ -361,6 +449,7 @@ export async function handleIntegrationHealth(
     headers: Headers | Record<string, string | null | undefined>;
     rawBody?: string;
     clientIp?: string | null;
+    authMode?: IntegrationAuthMode;
   },
 ): Promise<IngestHttpResult> {
   const startedAt = Date.now();
@@ -368,6 +457,7 @@ export async function handleIntegrationHealth(
     headers: input.headers,
     rawBody: input.rawBody ?? '',
     clientIp: input.clientIp,
+    authMode: input.authMode,
   });
   if (!auth.ok) return auth.result;
 
@@ -380,7 +470,7 @@ export async function handleIntegrationHealth(
     integrationId: auth.integration.id,
     requestId: auth.requestId,
     method: 'GET',
-    path: '/v1/integration/health',
+    path: integrationLogPath(input.authMode, '/health'),
     status: 200,
     outcome: 'success',
     startedAt,
@@ -395,6 +485,7 @@ export async function handleLeadSync(
     rawBody: string;
     parsedBody: unknown;
     clientIp?: string | null;
+    authMode?: IntegrationAuthMode;
   },
 ): Promise<IngestHttpResult> {
   const startedAt = Date.now();
@@ -407,7 +498,7 @@ export async function handleLeadSync(
       integrationId: auth.integration.id,
       requestId: auth.requestId,
       method: 'POST',
-      path: '/v1/integration/leads',
+      path: integrationLogPath(input.authMode, '/leads'),
       status: 422,
       outcome: 'rejected',
       errorCode: 'VALIDATION',
@@ -430,7 +521,7 @@ export async function handleLeadSync(
       integrationId: auth.integration.id,
       requestId: auth.requestId,
       method: 'POST',
-      path: '/v1/integration/leads',
+      path: integrationLogPath(input.authMode, '/leads'),
       status: 422,
       outcome: 'rejected',
       errorCode: 'MAPPING',
@@ -504,7 +595,7 @@ export async function handleLeadSync(
       integrationId: auth.integration.id,
       requestId: auth.requestId,
       method: 'POST',
-      path: '/v1/integration/leads',
+      path: integrationLogPath(input.authMode, '/leads'),
       status: 200,
       outcome: 'duplicate',
       startedAt,
@@ -590,7 +681,7 @@ export async function handleLeadSync(
     integrationId: auth.integration.id,
     requestId: auth.requestId,
     method: 'POST',
-    path: '/v1/integration/leads',
+    path: integrationLogPath(input.authMode, '/leads'),
     status,
     outcome: 'success',
     startedAt,
@@ -617,6 +708,7 @@ export async function handleLeadPatch(
     parsedBody: unknown;
     externalLeadId: string;
     clientIp?: string | null;
+    authMode?: IntegrationAuthMode;
   },
 ): Promise<IngestHttpResult> {
   const startedAt = Date.now();
@@ -629,7 +721,7 @@ export async function handleLeadPatch(
       integrationId: auth.integration.id,
       requestId: auth.requestId,
       method: 'PATCH',
-      path: `/v1/integration/leads/${input.externalLeadId}`,
+      path: integrationLogPath(input.authMode, `/leads/${input.externalLeadId}`),
       status: 404,
       outcome: 'rejected',
       errorCode: 'NOT_FOUND',
@@ -715,7 +807,7 @@ export async function handleLeadPatch(
     integrationId: auth.integration.id,
     requestId: auth.requestId,
     method: 'PATCH',
-    path: `/v1/integration/leads/${input.externalLeadId}`,
+    path: integrationLogPath(input.authMode, `/leads/${input.externalLeadId}`),
     status: 200,
     outcome: 'success',
     startedAt,
@@ -740,6 +832,7 @@ export async function handleLeadLifecycleEvent(
     rawBody: string;
     parsedBody: unknown;
     clientIp?: string | null;
+    authMode?: IntegrationAuthMode;
   },
 ): Promise<IngestHttpResult> {
   const startedAt = Date.now();
@@ -752,7 +845,7 @@ export async function handleLeadLifecycleEvent(
       integrationId: auth.integration.id,
       requestId: auth.requestId,
       method: 'POST',
-      path: '/v1/integration/lead-events',
+      path: integrationLogPath(input.authMode, '/lead-events'),
       status: 422,
       outcome: 'rejected',
       errorCode: 'VALIDATION',
@@ -772,7 +865,7 @@ export async function handleLeadLifecycleEvent(
       integrationId: auth.integration.id,
       requestId: auth.requestId,
       method: 'POST',
-      path: '/v1/integration/lead-events',
+      path: integrationLogPath(input.authMode, '/lead-events'),
       status: 200,
       outcome: 'duplicate',
       startedAt,
@@ -824,7 +917,7 @@ export async function handleLeadLifecycleEvent(
       integrationId: auth.integration.id,
       requestId: auth.requestId,
       method: 'POST',
-      path: '/v1/integration/lead-events',
+      path: integrationLogPath(input.authMode, '/lead-events'),
       status: 404,
       outcome: 'rejected',
       errorCode: 'NOT_FOUND',
@@ -902,7 +995,7 @@ export async function handleLeadLifecycleEvent(
     integrationId: auth.integration.id,
     requestId: auth.requestId,
     method: 'POST',
-    path: '/v1/integration/lead-events',
+    path: integrationLogPath(input.authMode, '/lead-events'),
     status: 200,
     outcome: 'success',
     startedAt,
@@ -928,12 +1021,14 @@ export async function handleRequestStatusLookup(
     rawBody?: string;
     requestIdParam: string;
     clientIp?: string | null;
+    authMode?: IntegrationAuthMode;
   },
 ): Promise<IngestHttpResult> {
   const auth = await authorizeRequest(store, {
     headers: input.headers,
     rawBody: input.rawBody ?? '',
     clientIp: input.clientIp,
+    authMode: input.authMode,
   });
   if (!auth.ok) return auth.result;
 

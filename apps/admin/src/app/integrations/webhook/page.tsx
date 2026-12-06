@@ -5,13 +5,16 @@ import { DEFAULT_IDENTITY_MAPPING, type IntegrationRecord } from '@affluxa/share
 import { requirePermission } from '@/lib/auth/authorize';
 import { getMappingConfig, listIntegrationKeys, listIntegrations, listRequestLogs } from '@/lib/integration/admin-service';
 import {
+  buildCi4BearerPhpSnippet,
   buildCi4PhpSnippet,
   CI4_AUTH_HEADERS,
+  CI4_AUTH_HEADERS_V2,
   CI4_INTEGRATION_BASE_PATH,
   CI4_LEAD_EVENT_PAYLOAD_EXAMPLE,
   CI4_LEAD_PAYLOAD_FIELDS,
   CI4_LEAD_SYNC_PAYLOAD_EXAMPLE,
   CI4_WEBHOOK_ENDPOINTS,
+  ci4WebhookV2BaseFromV1,
   resolveCi4WebhookBaseUrl,
 } from '@/lib/integration/ci4-webhook-docs';
 import { CI4_RESPONSES, readinessChecks, webhookUrlSource, type ReadinessCheck } from '@/lib/integration/integration-view';
@@ -29,6 +32,11 @@ const HEADER_BLOCK = `X-Integration-Key: ik_…
 X-Request-Timestamp: 1732012800
 X-Request-Id: outbox_evt_ci4_lead_1001_created_0
 X-Signature: <hmac_hex>
+Idempotency-Key: evt_ci4_lead_1001_created
+Content-Type: application/json`;
+
+const HEADER_BLOCK_V2 = `Authorization: Bearer affluxa_sk_…
+X-Request-Timestamp: 1732012800
 Idempotency-Key: evt_ci4_lead_1001_created
 Content-Type: application/json`;
 
@@ -123,7 +131,10 @@ export function Ci4WebhookDocsScreen({
   readiness: Readiness;
 }) {
   const primaryUrl = `${webhookBaseUrl}/leads`;
+  const webhookV2BaseUrl = ci4WebhookV2BaseFromV1(webhookBaseUrl);
+  const primaryV2Url = `${webhookV2BaseUrl}/leads`;
   const phpSnippet = buildCi4PhpSnippet(webhookBaseUrl);
+  const phpSnippetV2 = buildCi4BearerPhpSnippet(webhookV2BaseUrl);
   const readyCount = readiness ? readiness.checks.filter((c) => c.ok).length : 0;
 
   const endpoints = (
@@ -227,6 +238,42 @@ export function Ci4WebhookDocsScreen({
           {HEADER_BLOCK}
         </pre>
       </section>
+      <section className={ui.card} aria-labelledby="wh-auth-v2">
+        <h2 className={ui.cardTitle} id="wh-auth-v2">
+          Version 2 header authentication
+        </h2>
+        <p className={ui.note}>
+          Same JSON body and validation as version 1. Send the integration secret as a bearer token and a unix timestamp within ±300 seconds.
+        </p>
+        <ul className={styles.rows} aria-label="Version 2 request headers">
+          {CI4_AUTH_HEADERS_V2.map((header) => (
+            <li key={header.name} className={styles.row} style={{ gridTemplateColumns: 'minmax(0, 170px) minmax(0, 1fr)' }}>
+              <span className={styles.cellStack}>
+                <code>{header.name}</code>
+                <span className={ui.sub}>{header.required ? 'Required' : 'Optional'}</span>
+              </span>
+              <span className={styles.cellStack}>
+                <code className={ui.sub}>{header.example}</code>
+                <span className={ui.sub}>{header.description}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <div className={styles.preHead}>
+          <b>Header block</b>
+          <CopyButton value={HEADER_BLOCK_V2} className={`${ui.btn} ${ui.btnSm}`} />
+        </div>
+        <pre className={styles.pre} tabIndex={0}>
+          {HEADER_BLOCK_V2}
+        </pre>
+        <div className={styles.preHead}>
+          <b>CI4 PHP example</b>
+          <CopyButton value={phpSnippetV2} className={`${ui.btn} ${ui.btnSm}`} label="Copy code" />
+        </div>
+        <pre className={styles.pre} tabIndex={0}>
+          {phpSnippetV2}
+        </pre>
+      </section>
       <section className={ui.card} aria-labelledby="wh-sig">
         <div className={ui.cardHead}>
           <h2 className={ui.cardTitle} id="wh-sig">
@@ -327,7 +374,7 @@ export function Ci4WebhookDocsScreen({
           <div className={ui.headerText}>
             <h1 className={ui.title}>CI4 webhook API</h1>
             <p className={ui.lede}>
-              Use this URL from CodeIgniter 4 with HMAC header authentication. Data flows CI4 → Affluxa; CI4 remains source of truth for lead acceptance.
+              Use version 2 from CodeIgniter 4 with an Authorization bearer key and a request timestamp. Version 1 HMAC header authentication remains available. Data flows CI4 → Affluxa; CI4 remains source of truth for lead acceptance.
             </p>
           </div>
           <div className={ui.headerActions}>
@@ -376,9 +423,20 @@ export function Ci4WebhookDocsScreen({
                 <code>{primaryUrl}</code>
                 <CopyButton value={primaryUrl} className={`${ui.btn} ${ui.btnSm}`} ariaLabel="Copy primary webhook URL" />
               </dd>
+              <dt>Version 2 base URL</dt>
+              <dd className={styles.sigOut}>
+                <code>{webhookV2BaseUrl}</code>
+                <CopyButton value={webhookV2BaseUrl} className={`${ui.btn} ${ui.btnSm}`} ariaLabel="Copy version 2 base URL" />
+              </dd>
+              <dt>Version 2 webhook (POST)</dt>
+              <dd className={styles.sigOut}>
+                <code>{primaryV2Url}</code>
+                <CopyButton value={primaryV2Url} className={`${ui.btn} ${ui.btnSm}`} ariaLabel="Copy version 2 webhook URL" />
+              </dd>
               <dt>Auth</dt>
               <dd>
-                HMAC-SHA256 headers — not session cookies. <span className={`${ui.pill} ${ui['tone-draft']}`}>server-to-server</span>
+                Version 2 sends <code className={ui.mono}>Authorization: Bearer</code> plus <code className={ui.mono}>X-Request-Timestamp</code>. Version 1 keeps HMAC-SHA256 headers — not session cookies.{' '}
+                <span className={`${ui.pill} ${ui['tone-draft']}`}>server-to-server</span>
               </dd>
               <dt>Base URL from</dt>
               <dd>

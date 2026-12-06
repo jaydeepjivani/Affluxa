@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { hashIntegrationSecret } from './integration-auth';
 import type { MappingConfig } from './integration-mapping';
 import { DEFAULT_IDENTITY_MAPPING } from './integration-mapping';
 import type {
@@ -68,6 +69,13 @@ export class MemoryIntegrationStore implements IntegrationIngestStore {
 
   async getKeyByKeyId(keyId: string): Promise<IntegrationKeyMaterial | null> {
     return this.keys.get(keyId) ?? null;
+  }
+
+  async getKeyBySecretHash(secretHash: string): Promise<IntegrationKeyMaterial | null> {
+    for (const key of this.keys.values()) {
+      if (hashIntegrationSecret(key.secret) === secretHash) return key;
+    }
+    return null;
   }
 
   async getIntegration(integrationId: string): Promise<IntegrationRecord | null> {

@@ -96,6 +96,7 @@ describe('platform link catalog', () => {
       '/dashboard:Admin': 'M08',
       '/api/analytics/export:Admin': 'M08',
       '/api/v1/integration/leads:Integration': 'M09',
+      '/api/v2/integration/leads:Integration': 'M09',
     };
     for (const [key, moduleId] of Object.entries(expected)) {
       const [path, surface] = key.split(':');

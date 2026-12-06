@@ -17,6 +17,12 @@ describe('admin auth route guards', () => {
     expect(isPublicPath('/api/v1/integration/lead-events')).toBe(true);
   });
 
+  it('allows bearer-authenticated CI4 integration API v2 without session cookies', () => {
+    expect(isPublicPath('/api/v2/integration/health')).toBe(true);
+    expect(isPublicPath('/api/v2/integration/leads')).toBe(true);
+    expect(isPublicPath('/api/v2/integration/lead-events')).toBe(true);
+  });
+
   it('allows public rotator redirect paths without session cookies', () => {
     expect(isPublicPath('/r')).toBe(true);
     expect(isPublicPath('/r/us-offers')).toBe(true);

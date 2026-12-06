@@ -6,12 +6,15 @@ import {
 } from '@affluxa/ui';
 import type { CSSProperties } from 'react';
 import {
+  buildCi4BearerPhpSnippet,
   buildCi4PhpSnippet,
   CI4_AUTH_HEADERS,
+  CI4_AUTH_HEADERS_V2,
   CI4_LEAD_EVENT_PAYLOAD_EXAMPLE,
   CI4_LEAD_PAYLOAD_FIELDS,
   CI4_LEAD_SYNC_PAYLOAD_EXAMPLE,
   CI4_WEBHOOK_ENDPOINTS,
+  ci4WebhookV2BaseFromV1,
 } from '@/lib/integration/ci4-webhook-docs';
 
 const codeBlockStyle: CSSProperties = {
@@ -29,7 +32,9 @@ const codeBlockStyle: CSSProperties = {
 
 export function Ci4WebhookDocsView({ webhookBaseUrl }: { webhookBaseUrl: string }) {
   const primaryUrl = `${webhookBaseUrl}/leads`;
+  const webhookV2BaseUrl = ci4WebhookV2BaseFromV1(webhookBaseUrl);
   const phpSnippet = buildCi4PhpSnippet(webhookBaseUrl);
+  const phpSnippetV2 = buildCi4BearerPhpSnippet(webhookV2BaseUrl);
 
   return (
     <div data-testid="ci4-webhook-docs">
@@ -117,6 +122,36 @@ X-Request-Id: outbox_evt_ci4_lead_1001_created_0
 X-Signature: <hmac_hex>
 Idempotency-Key: evt_ci4_lead_1001_created
 Content-Type: application/json`}
+        </pre>
+      </Card>
+
+      <Card
+        className="afx-section"
+        title="Version 2 header authentication"
+        description="Same JSON body as version 1. Authorization bearer secret plus X-Request-Timestamp (±300 seconds)."
+      >
+        <p>
+          Primary webhook: <code>{webhookV2BaseUrl}/leads</code>
+        </p>
+        <DataTable
+          caption="Version 2 request headers"
+          headers={['Header', 'Required', 'Example', 'Notes']}
+        >
+          {CI4_AUTH_HEADERS_V2.map((header) => (
+            <tr key={header.name}>
+              <td>
+                <code>{header.name}</code>
+              </td>
+              <td>{header.required ? 'Yes' : 'Optional'}</td>
+              <td>
+                <code>{header.example}</code>
+              </td>
+              <td>{header.description}</td>
+            </tr>
+          ))}
+        </DataTable>
+        <pre style={codeBlockStyle} tabIndex={0}>
+          {phpSnippetV2}
         </pre>
       </Card>
 

@@ -140,6 +140,26 @@ export class SupabaseIntegrationStore implements IntegrationIngestStore {
     }
   }
 
+  async getKeyBySecretHash(secretHash: string): Promise<IntegrationKeyMaterial | null> {
+    const { data, error } = await this.client
+      .from('integration_api_keys')
+      .select('key_id, integration_id, secret_encrypted, secret_hash, status')
+      .eq('secret_hash', secretHash)
+      .maybeSingle();
+    if (error || !data) return null;
+    try {
+      const secret = decryptSecret(String(data.secret_encrypted));
+      return {
+        key_id: String(data.key_id),
+        integration_id: String(data.integration_id),
+        secret,
+        status: data.status as IntegrationKeyMaterial['status'],
+      };
+    } catch {
+      return null;
+    }
+  }
+
   async getIntegration(integrationId: string): Promise<IntegrationRecord | null> {
     const { data, error } = await this.client
       .from('integrations')

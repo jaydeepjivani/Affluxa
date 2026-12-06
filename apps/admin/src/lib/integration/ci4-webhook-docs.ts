@@ -4,6 +4,7 @@
  */
 
 export const CI4_INTEGRATION_BASE_PATH = '/api/v1/integration';
+export const CI4_INTEGRATION_V2_BASE_PATH = '/api/v2/integration';
 
 export type Ci4WebhookEndpoint = {
   method: 'GET' | 'POST' | 'PATCH';
@@ -83,6 +84,40 @@ export const CI4_AUTH_HEADERS: readonly Ci4AuthHeader[] = [
     description:
       'hex(HMAC-SHA256(secret, `${timestamp}.${requestId}.${rawBody}`)). For GET with empty body, rawBody is "".',
     example: 'a1b2c3…',
+  },
+  {
+    name: 'Idempotency-Key',
+    required: false,
+    description: 'Reuse across retries for the same business event (typically event_id).',
+    example: 'evt_lead_123_sold',
+  },
+] as const;
+
+export const CI4_AUTH_HEADERS_V2: readonly Ci4AuthHeader[] = [
+  {
+    name: 'Content-Type',
+    required: true,
+    description: 'Must be application/json when a body is sent.',
+    example: 'application/json',
+  },
+  {
+    name: 'Authorization',
+    required: true,
+    description:
+      'Bearer token set to the integration secret issued in Admin (affluxa_sk_…). The same secret used for v1 HMAC.',
+    example: 'Bearer affluxa_sk_…',
+  },
+  {
+    name: 'X-Request-Timestamp',
+    required: true,
+    description: 'Unix epoch seconds (UTC). Clock skew tolerance is ±300 seconds.',
+    example: '1732012800',
+  },
+  {
+    name: 'X-Request-Id',
+    required: false,
+    description: 'When sent, a repeated id inside 900 seconds is rejected as a replay.',
+    example: 'outbox_evt_abc_0',
   },
   {
     name: 'Idempotency-Key',
@@ -196,6 +231,24 @@ export function resolveCi4WebhookBaseUrl(
   return `${raw.replace(/\/$/, '')}${CI4_INTEGRATION_BASE_PATH}`;
 }
 
+export function resolveCi4WebhookV2BaseUrl(
+  env: Ci4WebhookEnv = process.env,
+  fallbackOrigin = 'http://127.0.0.1:3000',
+): string {
+  const v1 = resolveCi4WebhookBaseUrl(env, fallbackOrigin);
+  if (v1.endsWith(CI4_INTEGRATION_BASE_PATH)) {
+    return `${v1.slice(0, -CI4_INTEGRATION_BASE_PATH.length)}${CI4_INTEGRATION_V2_BASE_PATH}`;
+  }
+  return v1;
+}
+
+export function ci4WebhookV2BaseFromV1(v1Base: string): string {
+  if (v1Base.endsWith(CI4_INTEGRATION_BASE_PATH)) {
+    return `${v1Base.slice(0, -CI4_INTEGRATION_BASE_PATH.length)}${CI4_INTEGRATION_V2_BASE_PATH}`;
+  }
+  return v1Base;
+}
+
 export function buildCi4PhpSnippet(baseUrl: string): string {
   return `<?php
 // CI4 → Affluxa lead sync (POST ${baseUrl}/leads)
@@ -234,6 +287,53 @@ curl_setopt_array($ch, [
     'X-Request-Timestamp: ' . $timestamp,
     'X-Request-Id: ' . $requestId,
     'X-Signature: ' . $signature,
+    'Idempotency-Key: ' . $payload['event_id'],
+  ],
+  CURLOPT_POSTFIELDS => $rawBody,
+  CURLOPT_RETURNTRANSFER => true,
+  CURLOPT_TIMEOUT => 15,
+]);
+$response = curl_exec($ch);
+$status   = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+curl_close($ch);
+// On non-2xx: keep CI4 lead accepted; retry via outbox. Never roll back acceptance.
+`;
+}
+
+export function buildCi4BearerPhpSnippet(baseUrl: string): string {
+  return `<?php
+// CI4 → Affluxa lead sync v2 (POST ${baseUrl}/leads)
+// Same JSON body as v1. Auth is the integration secret plus a unix timestamp.
+$baseUrl = '${baseUrl}';
+$secret  = getenv('AFFLUXA_INTEGRATION_SECRET'); // affluxa_sk_… (never commit)
+
+$payload = [
+  'event_id'    => 'evt_ci4_lead_1001_created',
+  'event_type'  => 'lead.created',
+  'occurred_at' => gmdate('c'),
+  'lead' => [
+    'external_lead_id' => 'ci4-lead-1001',
+    'status'           => 'created',
+    'campaign_id'      => 'camp_demo',
+    'affiliate_id'     => 'aff_demo',
+    'payout'           => 25.50,
+    'currency'         => 'USD',
+    'fields'           => ['phone' => '+919876543210'],
+    'tracking'         => ['click_id' => 'clk_abc'],
+    'metadata'         => ['source' => 'ci4'],
+  ],
+];
+
+$rawBody   = json_encode($payload, JSON_UNESCAPED_SLASHES);
+$timestamp = (string) time();
+
+$ch = curl_init($baseUrl . '/leads');
+curl_setopt_array($ch, [
+  CURLOPT_POST => true,
+  CURLOPT_HTTPHEADER => [
+    'Content-Type: application/json',
+    'Authorization: Bearer ' . $secret,
+    'X-Request-Timestamp: ' . $timestamp,
     'Idempotency-Key: ' . $payload['event_id'],
   ],
   CURLOPT_POSTFIELDS => $rawBody,

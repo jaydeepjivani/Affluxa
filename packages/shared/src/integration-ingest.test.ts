@@ -209,6 +209,96 @@ describe('integration ingest pipeline', () => {
     expect(assertNoSecretsInLogPayload(redacted)).toBe(true);
   });
 
+  it('accepts v2 bearer auth and still validates the lead payload', async () => {
+    const { store, secret } = seedStore();
+    const payload = {
+      event_id: 'evt_v2',
+      event_type: 'lead.created',
+      occurred_at: '2026-11-17T10:30:00+05:30',
+      lead: {
+        external_lead_id: 'LEAD-V2',
+        status: 'created',
+        fields: {},
+        metadata: {},
+      },
+    };
+    const rawBody = JSON.stringify(payload);
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const first = await handleLeadSync(store, {
+      headers: {
+        authorization: `Bearer ${secret}`,
+        'x-request-timestamp': timestamp,
+      },
+      rawBody,
+      parsedBody: payload,
+      authMode: 'bearer',
+    });
+    expect(first.status).toBe(201);
+    expect(first.body.external_lead_id).toBe('LEAD-V2');
+    expect(store.requestLogs.at(-1)?.path).toBe('/v2/integration/leads');
+
+    const duplicate = await handleLeadSync(store, {
+      headers: {
+        authorization: `Bearer ${secret}`,
+        'x-request-timestamp': timestamp,
+        'x-request-id': 'retry-1',
+      },
+      rawBody,
+      parsedBody: payload,
+      authMode: 'bearer',
+    });
+    expect(duplicate.status).toBe(200);
+    expect(duplicate.body.action).toBe('duplicate');
+
+    const replay = await handleLeadSync(store, {
+      headers: {
+        authorization: `Bearer ${secret}`,
+        'x-request-timestamp': timestamp,
+        'x-request-id': 'retry-1',
+      },
+      rawBody,
+      parsedBody: payload,
+      authMode: 'bearer',
+    });
+    expect(replay.status).toBe(401);
+
+    const invalid = await handleLeadSync(store, {
+      headers: {
+        authorization: `Bearer ${secret}`,
+        'x-request-timestamp': timestamp,
+      },
+      rawBody: '{}',
+      parsedBody: {},
+      authMode: 'bearer',
+    });
+    expect(invalid.status).toBe(422);
+
+    const wrongSecret = await handleLeadSync(store, {
+      headers: {
+        authorization: 'Bearer affluxa_sk_not_the_issued_secret',
+        'x-request-timestamp': timestamp,
+      },
+      rawBody,
+      parsedBody: payload,
+      authMode: 'bearer',
+    });
+    expect(wrongSecret.status).toBe(401);
+
+    store.keys.forEach((key) => {
+      key.status = 'revoked';
+    });
+    const revoked = await handleLeadSync(store, {
+      headers: {
+        authorization: `Bearer ${secret}`,
+        'x-request-timestamp': timestamp,
+      },
+      rawBody,
+      parsedBody: payload,
+      authMode: 'bearer',
+    });
+    expect(revoked.status).toBe(401);
+  });
+
   it('appends immutable filter logs for filtered projections (M03.1/M03.4)', async () => {
     const { store, secret, keyId } = seedStore();
     const payload = {

@@ -1,0 +1,141 @@
+openapi: 3.0.3
+info:
+  title: AFFLUXA Lead Ingestion API
+  version: 2.0.0
+  description: |
+    Server-to-server CI4 → AFFLUXA integration contract, version 2.
+    Authenticate with `Authorization: Bearer <integration secret>` and
+    `X-Request-Timestamp` (unix seconds, ±300 seconds).
+    JSON bodies, validation, and response codes match version 1
+    (`openapi-v1-integration.yaml`). Optional `X-Request-Id` enables replay rejection.
+servers:
+  - url: /api/v2/integration
+security:
+  - IntegrationBearer: []
+paths:
+  /health:
+    get:
+      summary: Authenticated connectivity check
+      operationId: integrationHealthV2
+      parameters:
+        - $ref: '#/components/parameters/RequestTimestamp'
+      responses:
+        '200':
+          description: Healthy
+        '401':
+          description: Invalid authentication or timestamp
+  /leads:
+    post:
+      summary: Create or synchronize a lead snapshot
+      operationId: syncLeadV2
+      parameters:
+        - $ref: '#/components/parameters/RequestTimestamp'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeadSyncPayload'
+      responses:
+        '201':
+          description: Lead created
+        '200':
+          description: Updated or duplicate acknowledgment
+        '422':
+          description: Validation or mapping failure
+  /leads/{external_lead_id}:
+    patch:
+      summary: Patch mapped lead fields
+      operationId: patchLeadV2
+      parameters:
+        - $ref: '#/components/parameters/RequestTimestamp'
+        - name: external_lead_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeadPatchPayload'
+      responses:
+        '200':
+          description: Updated, duplicate, or stale ignored
+        '404':
+          description: Unknown lead
+  /lead-events:
+    post:
+      summary: Submit a lifecycle event
+      operationId: leadEventV2
+      parameters:
+        - $ref: '#/components/parameters/RequestTimestamp'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeadLifecycleEvent'
+      responses:
+        '200':
+          description: Applied, duplicate, or stale ignored
+        '404':
+          description: Unknown lead (except lead.created)
+  /requests/{request_id}:
+    get:
+      summary: Lookup request processing status
+      operationId: requestStatusV2
+      parameters:
+        - $ref: '#/components/parameters/RequestTimestamp'
+        - name: request_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Request metadata
+        '404':
+          description: Not found
+components:
+  securitySchemes:
+    IntegrationBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: affluxa_sk
+      description: |
+        Integration secret issued in Admin. Also send X-Request-Timestamp.
+        Optional X-Request-Id and Idempotency-Key.
+  parameters:
+    RequestTimestamp:
+      name: X-Request-Timestamp
+      in: header
+      required: true
+      schema:
+        type: string
+        description: Unix epoch seconds. Rejected when abs(now - timestamp) > 300.
+  schemas:
+    LeadSyncPayload:
+      type: object
+      description: Same object as openapi-v1-integration.yaml#/components/schemas/LeadSyncPayload
+      required: [event_id, event_type, occurred_at, lead]
+      properties:
+        event_id:
+          type: string
+        event_type:
+          type: string
+        occurred_at:
+          type: string
+          format: date-time
+        lead:
+          type: object
+          required: [external_lead_id, status]
+    LeadPatchPayload:
+      type: object
+      description: Same object as openapi-v1-integration.yaml#/components/schemas/LeadPatchPayload
+      required: [event_id, occurred_at, lead]
+    LeadLifecycleEvent:
+      type: object
+      description: Same object as openapi-v1-integration.yaml#/components/schemas/LeadLifecycleEvent
+      required: [event_id, event_type, occurred_at, external_lead_id]

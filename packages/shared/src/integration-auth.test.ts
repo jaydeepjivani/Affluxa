@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  authenticateIntegrationBearer,
   authenticateIntegrationRequest,
   generateIntegrationSecret,
   generateKeyId,
   hashIntegrationSecret,
+  parseBearerToken,
   signIntegrationRequest,
   verifyTimestamp,
 } from './integration-auth';
@@ -93,6 +95,39 @@ describe('integration-auth', () => {
       integrationActive: true,
     });
     expect(result.ok).toBe(false);
+  });
+
+  it('accepts a bearer secret with a fresh timestamp', () => {
+    const secret = generateIntegrationSecret();
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const result = authenticateIntegrationBearer({
+      headers: {
+        Authorization: `Bearer ${secret}`,
+        'X-Request-Timestamp': timestamp,
+        'X-Request-Id': 'req_v2',
+      },
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.token).toBe(secret);
+      expect(result.requestId).toBe('req_v2');
+    }
+  });
+
+  it('rejects a missing bearer scheme and a stale timestamp', () => {
+    const secret = generateIntegrationSecret();
+    const missing = parseBearerToken({ authorization: `Basic ${secret}` });
+    expect(missing.ok).toBe(false);
+    if (!missing.ok) expect(missing.error).toBe('Missing authorization header.');
+
+    const stale = authenticateIntegrationBearer({
+      headers: {
+        authorization: `Bearer ${secret}`,
+        'x-request-timestamp': String(Math.floor(Date.now() / 1000) - 10_000),
+      },
+    });
+    expect(stale.ok).toBe(false);
+    if (!stale.ok) expect(stale.error).toBe('Request timestamp outside allowed window.');
   });
 
   it('hashes secrets without revealing them', () => {

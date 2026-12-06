@@ -276,7 +276,12 @@ function methodsFromSource(source: string): string[] {
 }
 
 function surfaceForAdminPath(path: string): LinkSurface {
-  if (path === '/api/v1/integration' || path.startsWith('/api/v1/integration/')) {
+  if (
+    path === '/api/v1/integration' ||
+    path.startsWith('/api/v1/integration/') ||
+    path === '/api/v2/integration' ||
+    path.startsWith('/api/v2/integration/')
+  ) {
     return 'Integration';
   }
   if (path === '/api/webhooks' || path.startsWith('/api/webhooks/')) {
@@ -356,7 +361,7 @@ function humanize(segment: string): string {
 
 function moduleIdFor(link: { path: string; surface: LinkSurface }): PlatformModuleId {
   const { path, surface } = link;
-  if (matchesPath(path, ['/api/v1/integration', '/integrations', '/api/integrations'])) {
+  if (matchesPath(path, ['/api/v1/integration', '/api/v2/integration', '/integrations', '/api/integrations'])) {
     return 'M09';
   }
   if (

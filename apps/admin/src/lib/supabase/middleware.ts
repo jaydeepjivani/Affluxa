@@ -10,8 +10,9 @@ const PUBLIC_PATHS = [
   '/auth/callback',
   // Host logos and favicons. The route only returns the file for the request host.
   '/brand-asset',
-  // CI4 integration API authenticates via HMAC, not admin session cookies.
+  // CI4 integration API authenticates via HMAC (v1) or bearer secret (v2), not admin session cookies.
   '/api/v1/integration',
+  '/api/v2/integration',
   // Public rotator redirect engine (ADR-014); selection is server-side.
   '/r',
   // GREEN-API delivery callbacks authenticate via shared webhook secret (ADR-033).
