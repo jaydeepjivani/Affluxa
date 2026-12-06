@@ -266,13 +266,6 @@ export function Ci4WebhookDocsScreen({
         <pre className={styles.pre} tabIndex={0}>
           {HEADER_BLOCK_V2}
         </pre>
-        <div className={styles.preHead}>
-          <b>CI4 PHP example</b>
-          <CopyButton value={phpSnippetV2} className={`${ui.btn} ${ui.btnSm}`} label="Copy code" />
-        </div>
-        <pre className={styles.pre} tabIndex={0}>
-          {phpSnippetV2}
-        </pre>
       </section>
       <section className={ui.card} aria-labelledby="wh-sig">
         <div className={ui.cardHead}>
@@ -319,11 +312,25 @@ export function Ci4WebhookDocsScreen({
             note: 'Lifecycle event (sold). Drives accepted caps, WhatsApp and payout updates downstream.',
             code: JSON.stringify(CI4_LEAD_EVENT_PAYLOAD_EXAMPLE, null, 2),
           },
+        ]}
+      />
+      <h3 className={ui.cardTitle} id="wh-php" style={{ marginTop: '1.25rem' }}>
+        CI4 PHP example
+      </h3>
+      <IntegrationExamples
+        label="CI4 PHP example"
+        examples={[
           {
-            id: 'php',
-            label: 'CI4 PHP',
-            note: 'Minimal curl delivery. Full outbox worker lives in examples/ci4-outbox/.',
+            id: 'v1',
+            label: 'Version 1',
+            note: 'HMAC headers. Sign timestamp.requestId.rawBody. Full outbox worker lives in examples/ci4-outbox/.',
             code: phpSnippet,
+          },
+          {
+            id: 'v2',
+            label: 'Version 2',
+            note: 'Authorization bearer secret plus X-Request-Timestamp. Same JSON body as version 1.',
+            code: phpSnippetV2,
           },
         ]}
       />

@@ -203,14 +203,20 @@ export function IntegrationPayloadFields({ fields }: { fields: PayloadField[] })
 }
 
 /** Example bodies / code with a switcher and copy button. */
-export function IntegrationExamples({ examples }: { examples: { id: string; label: string; note: string; code: string }[] }) {
+export function IntegrationExamples({
+  examples,
+  label = 'Example',
+}: {
+  examples: { id: string; label: string; note: string; code: string }[];
+  label?: string;
+}) {
   const [active, setActive] = useState(examples[0]?.id);
   const current = examples.find((e) => e.id === active) ?? examples[0];
   if (!current) return null;
   return (
     <>
       <div className={styles.preHead}>
-        <div className={ui.tabs} role="tablist" aria-label="Example">
+        <div className={ui.tabs} role="tablist" aria-label={label}>
           {examples.map((example) => (
             <button
               key={example.id}
