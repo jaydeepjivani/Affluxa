@@ -20,8 +20,7 @@ export function CopyIcon({ value, label }: { value: string; label: string }) {
 export function CopyId({ value, label }: { value: string; label: string }) {
   return (
     <span className={styles.idRow}>
-      <span className={styles.idText}>{value}</span>
-      <CopyIcon value={value} label={label} />
+      <span className={styles.idText}>{value}</span><CopyIcon value={value} label={label} />
     </span>
   );
 }
