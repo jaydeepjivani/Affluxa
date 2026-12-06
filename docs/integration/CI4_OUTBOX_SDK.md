@@ -28,8 +28,24 @@ Idempotency-Key: <event_id>
 - Replay of the same `X-Request-Id` within the retention window is rejected.
 - Reuse `event_id` on retries so AFFLUXA returns duplicate acknowledgment without side effects.
 
+## Version 2 authentication
+
+Use this when CI4 should pass the integration secret directly instead of building an HMAC signature. The JSON body, field validation, idempotency on `event_id`, and response codes match version 1.
+
+```
+Content-Type: application/json
+Authorization: Bearer <affluxa_sk_…>
+X-Request-Timestamp: <unix-seconds>
+```
+
+- Base path: `/api/v2/integration`
+- `X-Request-Timestamp` uses the same ±300 second window.
+- `X-Request-Id` is optional. When present, a repeat inside 900 seconds is rejected.
+- The secret is the same value issued for version 1. Revoking the key rejects both versions.
+- OpenAPI: `docs/contracts/openapi-v2-integration.yaml`
+
 ## Endpoints
-Base path: `/api/v1/integration`
+Base path: `/api/v1/integration` (HMAC). Version 2 uses `/api/v2/integration` with the same paths.
 
 | Method | Path | Purpose |
 |---|---|---|

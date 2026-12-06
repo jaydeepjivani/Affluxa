@@ -4,7 +4,10 @@ import {
   handleLeadPatch,
   handleLeadSync,
   handleRequestStatusLookup,
+  hashIntegrationSecret,
   INTEGRATION_MAX_BODY_BYTES,
+  parseBearerToken,
+  type IntegrationAuthMode,
 } from '@affluxa/shared';
 import { NextResponse } from 'next/server';
 import { getIngestStore, getRateBucket } from './runtime-store';
@@ -59,13 +62,30 @@ async function readRawBody(request: Request): Promise<
   }
 }
 
-async function enforceRateLimit(request: Request): Promise<NextResponse | null> {
+async function integrationIdForRateLimit(
+  request: Request,
+  authMode: IntegrationAuthMode,
+): Promise<string | null> {
+  const store = getIngestStore();
+  if (authMode === 'bearer') {
+    const parsed = parseBearerToken(request.headers);
+    if (!parsed.ok) return null;
+    const key = await store.getKeyBySecretHash(hashIntegrationSecret(parsed.token));
+    return key?.integration_id ?? null;
+  }
   const keyId = request.headers.get('x-integration-key');
   if (!keyId) return null;
-  const store = getIngestStore();
   const key = await store.getKeyByKeyId(keyId);
-  if (!key) return null;
-  const integration = await store.getIntegration(key.integration_id);
+  return key?.integration_id ?? null;
+}
+
+async function enforceRateLimit(
+  request: Request,
+  authMode: IntegrationAuthMode,
+): Promise<NextResponse | null> {
+  const integrationId = await integrationIdForRateLimit(request, authMode);
+  if (!integrationId) return null;
+  const integration = await getIngestStore().getIntegration(integrationId);
   if (!integration) return null;
   if (!checkRateLimit(integration.id, integration.rate_limit_per_minute)) {
     return NextResponse.json({ error: 'Rate limit exceeded.' }, { status: 429 });
@@ -73,20 +93,27 @@ async function enforceRateLimit(request: Request): Promise<NextResponse | null> 
   return null;
 }
 
-export async function integrationHealth(request: Request): Promise<NextResponse> {
-  const limited = await enforceRateLimit(request);
+export async function integrationHealth(
+  request: Request,
+  authMode: IntegrationAuthMode = 'hmac',
+): Promise<NextResponse> {
+  const limited = await enforceRateLimit(request, authMode);
   if (limited) return limited;
   const store = getIngestStore();
   const result = await handleIntegrationHealth(store, {
     headers: request.headers,
     rawBody: '',
     clientIp: clientIp(request),
+    authMode,
   });
   return NextResponse.json(result.body, { status: result.status });
 }
 
-export async function integrationLeadSync(request: Request): Promise<NextResponse> {
-  const limited = await enforceRateLimit(request);
+export async function integrationLeadSync(
+  request: Request,
+  authMode: IntegrationAuthMode = 'hmac',
+): Promise<NextResponse> {
+  const limited = await enforceRateLimit(request, authMode);
   if (limited) return limited;
   const body = await readRawBody(request);
   if (!body.ok) return body.response;
@@ -96,6 +123,7 @@ export async function integrationLeadSync(request: Request): Promise<NextRespons
     rawBody: body.rawBody,
     parsedBody: body.parsed,
     clientIp: clientIp(request),
+    authMode,
   });
   return NextResponse.json(result.body, { status: result.status });
 }
@@ -103,8 +131,9 @@ export async function integrationLeadSync(request: Request): Promise<NextRespons
 export async function integrationLeadPatch(
   request: Request,
   externalLeadId: string,
+  authMode: IntegrationAuthMode = 'hmac',
 ): Promise<NextResponse> {
-  const limited = await enforceRateLimit(request);
+  const limited = await enforceRateLimit(request, authMode);
   if (limited) return limited;
   const body = await readRawBody(request);
   if (!body.ok) return body.response;
@@ -115,12 +144,16 @@ export async function integrationLeadPatch(
     parsedBody: body.parsed,
     externalLeadId,
     clientIp: clientIp(request),
+    authMode,
   });
   return NextResponse.json(result.body, { status: result.status });
 }
 
-export async function integrationLeadEvents(request: Request): Promise<NextResponse> {
-  const limited = await enforceRateLimit(request);
+export async function integrationLeadEvents(
+  request: Request,
+  authMode: IntegrationAuthMode = 'hmac',
+): Promise<NextResponse> {
+  const limited = await enforceRateLimit(request, authMode);
   if (limited) return limited;
   const body = await readRawBody(request);
   if (!body.ok) return body.response;
@@ -130,6 +163,7 @@ export async function integrationLeadEvents(request: Request): Promise<NextRespo
     rawBody: body.rawBody,
     parsedBody: body.parsed,
     clientIp: clientIp(request),
+    authMode,
   });
   return NextResponse.json(result.body, { status: result.status });
 }
@@ -137,8 +171,9 @@ export async function integrationLeadEvents(request: Request): Promise<NextRespo
 export async function integrationRequestLookup(
   request: Request,
   requestId: string,
+  authMode: IntegrationAuthMode = 'hmac',
 ): Promise<NextResponse> {
-  const limited = await enforceRateLimit(request);
+  const limited = await enforceRateLimit(request, authMode);
   if (limited) return limited;
   const store = getIngestStore();
   const result = await handleRequestStatusLookup(store, {
@@ -146,6 +181,7 @@ export async function integrationRequestLookup(
     rawBody: '',
     requestIdParam: requestId,
     clientIp: clientIp(request),
+    authMode,
   });
   return NextResponse.json(result.body, { status: result.status });
 }

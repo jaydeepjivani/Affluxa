@@ -2,7 +2,7 @@
 
 ## Components
 - Integration registry + HMAC keys (admin UI `/integrations`)
-- Versioned API under `/api/v1/integration/*`
+- Versioned API under `/api/v1/integration/*` (HMAC) and `/api/v2/integration/*` (bearer secret + timestamp)
 - Lead projection tables (`leads`, history)
 - Request logs (redacted)
 - Downstream stubs: rotator accepted conversions + WhatsApp notification queue

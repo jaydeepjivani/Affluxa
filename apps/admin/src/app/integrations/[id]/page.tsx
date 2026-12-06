@@ -16,8 +16,11 @@ import {
 } from '@/lib/integration/admin-service';
 import { consumeOneTimeSecret } from '@/lib/integration/one-time-secret';
 import {
+  buildCi4BearerPhpSnippet,
   buildCi4PhpSnippet,
   CI4_AUTH_HEADERS,
+  CI4_AUTH_HEADERS_V2,
+  ci4WebhookV2BaseFromV1,
   CI4_WEBHOOK_ENDPOINTS,
   resolveCi4WebhookBaseUrl,
 } from '@/lib/integration/ci4-webhook-docs';
@@ -268,6 +271,34 @@ export function IntegrationDetailScreen({
         </div>
         <pre className={styles.pre} tabIndex={0}>
           {buildCi4PhpSnippet(webhookBaseUrl)}
+        </pre>
+        <h3 className={ui.cardTitle} id="int-bearer" style={{ marginTop: '1.25rem' }}>
+          Version 2 bearer authentication
+        </h3>
+        <p className={ui.note}>
+          POST {ci4WebhookV2BaseFromV1(webhookBaseUrl)}/leads with the same JSON body. Send the secret in Authorization and a unix timestamp within ±300 seconds.
+        </p>
+        <ul className={styles.rows}>
+          {CI4_AUTH_HEADERS_V2.map((header) => (
+            <li key={header.name} className={styles.row} style={{ gridTemplateColumns: 'minmax(0, 180px) minmax(0, 1fr)' }}>
+              <code>{header.name}</code>
+              <span className={ui.sub}>
+                {header.required ? '' : 'Optional · '}
+                {header.description}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <div className={styles.preHead}>
+          <b>CI4 PHP example (v2)</b>
+          <CopyButton
+            value={buildCi4BearerPhpSnippet(ci4WebhookV2BaseFromV1(webhookBaseUrl))}
+            className={`${ui.btn} ${ui.btnSm}`}
+            label="Copy code"
+          />
+        </div>
+        <pre className={styles.pre} tabIndex={0}>
+          {buildCi4BearerPhpSnippet(ci4WebhookV2BaseFromV1(webhookBaseUrl))}
         </pre>
       </section>
     </>

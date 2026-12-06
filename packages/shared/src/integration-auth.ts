@@ -139,6 +139,70 @@ export function verifyIntegrationSignature(input: {
   return safeEqualHex(expected, input.signature.toLowerCase());
 }
 
+export type IntegrationAuthMode = 'hmac' | 'bearer';
+
+/** Longest accepted bearer secret. Issued secrets are far shorter. */
+const BEARER_TOKEN_MAX_LENGTH = 256;
+
+function headerValue(
+  headers: Headers | Record<string, string | null | undefined>,
+  name: string,
+): string {
+  if (typeof (headers as Headers).get === 'function') {
+    return String((headers as Headers).get(name) ?? '').trim();
+  }
+  const record = headers as Record<string, string | null | undefined>;
+  const target = name.toLowerCase();
+  for (const [key, value] of Object.entries(record)) {
+    if (key.toLowerCase() === target && value != null) return String(value).trim();
+  }
+  return '';
+}
+
+/**
+ * Version 2 credential: `Authorization: Bearer <integration secret>`.
+ * The secret is the same value issued for v1 HMAC (`affluxa_sk_…`).
+ */
+export function parseBearerToken(
+  headers: Headers | Record<string, string | null | undefined>,
+): { ok: true; token: string } | AuthVerifyFail {
+  const raw = headerValue(headers, 'authorization');
+  const match = /^Bearer\s+(\S+)$/i.exec(raw);
+  if (!match?.[1] || match[1].length > BEARER_TOKEN_MAX_LENGTH) {
+    return { ok: false, error: 'Missing authorization header.', status: 401 };
+  }
+  return { ok: true, token: match[1] };
+}
+
+export function readBearerRequestId(
+  headers: Headers | Record<string, string | null | undefined>,
+): string {
+  return headerValue(headers, 'x-request-id');
+}
+
+/**
+ * Header pass for v2: bearer secret plus the same timestamp window as v1.
+ * Key lookup, revocation, and replay stay in the ingest store.
+ */
+export function authenticateIntegrationBearer(input: {
+  headers: Headers | Record<string, string | null | undefined>;
+  nowSeconds?: number;
+}): AuthVerifyFail | { ok: true; token: string; timestamp: number; requestId: string } {
+  const parsed = parseBearerToken(input.headers);
+  if (!parsed.ok) return parsed;
+
+  const timestampRaw = headerValue(input.headers, 'x-request-timestamp');
+  const ts = verifyTimestamp(timestampRaw, input.nowSeconds);
+  if (!ts.ok) return ts;
+
+  return {
+    ok: true,
+    token: parsed.token,
+    timestamp: ts.timestamp,
+    requestId: readBearerRequestId(input.headers),
+  };
+}
+
 export function authenticateIntegrationRequest(input: {
   headers: Headers | Record<string, string | null | undefined>;
   rawBody: string;

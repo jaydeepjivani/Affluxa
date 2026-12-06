@@ -18,6 +18,8 @@ describe('Ci4WebhookDocsView', () => {
     expect(markup).toContain('event_id');
     expect(markup).toContain('external_lead_id');
     expect(markup).toContain('hash_hmac');
+    expect(markup).toContain('/api/v2/integration/leads');
+    expect(markup).toContain('Authorization: Bearer');
 
     const html = `<!doctype html>
 <html lang="en">

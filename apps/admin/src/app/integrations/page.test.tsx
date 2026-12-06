@@ -313,10 +313,14 @@ describe('CI4 webhook docs', () => {
   it('renders the URL, endpoints, headers, payload, examples and responses', () => {
     const html = docs();
     expect(html).toContain('CI4 webhook API');
-    expect(html).toContain('Use this URL from CodeIgniter 4 with HMAC header authentication.');
+    expect(html).toContain(
+      'Use version 2 from CodeIgniter 4 with an Authorization bearer key and a request timestamp.',
+    );
     expect(html).toContain(BASE);
     expect(html).toContain(`${BASE}/leads`);
     expect(html).toContain('HMAC-SHA256 headers — not session cookies.');
+    expect(html).toContain('/api/v2/integration/leads');
+    expect(html).toContain('Authorization: Bearer');
     expect(html).toContain('server-to-server');
     expect(html).toContain('/requests/{request_id}');
     expect(html).toContain('X-Integration-Key');
