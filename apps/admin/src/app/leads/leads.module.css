@@ -77,8 +77,14 @@
 }
 
 table.fullTable {
-  table-layout: fixed;
-  width: 100%;
+  table-layout: auto;
+  width: max-content;
+  min-width: 100%;
+}
+
+table.fullTable th,
+table.fullTable td {
+  white-space: nowrap;
 }
 
 .full {
@@ -90,26 +96,25 @@ table.fullTable {
 }
 
 .entityName {
+  display: block;
   font-weight: 700;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .idRow {
-  display: flex;
-  align-items: flex-start;
-  gap: 4px;
-  min-width: 0;
-  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  white-space: nowrap;
+  vertical-align: middle;
 }
 
 .idText {
-  flex: 1 1 auto;
-  min-width: 0;
   font-family: var(--font-mono-stack);
   font-size: 11px;
-  line-height: 1.35;
+  line-height: 1;
   color: var(--p-mute);
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .copyId {
@@ -130,16 +135,18 @@ table.fullTable {
   display: none;
 }
 
+.clickRow {
+  cursor: pointer;
+}
+
 .extLink {
-  flex: 1 1 auto;
-  min-width: 0;
   color: var(--p-ink) !important;
   font-family: var(--font-mono-stack);
   font-weight: 700;
   font-size: 12.5px;
-  line-height: 1.35;
+  line-height: 1;
   text-decoration: none;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .extLink:hover {
@@ -155,15 +162,16 @@ table.fullTable {
 
 .trackLine {
   display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
 }
 
 .trackKey {
   color: var(--p-mute);
   font-size: 11px;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .attrib {

@@ -91,6 +91,9 @@ describe('leads list', () => {
     expect(html).toContain('>fb<');
     expect(html).not.toContain('…');
     expect(html).not.toContain('>Region<');
+    expect(html).toContain('data-lead-href="/leads/77777777-7777-4777-8777-777777777777"');
+    expect(html).toContain('aria-label="Open lead CI4-1001"');
+    expect(html).not.toContain('Open →');
     expect(html).toContain('ADMIN ONLY');
     for (const name of ['q', 'country', 'click_id', 'campaign_id', 'affiliate_id', 'pageSize']) expect(html).toContain(`name="${name}"`);
     expect(html).toContain('href="/leads?status=sold"');

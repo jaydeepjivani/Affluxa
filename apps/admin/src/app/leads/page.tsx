@@ -12,6 +12,7 @@ import { tableHrefFactory } from '@/lib/table-query';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
 import { DeleteRecordButton } from '@/components/delete-record-button';
 import { CopyIcon, CopyId, IdentityLines, IdOrDash, TrackingStack, attributionFor } from './lead-identity';
+import { LeadCard, LeadTableRow } from './lead-row';
 import ui from '../clear-ui.module.css';
 import styles from './leads.module.css';
 
@@ -246,20 +247,9 @@ export function LeadsListScreen({
             )
           ) : (
             <>
-              <div className={ui.tableWrap}>
+              <div className={`${ui.tableWrap} ${styles.scroll}`}>
                 <table className={`${ui.table} ${styles.fullTable}`}>
                   <caption className="afx-visually-hidden">Synchronized leads</caption>
-                  <colgroup>
-                    <col style={{ width: '16%' }} />
-                    <col style={{ width: '18%' }} />
-                    <col style={{ width: '18%' }} />
-                    <col style={{ width: '14%' }} />
-                    <col style={{ width: '8%' }} />
-                    <col style={{ width: '8%' }} />
-                    <col style={{ width: '14%' }} />
-                    <col style={{ width: '12%' }} />
-                    <col style={{ width: '72px' }} />
-                  </colgroup>
                   <thead>
                     <tr>
                       <th scope="col">External ID</th>
@@ -279,14 +269,11 @@ export function LeadsListScreen({
                     {result.value.items.map((lead) => {
                       const attribution = attributionFor(lead.tracking.click_id, attributions);
                       return (
-                        <tr key={lead.id}>
+                        <LeadTableRow key={lead.id} href={`/leads/${lead.id}`} label={`Open lead ${lead.external_lead_id}`}>
                           <td>
                             <span className={styles.cellStack}>
                               <span className={styles.idRow}>
-                                <Link href={`/leads/${lead.id}`} className={styles.extLink}>
-                                  {lead.external_lead_id}
-                                </Link>
-                                <CopyIcon value={lead.external_lead_id} label="Copy CRM lead id" />
+                                <Link href={`/leads/${lead.id}`} className={styles.extLink}>{lead.external_lead_id}</Link><CopyIcon value={lead.external_lead_id} label="Copy CRM lead id" />
                               </span>
                               <CopyId value={lead.id} label="Copy Affluxa lead id" />
                             </span>
@@ -314,14 +301,9 @@ export function LeadsListScreen({
                           </td>
                           <td className={ui.sub}>{formatAffiliateDateTime(lead.source_occurred_at ?? lead.created_at, timezone)}</td>
                           <td className={ui.num}>
-                            <span className={ui.actionCluster}>
-                              <DeleteRecordButton resource="leads" id={lead.id} name={lead.external_lead_id} kind="lead" />
-                              <Link className={ui.openLink} href={`/leads/${lead.id}`} aria-label={`Open lead ${lead.external_lead_id}`}>
-                                Open →
-                              </Link>
-                            </span>
+                            <DeleteRecordButton resource="leads" id={lead.id} name={lead.external_lead_id} kind="lead" />
                           </td>
-                        </tr>
+                        </LeadTableRow>
                       );
                     })}
                   </tbody>
@@ -331,13 +313,10 @@ export function LeadsListScreen({
                 {result.value.items.map((lead) => {
                   const attribution = attributionFor(lead.tracking.click_id, attributions);
                   return (
-                    <li key={lead.id} className={ui.mCard}>
+                    <LeadCard key={lead.id} href={`/leads/${lead.id}`} label={`Open lead ${lead.external_lead_id}`} className={ui.mCard}>
                       <span className={ui.mCardTop}>
                         <span className={styles.idRow}>
-                          <Link href={`/leads/${lead.id}`} className={styles.extLink}>
-                            {lead.external_lead_id}
-                          </Link>
-                          <CopyIcon value={lead.external_lead_id} label="Copy CRM lead id" />
+                          <Link href={`/leads/${lead.id}`} className={styles.extLink}>{lead.external_lead_id}</Link><CopyIcon value={lead.external_lead_id} label="Copy CRM lead id" />
                         </span>
                         <span className={`${ui.pill} ${ui[LEAD_STATUS_TONE[lead.status] ?? 'tone-archived']}`}>{cap(lead.status)}</span>
                       </span>
@@ -361,7 +340,7 @@ export function LeadsListScreen({
                       <span className={ui.sub}>{leadPayoutLabel(lead)}</span>
                       <span className={ui.sub}>{formatAffiliateDateTime(lead.source_occurred_at ?? lead.created_at, timezone)}</span>
                       <DeleteRecordButton resource="leads" id={lead.id} name={lead.external_lead_id} kind="lead" />
-                    </li>
+                    </LeadCard>
                   );
                 })}
               </ul>
