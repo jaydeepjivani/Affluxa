@@ -77,9 +77,8 @@
 }
 
 table.fullTable {
-  table-layout: auto;
-  width: max-content;
-  min-width: 100%;
+  table-layout: fixed;
+  width: 100%;
 }
 
 .full {
@@ -90,47 +89,81 @@ table.fullTable {
   text-overflow: unset;
 }
 
-table.fullTable .full {
-  white-space: nowrap;
-  overflow-wrap: normal;
+.entityName {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.idRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.idText {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--font-mono-stack);
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--p-mute);
+  overflow-wrap: anywhere;
+}
+
+.copyId {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--p-acc);
+  cursor: pointer;
+  line-height: 1;
+}
+
+.copyId span:empty {
+  display: none;
 }
 
 .extLink {
+  flex: 1 1 auto;
+  min-width: 0;
   color: var(--p-ink) !important;
   font-family: var(--font-mono-stack);
   font-weight: 700;
-  font-size: 13px;
+  font-size: 12.5px;
+  line-height: 1.35;
   text-decoration: none;
+  overflow-wrap: anywhere;
 }
 
 .extLink:hover {
   text-decoration: underline;
 }
 
-.track {
+.trackStack {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 4px;
+  min-width: 0;
 }
 
-.trackValue {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 7px;
-  border-radius: 6px;
-  background: var(--p-bg);
-  border: 1px solid var(--p-line);
-  font-family: var(--font-mono-stack);
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--p-ink);
-  white-space: normal;
-  overflow-wrap: anywhere;
+.trackLine {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
 }
 
 .trackKey {
   color: var(--p-mute);
-  font-weight: 500;
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .attrib {
