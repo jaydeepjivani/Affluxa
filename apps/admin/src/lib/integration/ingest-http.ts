@@ -7,9 +7,11 @@ import {
   hashIntegrationSecret,
   INTEGRATION_MAX_BODY_BYTES,
   parseBearerToken,
+  type IngestHttpResult,
   type IntegrationAuthMode,
 } from '@affluxa/shared';
 import { NextResponse } from 'next/server';
+import { fireLeadPostbacks, postbackFireInputFromPayload } from '@/lib/postbacks/fire-lead-postbacks';
 import { getIngestStore, getRateBucket } from './runtime-store';
 
 function clientIp(request: Request): string | null {
@@ -93,6 +95,18 @@ async function enforceRateLimit(
   return null;
 }
 
+/** Lead ingest stays successful even when a postback cannot be sent. */
+async function firePostbacksAfterIngest(parsed: unknown, result: IngestHttpResult): Promise<void> {
+  if (result.status >= 400 || result.body.action === 'duplicate') return;
+  const input = postbackFireInputFromPayload(parsed, result.body);
+  if (!input) return;
+  try {
+    await fireLeadPostbacks(input);
+  } catch {
+    // The lead is already stored.
+  }
+}
+
 export async function integrationHealth(
   request: Request,
   authMode: IntegrationAuthMode = 'hmac',
@@ -125,6 +139,7 @@ export async function integrationLeadSync(
     clientIp: clientIp(request),
     authMode,
   });
+  await firePostbacksAfterIngest(body.parsed, result);
   return NextResponse.json(result.body, { status: result.status });
 }
 
@@ -165,6 +180,7 @@ export async function integrationLeadEvents(
     clientIp: clientIp(request),
     authMode,
   });
+  await firePostbacksAfterIngest(body.parsed, result);
   return NextResponse.json(result.body, { status: result.status });
 }
 
