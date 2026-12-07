@@ -274,6 +274,23 @@ export class SupabaseIntegrationStore implements IntegrationIngestStore {
     return mapLeadRow(data as Record<string, unknown>);
   }
 
+  async resolveClickAttribution(
+    clickId: string,
+  ): Promise<{ campaign_id: string | null; affiliate_id: string | null } | null> {
+    const id = clickId.trim();
+    if (!id) return null;
+    const { data, error } = await this.client
+      .from('rotator_clicks')
+      .select('campaign_id, affiliate_id')
+      .eq('click_id', id)
+      .maybeSingle();
+    if (error || !data) return null;
+    return {
+      campaign_id: data.campaign_id == null ? null : String(data.campaign_id),
+      affiliate_id: data.affiliate_id == null ? null : String(data.affiliate_id),
+    };
+  }
+
   async upsertLead(lead: LeadProjection): Promise<LeadProjection> {
     const row = {
       id: lead.id,
