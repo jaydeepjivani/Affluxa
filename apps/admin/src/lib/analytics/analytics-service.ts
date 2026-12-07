@@ -40,8 +40,10 @@ import { dbCountPostbackOutcomes } from '@/lib/postbacks/supabase-postback-repos
 import { zonedInputToUtcMs } from '@/lib/activity/activity-log';
 import {
   aggregatePerformance,
+  aggregatePerformanceByDate,
   alignPerformanceRows,
   emptyMetrics,
+  emptyMonthPerformance,
   entityLabel,
   entityLookupKeys,
   indexEntities,
@@ -54,6 +56,7 @@ import {
   type PerformanceClick,
   type PerformanceFilterOptions,
   type PerformanceGroup,
+  type PerformanceMonth,
   type PerformanceIndexes,
   type PerformanceLead,
   type PerformanceMetrics,
@@ -416,6 +419,8 @@ export type PerformanceReport = {
   groups: PerformanceGroup[];
   truncated: boolean;
   filters: PerformanceFilterOptions;
+  /** Current calendar month, one row per day. Independent of the period pills and from/to. */
+  month: PerformanceMonth;
 };
 
 /**
@@ -432,6 +437,8 @@ export async function getPerformanceReport(options?: {
   campaignId?: string | null;
   affiliateId?: string | null;
   destinationId?: string | null;
+  /** Instant used to choose the current month. Defaults to now. */
+  now?: string | null;
 }): Promise<ServiceResult<PerformanceReport>> {
   const scope = await resolvePartnerScope();
   const portal = getAffiliatePortalStore();
@@ -439,6 +446,9 @@ export async function getPerformanceReport(options?: {
   const period = resolvePeriod(options?.period);
   const custom = customBounds(options?.from, options?.to, timezone);
   const bounds = custom ?? periodBounds(period, timezone);
+  const nowDate = options?.now ? new Date(options.now) : new Date();
+  const now = Number.isNaN(nowDate.getTime()) ? new Date() : nowDate;
+  const monthBounds = periodBounds('monthly', timezone, now);
   const catalog = await loadPerformanceCatalog(scope);
   const breakdown = isPerformanceBreakdown(options?.breakdown) ? options.breakdown : 'campaign';
   const subidField: SubidField = isSubidField(options?.subid) ? options.subid : 'subid2';
@@ -454,12 +464,16 @@ export async function getPerformanceReport(options?: {
     groups: [] as PerformanceGroup[],
     truncated: false,
     filters: catalog.options,
+    month: emptyMonthPerformance(now, timezone),
   };
   if (assignedIds && assignedIds.length === 0) return { ok: true, value: blank };
   const lookupIds = assignedIds ? entityLookupKeys(assignedIds, catalog.indexes.affiliates) : undefined;
-  const [loadedClicks, loadedLeads] = await Promise.all([
+  const sameWindow = bounds.start === monthBounds.start && bounds.end === monthBounds.end;
+  const [loadedClicks, loadedLeads, loadedMonthClicks, loadedMonthLeads] = await Promise.all([
     loadPerformanceClicks(bounds, lookupIds),
     loadPerformanceLeads(bounds, lookupIds),
+    sameWindow ? Promise.resolve(null) : loadPerformanceClicks(monthBounds, lookupIds),
+    sameWindow ? Promise.resolve(null) : loadPerformanceLeads(monthBounds, lookupIds),
   ]);
   const aligned = alignPerformanceRows(loadedClicks.rows, loadedLeads.rows, catalog.indexes);
   const allowed = assignedIds
@@ -480,6 +494,16 @@ export async function getPerformanceReport(options?: {
     names: catalog.names,
     subidField,
   });
+  const monthSourceClicks = loadedMonthClicks ?? loadedClicks;
+  const monthSourceLeads = loadedMonthLeads ?? loadedLeads;
+  const monthAligned = sameWindow ? aligned : alignPerformanceRows(monthSourceClicks.rows, monthSourceLeads.rows, catalog.indexes);
+  const month = aggregatePerformanceByDate({
+    clicks: monthAligned.clicks.filter((row) => rowMatchesPerformanceSelection(row, selection)),
+    leads: monthAligned.leads.filter((row) => rowMatchesPerformanceSelection(row, selection)),
+    now,
+    timeZone: timezone,
+    truncated: monthSourceClicks.truncated || monthSourceLeads.truncated,
+  });
   return {
     ok: true,
     value: {
@@ -487,6 +511,7 @@ export async function getPerformanceReport(options?: {
       totals: aggregated.totals,
       groups: aggregated.groups,
       truncated: loadedClicks.truncated || loadedLeads.truncated,
+      month,
     },
   };
 }

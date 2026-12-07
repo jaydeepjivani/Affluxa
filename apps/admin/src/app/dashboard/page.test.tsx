@@ -112,6 +112,9 @@ describe('reports', () => {
     expect(screen({}, { period: 'weekly' })).toContain('report_type=finance&amp;period=weekly');
     for (const name of ['q', 'from', 'to', 'pageSize', 'breakdown', 'campaign_id', 'affiliate_id', 'destination_id']) expect(html).toContain(`name="${name}"`);
     expect(html).toContain('No clicks or leads in this range');
+    expect(html).toContain('November 2026');
+    expect(html).toContain('1 Nov');
+    expect(html).toContain('30 Nov');
   });
 
   it('renders a searchable performance breakdown with destination rows', () => {

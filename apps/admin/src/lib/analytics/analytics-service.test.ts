@@ -215,10 +215,13 @@ describe('M08 analytics service', () => {
       updated_at: now,
     });
 
-    const report = await getPerformanceReport({ period: 'all_time', timezone: 'UTC', breakdown: 'rotator' });
+    const report = await getPerformanceReport({ period: 'all_time', timezone: 'UTC', breakdown: 'rotator', now });
     expect(report.ok).toBe(true);
     if (!report.ok) return;
     expect(report.value.groups[0]?.label).toBe('Roof rotator (111111111)');
+    const today = report.value.month.days.find((day) => day.metrics.clicks > 0);
+    expect(today?.metrics).toMatchObject({ clicks: 1, leads: 1, accepted: 1, payout: 40 });
+    expect(report.value.month.days.length).toBeGreaterThanOrEqual(28);
     expect(report.value.groups[0]?.children[0]?.label).toBe('Offer A (222222222)');
     expect(report.value.groups).toHaveLength(1);
     expect(report.value.totals).toMatchObject({ clicks: 1, leads: 1, accepted: 1, payout: 40 });

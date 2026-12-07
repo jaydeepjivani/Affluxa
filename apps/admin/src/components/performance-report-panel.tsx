@@ -3,6 +3,7 @@ import { buildTableHref, DateTimePicker, PaginationBar, SearchSelect } from '@af
 import type { PerformanceReport } from '@/lib/analytics/analytics-service';
 import {
   dateTimeLocalInZone,
+  emptyMonthPerformance,
   filterPerformanceGroups,
   isSubidField,
   PERFORMANCE_BREAKDOWNS,
@@ -95,6 +96,8 @@ export function PerformancePanel({
   const pageSizes = PAGE_SIZES.includes(pageSize) ? PAGE_SIZES : [...PAGE_SIZES, pageSize].sort((a, b) => a - b);
   const currency = report.ok ? report.value.currency : 'USD';
   const ranges = quickRanges(now, timezone);
+  const monthNow = new Date(now);
+  const month = report.ok && report.value.month ? report.value.month : emptyMonthPerformance(Number.isNaN(monthNow.getTime()) ? new Date() : monthNow, timezone);
 
   return (
     <>
@@ -122,6 +125,42 @@ export function PerformancePanel({
           <small>Sum of lead payouts</small>
         </div>
       </div>
+
+      <section className={ui.card} aria-labelledby="rep-month">
+        <div className={ui.cardHead}>
+          <h2 className={ui.cardTitle} id="rep-month">
+            {month.label}
+          </h2>
+          <span className={ui.cardNote}>Each day of this month</span>
+        </div>
+        <div className={ui.tableWrap}>
+          <table className={`${ui.table} ${styles.perfTable}`}>
+            <caption className="afx-visually-hidden">Performance by day for {month.label}</caption>
+            <thead>
+              <tr>
+                <th scope="col">Date</th>
+                {COLUMNS.map(([key, label]) => (
+                  <th key={key} scope="col" className={ui.num}>
+                    {label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {month.days.map((day) => (
+                <tr key={day.date}>
+                  <th scope="row">{day.label}</th>
+                  <MetricCells metrics={day.metrics} currency={currency} />
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className={ui.note}>
+          Counts for {month.label} only. Campaign, affiliate and destination filters apply. The period and from / to fields apply to the breakdown below.
+          {month.truncated ? ' This month was capped at 50,000 clicks or leads.' : ''}
+        </p>
+      </section>
 
       <section className={ui.card} aria-labelledby="rep-performance">
         <div className={ui.cardHead}>
