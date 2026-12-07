@@ -19,7 +19,7 @@ function render(over: Partial<Parameters<typeof PortalPostbackConfigureScreen>[0
   );
 }
 
-const FIELDS = ['name', 'campaign_id', 'url_template', 'fire_on', 'http_method', 'status', 'secret_header_name', 'secret_value'];
+const FIELDS = ['name', 'campaign_id', 'url_template', 'fire_on', 'fire_on_status', 'http_method', 'status', 'secret_header_name', 'secret_value'];
 
 describe('PortalPostbackConfigureScreen', () => {
   it('renders the add form with the exact field names and no id', () => {

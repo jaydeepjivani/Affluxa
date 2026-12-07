@@ -43,4 +43,14 @@ describe('M03 lead/tracking/postback migrations', () => {
     assert.match(sql, /secret_encrypted/);
     assert.doesNotMatch(sql, /current_affiliate_id/);
   });
+
+  it('adds an optional lead-status gate and records the status on each attempt', () => {
+    const sql = read('supabase/migrations/20261207120000_postback_fire_on_status.sql');
+    assert.match(sql, /fire_on_status text\[\]/);
+    assert.match(sql, /lead_status text/);
+    assert.match(sql, /postback_logs_external_lead_idx/);
+    assert.match(sql, /GRANT SELECT \(fire_on_status\)/);
+    assert.match(sql, /'sold'/);
+    assert.match(sql, /'rejected'/);
+  });
 });

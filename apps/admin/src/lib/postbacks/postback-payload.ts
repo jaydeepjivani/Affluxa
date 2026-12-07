@@ -10,6 +10,7 @@ export function postbackPayloadFromForm(formData: FormData) {
     status: String(formData.get('status') ?? 'active'),
     url_template: String(formData.get('url_template') ?? ''),
     fire_on: String(formData.get('fire_on') ?? ''),
+    fire_on_status: String(formData.get('fire_on_status') ?? ''),
     http_method: String(formData.get('http_method') ?? 'GET'),
     secret_header_name: String(formData.get('secret_header_name') ?? '') || null,
     secret_value: String(formData.get('secret_value') ?? '') || null,

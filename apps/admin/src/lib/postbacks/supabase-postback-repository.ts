@@ -41,6 +41,9 @@ function mapConfig(row: Record<string, unknown>): StoredPostback {
     fire_on: Array.isArray(row.fire_on)
       ? (row.fire_on as PostbackConfig['fire_on'])
       : [],
+    fire_on_status: Array.isArray(row.fire_on_status)
+      ? (row.fire_on_status as PostbackConfig['fire_on_status'])
+      : [],
     http_method: (row.http_method as PostbackConfig['http_method']) ?? 'GET',
     secret_header_name:
       row.secret_header_name == null ? null : String(row.secret_header_name),
@@ -58,6 +61,7 @@ function mapLog(row: Record<string, unknown>): PostbackLog {
     affiliate_id: String(row.affiliate_id),
     event_id: String(row.event_id),
     event_type: row.event_type as PostbackLog['event_type'],
+    lead_status: row.lead_status == null ? null : String(row.lead_status),
     external_lead_id:
       row.external_lead_id == null ? null : String(row.external_lead_id),
     attempt: Number(row.attempt ?? 1),
@@ -85,7 +89,7 @@ export async function dbListPostbackConfigs(filter?: {
     let query = client()
       .from('postback_configs')
       .select(
-        'id, affiliate_id, campaign_id, name, status, url_template, fire_on, http_method, secret_header_name, secret_encrypted, created_at, updated_at',
+        'id, affiliate_id, campaign_id, name, status, url_template, fire_on, fire_on_status, http_method, secret_header_name, secret_encrypted, created_at, updated_at',
       )
       .is('deleted_at', null)
       .order('name', { ascending: true });
@@ -105,7 +109,7 @@ export async function dbGetPostbackConfig(
     const { data, error } = await client()
       .from('postback_configs')
       .select(
-        'id, affiliate_id, campaign_id, name, status, url_template, fire_on, http_method, secret_header_name, secret_encrypted, created_at, updated_at',
+        'id, affiliate_id, campaign_id, name, status, url_template, fire_on, fire_on_status, http_method, secret_header_name, secret_encrypted, created_at, updated_at',
       )
       .eq('id', id)
       .is('deleted_at', null)
@@ -133,6 +137,7 @@ export async function dbUpsertPostbackConfig(
       status: config.status,
       url_template: config.url_template,
       fire_on: config.fire_on,
+      fire_on_status: config.fire_on_status ?? [],
       http_method: config.http_method,
       secret_header_name: config.secret_header_name,
       secret_encrypted,
@@ -152,6 +157,7 @@ export async function dbUpsertPostbackConfig(
 export async function dbListPostbackLogs(filter?: {
   affiliate_id?: string;
   postback_config_id?: string;
+  external_lead_id?: string;
   outcome?: string;
   q?: string;
 }): Promise<PostbackLog[] | null> {
@@ -164,6 +170,7 @@ export async function dbListPostbackLogs(filter?: {
       .limit(500);
     if (filter?.affiliate_id) query = query.eq('affiliate_id', filter.affiliate_id);
     if (filter?.postback_config_id) query = query.eq('postback_config_id', filter.postback_config_id);
+    if (filter?.external_lead_id) query = query.eq('external_lead_id', filter.external_lead_id);
     if (filter?.outcome) query = query.eq('outcome', filter.outcome);
     const { data, error } = await query;
     if (error || !data) return null;
@@ -234,6 +241,7 @@ export async function dbInsertPostbackLog(
       affiliate_id: log.affiliate_id,
       event_id: log.event_id,
       event_type: log.event_type,
+      lead_status: log.lead_status ?? null,
       external_lead_id: log.external_lead_id,
       attempt: log.attempt,
       idempotency_key: log.idempotency_key,

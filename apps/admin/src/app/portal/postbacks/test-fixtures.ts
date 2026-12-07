@@ -14,6 +14,7 @@ export const config: PostbackConfig & { secret_value?: string } = {
   status: 'active',
   url_template: 'https://track.example.com/pb?cid={click_id}&payout={payout}',
   fire_on: ['lead.sold', 'lead.payout_updated'],
+  fire_on_status: ['sold'],
   http_method: 'GET',
   secret_header_name: 'X-NW-Signature',
   has_secret: true,
@@ -30,6 +31,7 @@ export const paused: PostbackConfig = {
   campaign_id: null,
   status: 'disabled',
   fire_on: ['lead.accepted'],
+  fire_on_status: [],
   secret_header_name: null,
   has_secret: false,
 };

@@ -100,6 +100,11 @@ export function PostbacksTable({ rows }: { rows: PostbackRow[] }) {
                         {event.replace('lead.', '')}
                       </span>
                     ))}
+                    {(row.fire_on_status ?? []).map((status) => (
+                      <span key={status} className={`${ui.chip} ${ui.chipAcc}`}>
+                        {status}
+                      </span>
+                    ))}
                   </span>
                 </td>
                 <td className={ui.mono}>{row.http_method}</td>
@@ -138,6 +143,7 @@ export function PostbacksTable({ rows }: { rows: PostbackRow[] }) {
               </span>
               <span className={ui.sub}>
                 {row.affiliateName} · {row.fire_on.join(', ')}
+                {(row.fire_on_status ?? []).length ? ` · ${row.fire_on_status.join(', ')}` : ''}
               </span>
               <span className={ui.sub}>{row.last ? `Last: ${row.last.outcome} · ${row.last.when}` : 'No deliveries yet'}</span>
             </button>
@@ -195,6 +201,20 @@ export function PostbacksTable({ rows }: { rows: PostbackRow[] }) {
                       {event}
                     </span>
                   ))}
+                </span>
+              </dd>
+              <dt>Lead status</dt>
+              <dd>
+                <span className={styles.events}>
+                  {(selected.fire_on_status ?? []).length ? (
+                    selected.fire_on_status.map((status) => (
+                      <span key={status} className={ui.chip}>
+                        {status}
+                      </span>
+                    ))
+                  ) : (
+                    <span className={ui.muted}>Any</span>
+                  )}
                 </span>
               </dd>
               <dt>Secret header</dt>

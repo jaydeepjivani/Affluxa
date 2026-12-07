@@ -92,8 +92,9 @@ export function previewUrl(template: string, context: PostbackMacroContext = SAM
 
 /** What the dispatcher would do before any network I/O (mirrors planPostbackDispatch's gates). */
 export function dispatchPreview(
-  config: Pick<PostbackConfig, 'status' | 'fire_on'> | null,
+  config: (Pick<PostbackConfig, 'status' | 'fire_on'> & { fire_on_status?: readonly string[] | null }) | null,
   eventType: string,
+  leadStatus?: string | null,
 ): { fires: boolean; title: string; detail: string } {
   if (!config) return { fires: false, title: 'Select a postback', detail: 'Pick the configuration to test.' };
   if (config.status !== 'active') {
@@ -101,6 +102,17 @@ export function dispatchPreview(
   }
   if (!config.fire_on.includes(eventType as PostbackEvent)) {
     return { fires: false, title: 'Will be logged as skipped', detail: `This postback doesn’t fire on ${eventType}.` };
+  }
+  const allowed = config.fire_on_status ?? [];
+  const status = leadStatus?.trim() ?? '';
+  if (allowed.length > 0 && !allowed.includes(status)) {
+    return {
+      fires: false,
+      title: 'Will be logged as skipped',
+      detail: status
+        ? `This postback doesn’t fire when the lead status is ${status}.`
+        : `This postback only fires for ${allowed.join(', ')}.`,
+    };
   }
   return {
     fires: true,

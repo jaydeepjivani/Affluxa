@@ -267,6 +267,36 @@ a.attribName:hover {
   color: var(--p-warn);
 }
 
+.fired {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.firedRow {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--p-line-strong);
+}
+
+.firedRow:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.firedUrl {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--p-bg);
+  font-family: var(--font-mono-stack);
+  font-size: 12.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
 .fields {
   display: grid;
   grid-template-columns: minmax(120px, 0.6fr) minmax(0, 1.4fr);

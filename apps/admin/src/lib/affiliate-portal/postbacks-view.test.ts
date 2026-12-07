@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { POSTBACK_EVENTS, POSTBACK_MACROS, validatePostbackConfigWrite, type PostbackLog } from '@affluxa/shared';
+import { LEAD_STATUSES, POSTBACK_EVENTS, POSTBACK_MACROS, validatePostbackConfigWrite, type PostbackLog } from '@affluxa/shared';
 import {
   MACRO_HELP,
   PORTAL_EVENTS,
@@ -15,6 +15,8 @@ import {
   latencyText,
   matchesOutcome,
   orderedEvents,
+  orderedStatuses,
+  PORTAL_STATUSES,
   portalErrorText,
   portalPostbackPayload,
   portalSampleContext,
@@ -53,6 +55,8 @@ const log: PostbackLog = {
 describe('postbacks-view', () => {
   it('covers every event and macro', () => {
     expect(PORTAL_EVENTS.map((e) => e.event).sort()).toEqual([...POSTBACK_EVENTS].sort());
+    expect(PORTAL_STATUSES.map((row) => row.status)).toEqual([...LEAD_STATUSES]);
+    expect(orderedStatuses(['rejected', 'bogus', 'sold'])).toEqual(['sold', 'rejected']);
     expect(Object.keys(MACRO_HELP).sort()).toEqual([...POSTBACK_MACROS].sort());
     expect(orderedEvents(['lead.payout_updated', 'bogus', 'lead.accepted'])).toEqual(['lead.accepted', 'lead.payout_updated']);
   });
@@ -78,6 +82,7 @@ describe('postbacks-view', () => {
       status: 'disabled',
       url_template: 'https://t.example/pb?c={click_id}',
       fire_on: 'lead.sold,lead.accepted',
+      fire_on_status: '',
       http_method: 'POST',
       secret_header_name: null,
       secret_value: null,
@@ -97,6 +102,7 @@ describe('postbacks-view', () => {
     expect(explainAttempt({ ...log, outcome: 'failed', response_status: null, error_message: 'timeout' })).toContain('timeout');
     expect(explainAttempt({ ...log, outcome: 'skipped', error_message: 'disabled' })).toContain('disabled');
     expect(explainAttempt({ ...log, outcome: 'skipped', error_message: 'event_not_configured' })).toContain('subscribed');
+    expect(explainAttempt({ ...log, outcome: 'skipped', error_message: 'status_not_configured' })).toContain('lead status');
     expect(explainAttempt({ ...log, outcome: 'duplicate' })).toContain('already delivered');
   });
 

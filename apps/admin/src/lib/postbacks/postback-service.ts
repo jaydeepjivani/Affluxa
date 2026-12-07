@@ -126,6 +126,7 @@ export async function createPostbackConfig(
     status: parsed.value.status,
     url_template: parsed.value.url_template,
     fire_on: parsed.value.fire_on,
+    fire_on_status: parsed.value.fire_on_status,
     http_method: parsed.value.http_method,
     secret_header_name: parsed.value.secret_header_name,
     has_secret: Boolean(parsed.value.secret_value),
@@ -151,6 +152,7 @@ export async function createPostbackConfig(
       status: record.status,
       url_template: record.url_template,
       fire_on: record.fire_on,
+      fire_on_status: record.fire_on_status,
       http_method: record.http_method,
       has_secret: record.has_secret,
     }),
@@ -217,6 +219,7 @@ export async function updatePostbackConfig(
         status: current.status,
         url_template: current.url_template,
         fire_on: current.fire_on,
+        fire_on_status: current.fire_on_status,
         http_method: current.http_method,
         has_secret: current.has_secret,
       },
@@ -225,6 +228,7 @@ export async function updatePostbackConfig(
         status: updated.status,
         url_template: updated.url_template,
         fire_on: updated.fire_on,
+        fire_on_status: updated.fire_on_status,
         http_method: updated.http_method,
         has_secret: updated.has_secret,
       },
@@ -237,6 +241,8 @@ export async function listPostbackLogs(options?: {
   affiliate_id?: string;
   /** Optional: only attempts for one config (must be a UUID). */
   postback_config_id?: string;
+  /** Exact CRM lead id. */
+  external_lead_id?: string;
   q?: string;
   outcome?: string;
 }): Promise<ServiceResult<PostbackLog[]>> {
@@ -246,6 +252,10 @@ export async function listPostbackLogs(options?: {
   if (options?.postback_config_id && !UUID_RE.test(options.postback_config_id)) {
     return { ok: false, error: 'postback_config_id must be a valid UUID.', status: 400 };
   }
+  const externalLeadId = options?.external_lead_id?.trim() || undefined;
+  if (externalLeadId && externalLeadId.length > 200) {
+    return { ok: false, error: 'external_lead_id is too long.', status: 400 };
+  }
   const gate = affiliateListGate(await resolvePartnerScope(), options?.affiliate_id);
   if (gate.kind === 'empty') return { ok: true, value: [] };
   const affiliateFilter = gate.kind === 'eq' ? gate.id : undefined;
@@ -253,6 +263,7 @@ export async function listPostbackLogs(options?: {
     const fromDb = await dbListPostbackLogs({
       affiliate_id: affiliateFilter,
       postback_config_id: options?.postback_config_id,
+      external_lead_id: externalLeadId,
       outcome: options?.outcome,
       q: options?.q,
     });
@@ -268,6 +279,9 @@ export async function listPostbackLogs(options?: {
   else if (gate.kind === 'in') rows = rows.filter((row) => gate.ids.includes(row.affiliate_id));
   if (options?.postback_config_id) {
     rows = rows.filter((row) => row.postback_config_id === options.postback_config_id);
+  }
+  if (externalLeadId) {
+    rows = rows.filter((row) => row.external_lead_id === externalLeadId);
   }
   if (options?.outcome) {
     rows = rows.filter((row) => row.outcome === options.outcome);
@@ -305,6 +319,7 @@ export async function dispatchPostback(input: {
   }
 
   const attempt = input.attempt ?? 1;
+  const leadStatus = input.context.status?.trim() || null;
   const memoryLogs = getPostbackLogs();
   let alreadySucceeded = memoryLogs.some(
     (log) =>
@@ -355,6 +370,7 @@ export async function dispatchPostback(input: {
       affiliate_id: config.affiliate_id,
       event_id: input.event_id,
       event_type: input.event_type,
+      lead_status: leadStatus,
       external_lead_id: input.external_lead_id ?? null,
       attempt,
       idempotency_key: plan.idempotency_key,
@@ -393,6 +409,7 @@ export async function dispatchPostback(input: {
       affiliate_id: config.affiliate_id,
       event_id: input.event_id,
       event_type: input.event_type,
+      lead_status: leadStatus,
       external_lead_id: input.external_lead_id ?? null,
       attempt,
       idempotency_key: plan.idempotency_key,
@@ -413,6 +430,7 @@ export async function dispatchPostback(input: {
       affiliate_id: config.affiliate_id,
       event_id: input.event_id,
       event_type: input.event_type,
+      lead_status: leadStatus,
       external_lead_id: input.external_lead_id ?? null,
       attempt,
       idempotency_key: plan.idempotency_key,
