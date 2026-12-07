@@ -12,7 +12,9 @@ import { templateParts, urlChecks } from '@/lib/postbacks/postback-view';
 import {
   MACRO_HELP,
   PORTAL_EVENTS,
+  PORTAL_STATUSES,
   orderedEvents,
+  orderedStatuses,
   portalPostbackPayload,
   portalSampleContext,
 } from '@/lib/affiliate-portal/postbacks-view';
@@ -23,6 +25,7 @@ export type PortalPostbackFormValues = {
   campaign_id: string | null;
   url_template: string;
   fire_on: string[];
+  fire_on_status: string[];
   http_method: 'GET' | 'POST';
   status: 'active' | 'disabled';
   secret_header_name: string | null;
@@ -65,6 +68,7 @@ export function PortalPostbackForm({
   const [campaignId, setCampaignId] = useState(initial.campaign_id ?? '');
   const [template, setTemplate] = useState(initial.url_template);
   const [fireOn, setFireOn] = useState<string[]>(initial.fire_on);
+  const [fireOnStatus, setFireOnStatus] = useState<string[]>(initial.fire_on_status);
   const [method, setMethod] = useState<string>(initial.http_method);
   const [status, setStatus] = useState<string>(initial.status);
   const [secretHeader, setSecretHeader] = useState(initial.secret_header_name ?? '');
@@ -251,6 +255,33 @@ export function PortalPostbackForm({
             })}
           </div>
           {fireOn.length === 0 ? <span className={ui.fieldError}>Choose at least one event.</span> : null}
+        </fieldset>
+
+        <fieldset className={styles.fieldset}>
+          <legend className={styles.legend}>Lead status</legend>
+          <input type="hidden" name="fire_on_status" value={orderedStatuses(fireOnStatus).join(',')} />
+          <div className={styles.toggles}>
+            {PORTAL_STATUSES.map(({ status, label }) => {
+              const on = fireOnStatus.includes(status);
+              return (
+                <button
+                  key={status}
+                  type="button"
+                  className={styles.toggle}
+                  aria-pressed={on}
+                  onClick={() => {
+                    setFireOnStatus((current) => (on ? current.filter((item) => item !== status) : [...current, status]));
+                    clear();
+                  }}
+                >
+                  <b>
+                    <span aria-hidden="true">{on ? '✓' : '+'}</span> {label}
+                  </b>
+                </button>
+              );
+            })}
+          </div>
+          <span className={ui.fieldHint}>Leave empty to fire for every status of the selected events.</span>
         </fieldset>
 
         <div className={styles.optionsRow}>

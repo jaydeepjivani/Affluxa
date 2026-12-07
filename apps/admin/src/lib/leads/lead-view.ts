@@ -1,4 +1,4 @@
-import type { LeadDetail, LeadProjection, LeadTracking } from '@affluxa/shared';
+import type { LeadDetail, LeadProjection, LeadTracking, PostbackLog } from '@affluxa/shared';
 
 /** Pure helpers for the lead screens (admin only). */
 
@@ -65,4 +65,46 @@ export function leadTimeline(lead: Pick<LeadDetail, 'status_history' | 'payout_h
       occurredAt: row.occurred_at,
     })),
   ].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+}
+
+export type LeadPostbackAttempt = {
+  id: string;
+  configId: string;
+  name: string;
+  eventType: string;
+  leadStatus: string | null;
+  outcome: string;
+  attempt: number;
+  method: string;
+  httpStatus: number | null;
+  latencyMs: number | null;
+  error: string | null;
+  url: string;
+  responseBody: string | null;
+  occurredAt: string;
+};
+
+/** Dispatch attempts for one lead, newest first, with the config name and the URL that was sent. */
+export function leadPostbackAttempts(
+  logs: readonly PostbackLog[],
+  names: ReadonlyMap<string, string>,
+): LeadPostbackAttempt[] {
+  return [...logs]
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .map((log) => ({
+      id: log.id,
+      configId: log.postback_config_id,
+      name: names.get(log.postback_config_id) ?? 'Postback',
+      eventType: log.event_type,
+      leadStatus: log.lead_status ?? null,
+      outcome: log.outcome,
+      attempt: log.attempt,
+      method: log.request_method,
+      httpStatus: log.response_status,
+      latencyMs: log.latency_ms,
+      error: log.error_message,
+      url: log.request_url_redacted,
+      responseBody: log.response_body_redacted,
+      occurredAt: log.created_at,
+    }));
 }

@@ -5,7 +5,9 @@ import { formatAffiliateDateTime, loadAdminLocale } from '@/lib/affiliates/affil
 import { requirePermission } from '@/lib/auth/authorize';
 import { EMPTY_ATTRIBUTION, loadClickAttributions, type ClickAttribution } from '@/lib/leads/lead-attribution';
 import { getLeadDetail, leadDynamicFieldsForUi } from '@/lib/leads/lead-service';
-import { LEAD_STATUS_TONE, leadPayoutLabel, leadTimeline, regionLabel, trackingEntries } from '@/lib/leads/lead-view';
+import { LEAD_STATUS_TONE, leadPayoutLabel, leadPostbackAttempts, leadTimeline, regionLabel, trackingEntries, type LeadPostbackAttempt } from '@/lib/leads/lead-view';
+import { OUTCOME_TONE, latencyLabel } from '@/lib/postbacks/postback-view';
+import { listPostbackConfigs, listPostbackLogs } from '@/lib/postbacks/postback-service';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
 import { DeleteRecordButton } from '@/components/delete-record-button';
 import { LeadHistory } from '@/components/lead-history';
@@ -35,6 +37,17 @@ export default async function LeadDetailPage({ params }: { params: Params }) {
   const [result, locale] = await Promise.all([getLeadDetail(id, actorId), loadAdminLocale()]);
   if (!result.ok && result.status === 404) notFound();
   const attributions = result.ok ? await loadClickAttributions([result.value.tracking.click_id]) : {};
+  let postbacks: LeadPostbackAttempt[] = [];
+  if (result.ok && result.value.external_lead_id) {
+    const [logsResult, configsResult] = await Promise.all([
+      listPostbackLogs({ external_lead_id: result.value.external_lead_id }),
+      listPostbackConfigs(),
+    ]);
+    if (logsResult.ok) {
+      const names = new Map((configsResult.ok ? configsResult.value : []).map((config) => [config.id, config.name]));
+      postbacks = leadPostbackAttempts(logsResult.value, names);
+    }
+  }
 
   return (
     <LeadDetailScreen
@@ -43,6 +56,7 @@ export default async function LeadDetailPage({ params }: { params: Params }) {
       timezone={locale.timezone}
       result={result}
       attribution={result.ok ? attributionFor(result.value.tracking.click_id, attributions) : EMPTY_ATTRIBUTION}
+      postbacks={postbacks}
     />
   );
 }
@@ -53,12 +67,14 @@ export function LeadDetailScreen({
   timezone,
   result,
   attribution = EMPTY_ATTRIBUTION,
+  postbacks = [],
 }: {
   user: { name: string; detail?: string; grants?: readonly string[] };
   brand: string;
   timezone: string;
   result: { ok: true; value: LeadDetail } | { ok: false; error: string; status?: number };
   attribution?: ClickAttribution;
+  postbacks?: LeadPostbackAttempt[];
 }) {
   const crumbs = [{ label: 'Traffic' }, { label: 'Leads', href: '/leads' }];
 
@@ -143,6 +159,46 @@ export function LeadDetailScreen({
             <TextBlock label="CRM campaign" value={lead.campaign_external_id} copyLabel="Copy CRM campaign id" />
             <TextBlock label="CRM affiliate" value={lead.affiliate_external_id} copyLabel="Copy CRM affiliate id" />
           </div>
+        </section>
+
+        <section className={ui.card} aria-labelledby="lead-postbacks">
+          <div className={ui.cardHead}>
+            <h2 className={ui.cardTitle} id="lead-postbacks">
+              Postbacks
+            </h2>
+            <span className={ui.cardNote}>{postbacks.length ? `${postbacks.length} attempt${postbacks.length === 1 ? '' : 's'}` : 'None for this lead'}</span>
+          </div>
+          {postbacks.length === 0 ? (
+            <div className={ui.emptySm}>
+              <b>No postback attempts</b>
+              <p>Fired postbacks for this lead appear here with the URL that was sent.</p>
+            </div>
+          ) : (
+            <div className={styles.fired}>
+              {postbacks.map((row) => (
+                <article key={row.id} className={styles.firedRow}>
+                  <div className={ui.titleRow}>
+                    <b>{row.name}</b>
+                    <span className={`${ui.pill} ${ui[OUTCOME_TONE[row.outcome] ?? 'tone-archived']}`}>{row.outcome}</span>
+                  </div>
+                  <p className={ui.note}>
+                    {row.method} · {row.eventType}
+                    {row.leadStatus ? ` · status ${row.leadStatus}` : ''} · attempt {row.attempt}
+                    {row.httpStatus != null ? ` · HTTP ${row.httpStatus}` : ''}
+                    {row.latencyMs != null ? ` · ${latencyLabel(row.latencyMs)}` : ''}
+                    {' · '}
+                    {when(row.occurredAt)}
+                  </p>
+                  <p className={styles.firedUrl}>{row.url}</p>
+                  {row.error ? <p className={styles.filtered}>{row.error}</p> : null}
+                  {row.responseBody ? <p className={ui.note}>{row.responseBody}</p> : null}
+                  <Link className={ui.cardLink} href={`/postbacks/logs?config=${row.configId}`}>
+                    Dispatch logs →
+                  </Link>
+                </article>
+              ))}
+            </div>
+          )}
         </section>
 
         <div className={ui.split}>

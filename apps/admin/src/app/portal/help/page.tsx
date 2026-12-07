@@ -113,6 +113,9 @@ export function PortalHelpScreen({ shell, timezone, contact }: { shell: PortalSh
                     </span>
                   ))}
                 </div>
+                <p>
+                  You can also limit a postback to specific lead statuses (sold, rejected, and the rest). Leave that empty to fire for every status of the selected events. Status changed is the event that can carry more than one status.
+                </p>
                 <p>Put macros in the URL; {product} replaces them (URL-encoded) when it sends the call:</p>
                 <div className={ui.chips}>
                   {POSTBACK_MACROS.map((macro) => (

@@ -4,7 +4,7 @@ import { SearchSelect } from '@affluxa/ui';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFormStatus } from 'react-dom';
-import { POSTBACK_EVENTS, type PostbackConfig } from '@affluxa/shared';
+import { LEAD_STATUSES, POSTBACK_EVENTS, type PostbackConfig } from '@affluxa/shared';
 import ui from '@/app/clear-ui.module.css';
 import styles from '@/app/postbacks/postbacks.module.css';
 import { keepControlledValues } from '@/lib/forms/keep-controlled-values';
@@ -66,11 +66,12 @@ export function PostbackDispatchForm({
   const [clickId, setClickId] = useState('');
   const [payout, setPayout] = useState('');
   const [currency, setCurrency] = useState('');
+  const [leadStatus, setLeadStatus] = useState('');
 
   const clearEventId = useCallback(() => setEventId(''), []);
 
   const config = configs.find((c) => c.id === configId) ?? null;
-  const plan = dispatchPreview(config, eventType);
+  const plan = dispatchPreview(config, eventType, leadStatus);
   const attempts = (config && recent[config.id]) || [];
 
   return (
@@ -135,6 +136,18 @@ export function PostbackDispatchForm({
               <input id="pd-currency" name="currency" value={currency} onChange={(e) => setCurrency(e.target.value)} className={`${ui.input} ${ui.inputMono}`} />
             </label>
           </div>
+          <label className={ui.field} htmlFor="pd-status">
+            Lead status
+            <SearchSelect id="pd-status" name="status" value={leadStatus} onChange={(e) => setLeadStatus(e.target.value)} className={ui.input}>
+              <option value="">Not set</option>
+              {LEAD_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {status}
+                </option>
+              ))}
+            </SearchSelect>
+            <span className={ui.fieldHint}>Used when the postback is limited to specific statuses.</span>
+          </label>
         </div>
         <div className={`${styles.plan} ${plan.fires ? styles.planFires : styles.planSkips}`} role="status">
           <b>{plan.title}</b>
@@ -174,6 +187,11 @@ export function PostbackDispatchForm({
               {config.fire_on.map((event) => (
                 <span key={event} className={`${ui.chip} ${event === eventType ? ui.chipAcc : ''}`}>
                   {event}
+                </span>
+              ))}
+              {(config.fire_on_status ?? []).map((status) => (
+                <span key={status} className={`${ui.chip} ${status === leadStatus ? ui.chipAcc : ''}`}>
+                  {status}
                 </span>
               ))}
             </span>

@@ -150,6 +150,42 @@ describe('lead detail', () => {
     expect(html).toContain('href="/rotators/44444444-4444-4444-8444-444444444444"');
     expect(html).toContain('>click_id<');
     expect(html).not.toContain('…');
+    expect(html).toContain('No postback attempts');
+  });
+
+  it('shows the postback that fired, with the URL that was sent', () => {
+    const html = renderToStaticMarkup(
+      createElement(LeadDetailScreen, {
+        user,
+        brand: 'AFFLUXA',
+        timezone: 'UTC',
+        result: { ok: true, value: lead },
+        attribution,
+        postbacks: [
+          {
+            id: 'log-1',
+            configId: 'cfg-1',
+            name: 'Northwind · Sold',
+            eventType: 'lead.sold',
+            leadStatus: 'sold',
+            outcome: 'success',
+            attempt: 1,
+            method: 'GET',
+            httpStatus: 200,
+            latencyMs: 80,
+            error: null,
+            url: 'https://tracker.example/pb?click=c_123&payout=30',
+            responseBody: 'ok',
+            occurredAt: '2026-11-19T09:05:00.000Z',
+          },
+        ],
+      }),
+    );
+    expect(html).toContain('Northwind · Sold');
+    expect(html).toContain('https://tracker.example/pb?click=c_123&amp;payout=30');
+    expect(html).toContain('status sold');
+    expect(html).toContain('HTTP 200');
+    expect(html).toContain('href="/postbacks/logs?config=cfg-1"');
   });
 
   it('shows load errors', () => {

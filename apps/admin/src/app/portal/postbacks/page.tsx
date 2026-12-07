@@ -266,6 +266,11 @@ export function PortalPostbacksScreen({
                                 {eventLabel(event)}
                               </span>
                             ))}
+                            {(config.fire_on_status ?? []).map((status) => (
+                              <span key={status} className={ui.chip}>
+                                {status}
+                              </span>
+                            ))}
                           </span>
                           <div className={styles.endpointActions}>
                             <Link

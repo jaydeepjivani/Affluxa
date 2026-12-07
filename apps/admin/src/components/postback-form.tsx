@@ -4,7 +4,7 @@ import { SearchSelect } from '@affluxa/ui';
 import Link from 'next/link';
 import { useRef, useState, type FormEvent } from 'react';
 import { useFormStatus } from 'react-dom';
-import { POSTBACK_EVENTS, POSTBACK_MACROS, POSTBACK_STATUSES, validatePostbackConfigWrite } from '@affluxa/shared';
+import { LEAD_STATUSES, POSTBACK_EVENTS, POSTBACK_MACROS, POSTBACK_STATUSES, validatePostbackConfigWrite } from '@affluxa/shared';
 import ui from '@/app/clear-ui.module.css';
 import styles from '@/app/postbacks/postbacks.module.css';
 import { keepControlledValues } from '@/lib/forms/keep-controlled-values';
@@ -45,6 +45,7 @@ export function PostbackForm({
   const [campaignOther, setCampaignOther] = useState(false);
   const [template, setTemplate] = useState('');
   const [fireOn, setFireOn] = useState<string[]>(['lead.sold']);
+  const [fireOnStatus, setFireOnStatus] = useState<string[]>([]);
   const [method, setMethod] = useState('GET');
   const [status, setStatus] = useState('active');
   const [secretHeader, setSecretHeader] = useState('');
@@ -241,6 +242,31 @@ export function PostbackForm({
             })}
           </div>
           {fireOn.length === 0 ? <span className={ui.fieldError}>fire_on must include at least one event.</span> : null}
+        </fieldset>
+        <fieldset className={styles.fieldset}>
+          <legend className={styles.legend}>Lead status</legend>
+          <input type="hidden" name="fire_on_status" value={fireOnStatus.join(',')} />
+          <div className={styles.toggles}>
+            {LEAD_STATUSES.map((status) => {
+              const on = fireOnStatus.includes(status);
+              return (
+                <button
+                  key={status}
+                  type="button"
+                  className={styles.toggle}
+                  aria-pressed={on}
+                  onClick={() => {
+                    setFireOnStatus((current) => (on ? current.filter((item) => item !== status) : [...current, status]));
+                    clear();
+                  }}
+                >
+                  <span aria-hidden="true">{on ? '✓' : '+'}</span>
+                  {status}
+                </button>
+              );
+            })}
+          </div>
+          <span className={ui.fieldHint}>Leave empty to fire for every status of the selected events. Status changed can carry more than one status.</span>
         </fieldset>
         <div className={ui.grid2}>
           <fieldset className={styles.fieldset}>

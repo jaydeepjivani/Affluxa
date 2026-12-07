@@ -1,6 +1,8 @@
 import {
+  LEAD_STATUSES,
   POSTBACK_EVENTS,
   POSTBACK_MACROS,
+  type LeadStatus,
   type PostbackConfig,
   type PostbackEvent,
   type PostbackLog,
@@ -59,6 +61,16 @@ export const PORTAL_EVENTS: Array<{ event: PostbackEvent; label: string; detail:
   { event: 'lead.payout_updated', label: 'Payout changed', detail: 'Your payout for a lead was corrected' },
   { event: 'lead.rejected', label: 'Rejected', detail: 'Buyer rejected after review' },
   { event: 'lead.filtered', label: 'Filtered', detail: 'Stopped by a quality filter' },
+  { event: 'lead.status_changed', label: 'Status changed', detail: 'Lead moved to a new status' },
+];
+
+export const PORTAL_STATUSES: Array<{ status: LeadStatus; label: string }> = [
+  { status: 'created', label: 'Created' },
+  { status: 'accepted', label: 'Accepted' },
+  { status: 'filtered', label: 'Filtered' },
+  { status: 'sold', label: 'Sold' },
+  { status: 'rejected', label: 'Rejected' },
+  { status: 'corrected', label: 'Corrected' },
 ];
 
 export const MACRO_HELP: Record<(typeof POSTBACK_MACROS)[number], string> = {
@@ -156,6 +168,11 @@ export function orderedEvents(events: readonly string[]): PostbackEvent[] {
   return POSTBACK_EVENTS.filter((event) => events.includes(event));
 }
 
+/** Statuses in the canonical order, keeping only known ones. */
+export function orderedStatuses(statuses: readonly string[]): LeadStatus[] {
+  return LEAD_STATUSES.filter((status) => statuses.includes(status));
+}
+
 export function matchesOutcome(log: Pick<PostbackLog, 'outcome'>, outcome: string | undefined): boolean {
   if (!outcome) return true;
   if (outcome === 'skipped') return log.outcome === 'skipped' || log.outcome === 'duplicate';
@@ -172,6 +189,7 @@ export function explainAttempt(
     const reason = log.error_message ?? '';
     if (reason === 'disabled') return 'Endpoint was disabled, so nothing was sent.';
     if (reason === 'event_not_configured') return 'This endpoint isn’t subscribed to that event.';
+    if (reason === 'status_not_configured') return 'This endpoint isn’t subscribed to that lead status.';
     if (reason.startsWith('unsafe_url')) return 'The URL failed the safety checks, so nothing was sent.';
     return 'Nothing was sent for this event.';
   }
@@ -195,6 +213,7 @@ export function portalPostbackPayload(formData: FormData) {
     status: String(formData.get('status') ?? 'active'),
     url_template: String(formData.get('url_template') ?? ''),
     fire_on: String(formData.get('fire_on') ?? ''),
+    fire_on_status: String(formData.get('fire_on_status') ?? ''),
     http_method: String(formData.get('http_method') ?? 'GET'),
     secret_header_name: String(formData.get('secret_header_name') ?? '') || null,
     secret_value: String(formData.get('secret_value') ?? '') || null,

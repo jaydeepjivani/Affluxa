@@ -17,6 +17,7 @@ const config: PostbackConfig = {
   status: 'active',
   url_template: 'https://tracker.example/pb?click={click_id}&p={payout}',
   fire_on: ['lead.sold'],
+  fire_on_status: [],
   http_method: 'GET',
   secret_header_name: 'X-Signature',
   has_secret: true,
@@ -83,7 +84,7 @@ describe('new postback', () => {
     expect(html).toContain('Add new postback');
     expect(html).toContain('Could not save postback');
     expect(html).toContain('Northwind Media');
-    for (const name of ['name', 'affiliate_id', 'campaign_id', 'url_template', 'fire_on', 'http_method', 'status', 'secret_header_name', 'secret_value']) {
+    for (const name of ['name', 'affiliate_id', 'campaign_id', 'url_template', 'fire_on', 'fire_on_status', 'http_method', 'status', 'secret_header_name', 'secret_value']) {
       expect(html).toContain(`name="${name}"`);
     }
     expect(html).toContain('value="lead.sold"');

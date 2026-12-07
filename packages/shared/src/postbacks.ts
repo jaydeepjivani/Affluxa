@@ -1,4 +1,5 @@
 import { validateDestinationUrl } from './landing-pages';
+import { LEAD_STATUSES, type LeadStatus } from './lead-projection';
 
 export const POSTBACK_EVENTS = [
   'lead.accepted',
@@ -6,8 +7,13 @@ export const POSTBACK_EVENTS = [
   'lead.filtered',
   'lead.rejected',
   'lead.payout_updated',
+  'lead.status_changed',
 ] as const;
 export type PostbackEvent = (typeof POSTBACK_EVENTS)[number];
+
+/** Lead statuses a postback may be limited to. Empty means every status. */
+export const POSTBACK_LEAD_STATUSES = LEAD_STATUSES;
+export type PostbackLeadStatus = LeadStatus;
 
 export const POSTBACK_MACROS = [
   '{click_id}',
@@ -37,6 +43,8 @@ export type PostbackConfig = {
   status: PostbackStatus;
   url_template: string;
   fire_on: PostbackEvent[];
+  /** When non-empty, the postback fires only if the lead status is in this list. */
+  fire_on_status: LeadStatus[];
   http_method: 'GET' | 'POST';
   secret_header_name: string | null;
   has_secret: boolean;
@@ -51,6 +59,7 @@ export type PostbackConfigWriteInput = {
   status: PostbackStatus;
   url_template: string;
   fire_on: PostbackEvent[];
+  fire_on_status: LeadStatus[];
   http_method: 'GET' | 'POST';
   secret_header_name: string | null;
   secret_value: string | null;
@@ -62,6 +71,8 @@ export type PostbackLog = {
   affiliate_id: string;
   event_id: string;
   event_type: PostbackEvent;
+  /** Lead status used for the fire_on_status gate. Null on attempts recorded before the column existed. */
+  lead_status?: string | null;
   external_lead_id: string | null;
   attempt: number;
   idempotency_key: string;
@@ -85,6 +96,19 @@ const SECRET_PATTERNS = [
   /api[_-]?key/i,
   /authorization/i,
 ];
+
+function parseTokenList(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.map((part) => String(part).trim()).filter(Boolean);
+  }
+  if (typeof value === 'string') {
+    return value
+      .split(',')
+      .map((part) => part.trim())
+      .filter(Boolean);
+  }
+  return [];
+}
 
 function isUuid(value: string): boolean {
   return UUID_RE.test(value);
@@ -185,21 +209,20 @@ export function validatePostbackConfigWrite(
   const url = validatePostbackUrlTemplate(data.url_template);
   if (!url.ok) return url;
 
-  let fire_on: PostbackEvent[] = [];
-  if (Array.isArray(data.fire_on)) {
-    fire_on = data.fire_on.map((v) => String(v).trim()) as PostbackEvent[];
-  } else if (typeof data.fire_on === 'string') {
-    fire_on = data.fire_on
-      .split(',')
-      .map((part) => part.trim())
-      .filter(Boolean) as PostbackEvent[];
-  }
+  const fire_on = parseTokenList(data.fire_on) as PostbackEvent[];
   if (fire_on.length === 0) {
     return { ok: false, error: 'fire_on must include at least one event.' };
   }
   for (const event of fire_on) {
     if (!(POSTBACK_EVENTS as readonly string[]).includes(event)) {
       return { ok: false, error: `Unsupported fire_on event: ${event}` };
+    }
+  }
+
+  const fire_on_status = parseTokenList(data.fire_on_status) as LeadStatus[];
+  for (const status of fire_on_status) {
+    if (!(LEAD_STATUSES as readonly string[]).includes(status)) {
+      return { ok: false, error: `Unsupported lead status: ${status}` };
     }
   }
 
@@ -226,6 +249,7 @@ export function validatePostbackConfigWrite(
       status,
       url_template: url.value,
       fire_on: [...new Set(fire_on)],
+      fire_on_status: [...new Set(fire_on_status)],
       http_method,
       secret_header_name,
       secret_value,
@@ -324,7 +348,7 @@ export function planPostbackDispatch(input: {
   config: Pick<
     PostbackConfig,
     'id' | 'status' | 'url_template' | 'fire_on' | 'http_method'
-  >;
+  > & { fire_on_status?: readonly string[] | null };
   event_type: PostbackEvent;
   event_id: string;
   attempt: number;
@@ -354,6 +378,19 @@ export function planPostbackDispatch(input: {
       request_url: '',
       request_url_redacted: '',
     };
+  }
+  const allowedStatuses = input.config.fire_on_status ?? [];
+  if (allowedStatuses.length > 0) {
+    const leadStatus = String(input.context.status ?? '').trim();
+    if (!allowedStatuses.includes(leadStatus)) {
+      return {
+        should_fire: false,
+        reason: 'status_not_configured',
+        idempotency_key,
+        request_url: '',
+        request_url_redacted: '',
+      };
+    }
   }
   if (input.already_succeeded) {
     return {

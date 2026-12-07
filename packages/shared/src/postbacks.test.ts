@@ -123,4 +123,60 @@ describe('M03.6/M03.7 postback config and dispatch', () => {
     expect(dup.should_fire).toBe(false);
     expect(dup.reason).toBe('duplicate');
   });
+
+  it('fires on a configured lead status and skips the others', () => {
+    const config = {
+      id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+      status: 'active' as const,
+      url_template: 'https://tracker.example/pb?status={status}',
+      fire_on: ['lead.status_changed' as const],
+      fire_on_status: ['sold' as const],
+      http_method: 'GET' as const,
+    };
+    const sold = planPostbackDispatch({
+      config,
+      event_type: 'lead.status_changed',
+      event_id: 'evt_status',
+      attempt: 1,
+      context: { status: 'sold', event_id: 'evt_status' },
+      already_succeeded: false,
+    });
+    expect(sold.should_fire).toBe(true);
+    expect(sold.request_url).toContain('status=sold');
+
+    const rejected = planPostbackDispatch({
+      config,
+      event_type: 'lead.status_changed',
+      event_id: 'evt_status_2',
+      attempt: 1,
+      context: { status: 'rejected' },
+      already_succeeded: false,
+    });
+    expect(rejected.should_fire).toBe(false);
+    expect(rejected.reason).toBe('status_not_configured');
+
+    const anyStatus = planPostbackDispatch({
+      config: { ...config, fire_on_status: [] },
+      event_type: 'lead.status_changed',
+      event_id: 'evt_status_3',
+      attempt: 1,
+      context: { status: 'rejected' },
+      already_succeeded: false,
+    });
+    expect(anyStatus.should_fire).toBe(true);
+  });
+
+  it('rejects an unknown lead status', () => {
+    const parsed = validatePostbackConfigWrite({
+      affiliate_id: AFFILIATE,
+      name: 'Status postback',
+      status: 'active',
+      url_template: 'https://tracker.example/pb?click={click_id}',
+      fire_on: ['lead.status_changed'],
+      fire_on_status: 'sold,nope',
+      http_method: 'GET',
+    });
+    expect(parsed.ok).toBe(false);
+    if (!parsed.ok) expect(parsed.error).toMatch(/nope/);
+  });
 });

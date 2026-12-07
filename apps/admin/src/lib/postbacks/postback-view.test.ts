@@ -26,6 +26,8 @@ describe('postback view helpers', () => {
     expect(dispatchPreview({ status: 'disabled', fire_on: ['lead.sold'] }, 'lead.sold').fires).toBe(false);
     expect(dispatchPreview({ status: 'active', fire_on: ['lead.sold'] }, 'lead.accepted').fires).toBe(false);
     expect(dispatchPreview({ status: 'active', fire_on: ['lead.sold'] }, 'lead.sold').fires).toBe(true);
+    expect(dispatchPreview({ status: 'active', fire_on: ['lead.status_changed'], fire_on_status: ['sold'] }, 'lead.status_changed', 'rejected').fires).toBe(false);
+    expect(dispatchPreview({ status: 'active', fire_on: ['lead.status_changed'], fire_on_status: ['sold'] }, 'lead.status_changed', 'sold').fires).toBe(true);
   });
 
   it('summarises attempts', () => {
