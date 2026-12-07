@@ -17,6 +17,7 @@ type Params = {
   period?: string;
   tab?: string;
   breakdown?: string;
+  sub?: string;
   q?: string;
   from?: string;
   to?: string;
@@ -88,6 +89,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
       from: params.from,
       to: params.to,
       breakdown: params.breakdown,
+      subid: params.sub,
     }),
   ]);
 
@@ -134,7 +136,7 @@ export function ReportsScreen({
   const periodLabel = PERIODS.find((p) => p.value === active)?.label ?? 'Today';
   const exportHref = (type: string) => `/api/analytics/export?report_type=${type}${params.period ? `&period=${encodeURIComponent(params.period)}` : ''}`;
   const periodHref = (period: string) =>
-    buildTableHref('/reports', { tab: params.tab, breakdown: params.breakdown, q: params.q, from: params.from, to: params.to, pageSize: params.pageSize }, { period });
+    buildTableHref('/reports', { tab: params.tab, breakdown: params.breakdown, sub: params.sub, q: params.q, from: params.from, to: params.to, pageSize: params.pageSize }, { period });
 
   const trackingPanel = !tracking.ok ? (
     <div className={ui.errorBox} role="alert">

@@ -29,13 +29,18 @@ export type PerformanceGroup = {
   children: PerformanceChild[];
 };
 
+export const SUBID_FIELDS = ['subid1', 'subid2', 'subid3'] as const;
+export type SubidField = (typeof SUBID_FIELDS)[number];
+
 export type PerformanceClick = {
   click_id: string;
   campaign_id: string | null;
   affiliate_id: string | null;
   rotator_id: string | null;
   destination_id: string | null;
-  subid: string | null;
+  subid1: string | null;
+  subid2: string | null;
+  subid3: string | null;
   created_at: string;
 };
 
@@ -44,7 +49,9 @@ export type PerformanceLead = {
   affiliate_id: string | null;
   rotator_id: string | null;
   destination_id: string | null;
-  subid: string | null;
+  subid1: string | null;
+  subid2: string | null;
+  subid3: string | null;
   click_id: string | null;
   /** Raw lead field `lp_url`, query string included. */
   lp_url: string | null;
@@ -71,6 +78,21 @@ export function isPerformanceBreakdown(value: string | null | undefined): value 
   return !!value && (PERFORMANCE_BREAKDOWNS as readonly string[]).includes(value);
 }
 
+export function isSubidField(value: string | null | undefined): value is SubidField {
+  return !!value && (SUBID_FIELDS as readonly string[]).includes(value);
+}
+
+const PUBLIC_CODE = /^[1-9][0-9]{8}$/;
+
+/** "Roof rotator (482910337)" when the record has a 9-digit public code. */
+export function entityLabel(name: string, code: string | null | undefined): string {
+  const label = name.trim();
+  const digits = (code ?? '').trim();
+  const publicCode = PUBLIC_CODE.test(digits) ? digits : '';
+  if (label && publicCode) return `${label} (${publicCode})`;
+  return label || publicCode;
+}
+
 export function emptyMetrics(): PerformanceMetrics {
   return { clicks: 0, leads: 0, accepted: 0, failed: 0, rejected: 0, payout: 0 };
 }
@@ -88,20 +110,29 @@ export function sumMetrics(rows: readonly PerformanceMetrics[]): PerformanceMetr
   return total;
 }
 
-/** Drop the query string and hash so landing URLs group cleanly. */
+/** Drop query parameters. Keep a `/#/` path when the link uses one. */
 export function stripLandingUrl(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return '';
-  const withoutHash = trimmed.split('#')[0] ?? trimmed;
-  if (/^https?:\/\//i.test(withoutHash)) {
+  const hashAt = trimmed.indexOf('#');
+  const beforeHash = hashAt === -1 ? trimmed : trimmed.slice(0, hashAt);
+  const hash = hashAt === -1 ? '' : trimmed.slice(hashAt);
+  const base = stripQueryPart(beforeHash);
+  if (!hash.startsWith('#/')) return base;
+  return `${base}${stripQueryPart(hash)}`;
+}
+
+function stripQueryPart(value: string): string {
+  const cut = value.split('?')[0] ?? value;
+  if (/^https?:\/\//i.test(cut)) {
     try {
-      const url = new URL(withoutHash);
+      const url = new URL(cut);
       return `${url.origin}${url.pathname}`;
     } catch {
-      // Keep the text ahead of '?'.
+      return cut;
     }
   }
-  return withoutHash.split('?')[0] ?? withoutHash;
+  return cut;
 }
 
 /** `YYYY-MM-DDTHH:mm` wall time in `timeZone`, the shape the from/to pickers post. */
@@ -131,15 +162,18 @@ export function aggregatePerformance(input: {
   clicks: readonly PerformanceClick[];
   leads: readonly PerformanceLead[];
   names?: PerformanceNames;
+  /** Which lead/click subid groups the Subid breakdown. Defaults to subid2. */
+  subidField?: SubidField;
 }): { groups: PerformanceGroup[]; totals: PerformanceMetrics } {
   const names = input.names ?? EMPTY_NAMES;
+  const subidField = input.subidField ?? 'subid2';
   const groups = new Map<string, GroupBucket>();
 
   if (input.breakdown === 'lp_url') {
     aggregateLanding(groups, input.clicks, input.leads);
   } else {
-    for (const click of input.clicks) addClick(groups, input.breakdown, click, names);
-    for (const lead of input.leads) addLead(groups, input.breakdown, lead, names);
+    for (const click of input.clicks) addClick(groups, input.breakdown, click, names, subidField);
+    for (const lead of input.leads) addLead(groups, input.breakdown, lead, names, subidField);
   }
 
   const rows = [...groups.values()]
@@ -207,6 +241,7 @@ function addClick(
   breakdown: Exclude<PerformanceBreakdown, 'lp_url'>,
   click: PerformanceClick,
   names: PerformanceNames,
+  subidField: SubidField,
 ): void {
   if (breakdown === 'rotator') {
     const group = bucket(groups, click.rotator_id || '', nameOf(names.rotators, click.rotator_id, 'Unassigned'));
@@ -215,7 +250,7 @@ function addClick(
     child.metrics.clicks += 1;
     return;
   }
-  const placed = place(breakdown, click, names);
+  const placed = place(breakdown, click, names, subidField);
   bucket(groups, placed.key, placed.label).metrics.clicks += 1;
 }
 
@@ -224,6 +259,7 @@ function addLead(
   breakdown: Exclude<PerformanceBreakdown, 'lp_url'>,
   lead: PerformanceLead,
   names: PerformanceNames,
+  subidField: SubidField,
 ): void {
   if (breakdown === 'rotator') {
     const group = bucket(groups, lead.rotator_id || '', nameOf(names.rotators, lead.rotator_id, 'Unassigned'));
@@ -232,7 +268,7 @@ function addLead(
     applyLead(child.metrics, lead);
     return;
   }
-  const placed = place(breakdown, lead, names);
+  const placed = place(breakdown, lead, names, subidField);
   applyLead(bucket(groups, placed.key, placed.label).metrics, lead);
 }
 
@@ -252,12 +288,13 @@ function aggregateLanding(groups: Map<string, GroupBucket>, clicks: readonly Per
 
 function place(
   breakdown: 'campaign' | 'affiliate' | 'subid',
-  row: { campaign_id: string | null; affiliate_id: string | null; subid: string | null },
+  row: { campaign_id: string | null; affiliate_id: string | null } & Record<SubidField, string | null>,
   names: PerformanceNames,
+  subidField: SubidField,
 ): { key: string; label: string } {
   if (breakdown === 'campaign') return { key: row.campaign_id || '', label: nameOf(names.campaigns, row.campaign_id, 'Unassigned') };
   if (breakdown === 'affiliate') return { key: row.affiliate_id || '', label: nameOf(names.affiliates, row.affiliate_id, 'Unassigned') };
-  const subid = row.subid?.trim() || '';
+  const subid = row[subidField]?.trim() || '';
   return { key: subid, label: subid || '—' };
 }
 

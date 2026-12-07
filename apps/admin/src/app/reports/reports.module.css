@@ -183,6 +183,48 @@
   gap: 8px;
 }
 
+.filters .box {
+  height: 38px;
+  box-sizing: border-box;
+}
+
+.filters .box input[type='search'] {
+  height: 36px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.filters .box :global(.afx-datetime) {
+  display: flex;
+  align-items: center;
+  height: 36px;
+}
+
+.filters .box :global(.afx-datetime-trigger) {
+  height: 36px;
+  min-height: 0;
+  padding: 0 4px;
+  gap: 6px;
+}
+
+.filters .box :global(.afx-datetime-badge) {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  font-size: 11px;
+  box-shadow: none;
+}
+
+.filters .box :global(.afx-datetime-badge) svg {
+  width: 14px;
+  height: 14px;
+}
+
+.filters .box :global(.afx-datetime-value) {
+  font-size: 13.5px;
+  line-height: 18px;
+}
+
 .box input,
 .box select,
 .box :global(.afx-searchselect-trigger),
@@ -292,6 +334,66 @@
   border-left: 2px solid var(--p-line-strong);
   border-bottom: 2px solid var(--p-line-strong);
   margin-top: -6px;
+}
+
+/* Name column keeps its own width so the Clicks hover starts after it. */
+.perfTable {
+  table-layout: auto;
+  min-width: 760px;
+}
+
+.perfTable tbody th[scope='row'] {
+  position: relative;
+  z-index: 1;
+  width: 28%;
+  min-width: 180px;
+  padding: 11px 18px 11px 10px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--p-ink);
+  background: var(--p-card);
+}
+
+.perfTable tbody tr.destRow th[scope='row'] {
+  background: var(--p-bg);
+  font-weight: 500;
+}
+
+.perfTable tbody tr:hover th[scope='row'],
+.perfTable tbody tr:hover td {
+  background: var(--p-soft);
+}
+
+.perfTable tbody tr:hover th[scope='row'] {
+  border-radius: 8px 0 0 8px;
+}
+
+.perfTable tbody tr:hover td:first-child {
+  border-radius: 0;
+}
+
+.subids {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.subids a {
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--p-line-strong);
+  color: var(--p-mute);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.subids a[aria-current='true'] {
+  border-color: var(--p-acc);
+  background: var(--p-soft);
+  color: var(--p-acc);
 }
 
 @media (max-width: 960px) {
