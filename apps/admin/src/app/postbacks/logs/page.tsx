@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { buildTableHref, PaginationBar, SearchSelect } from '@affluxa/ui';
 import type { PostbackConfig, PostbackLog } from '@affluxa/shared';
 import { requirePermission } from '@/lib/auth/authorize';
+import { leadIdsByExternalId } from '@/lib/leads/lead-service';
 import { listPostbackConfigs, listPostbackLogs } from '@/lib/postbacks/postback-service';
 import { formatAffiliateDateTime, loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { matchesQuery, paginateRows, tableHrefFactory } from '@/lib/table-query';
@@ -55,6 +56,9 @@ export default async function PostbackLogsPage({
     listPostbackConfigs().catch(() => null),
     loadAdminLocale(),
   ]);
+  const leadIds = await leadIdsByExternalId(
+    logs.ok ? logs.value.map((log) => log.external_lead_id).filter((id): id is string => Boolean(id)) : [],
+  );
 
   return (
     <PostbackLogsScreen
@@ -65,6 +69,7 @@ export default async function PostbackLogsPage({
       logs={logs}
       countLogs={params.outcome ? (unfiltered && unfiltered.ok ? unfiltered.value : null) : logs.ok ? logs.value : null}
       configs={configs && configs.ok ? configs.value : []}
+      leadIds={Object.fromEntries(leadIds)}
     />
   );
 }
@@ -77,6 +82,7 @@ export function PostbackLogsScreen({
   logs,
   countLogs,
   configs,
+  leadIds = {},
 }: {
   user: { name: string; detail?: string; grants?: readonly string[] };
   brand: string;
@@ -86,6 +92,8 @@ export function PostbackLogsScreen({
   /** Logs for the same search without the outcome filter (tab counts); null hides counts. */
   countLogs: PostbackLog[] | null;
   configs: PostbackConfig[];
+  /** Affluxa lead id keyed by CRM external lead id. */
+  leadIds?: Record<string, string>;
 }) {
   const inScope = (row: PostbackLog) =>
     (!params.config || row.postback_config_id === params.config) &&
@@ -111,6 +119,8 @@ export function PostbackLogsScreen({
     configName: configName.get(log.postback_config_id) ?? `${log.postback_config_id.slice(0, 8)}…`,
     event_id: log.event_id,
     event_type: log.event_type,
+    lead_status: log.lead_status ?? null,
+    lead_id: log.external_lead_id ? leadIds[log.external_lead_id] ?? null : null,
     external_lead_id: log.external_lead_id,
     attempt: log.attempt,
     idempotency_key: log.idempotency_key,

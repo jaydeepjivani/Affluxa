@@ -301,3 +301,47 @@ export async function getLeadDetail(
 export function leadDynamicFieldsForUi(lead: LeadProjection) {
   return safeDynamicFieldEntries(lead.fields);
 }
+
+/** Affluxa lead id for each CRM external id. The newest lead wins when several share one external id. */
+export async function leadIdsByExternalId(externalIds: readonly string[]): Promise<Map<string, string>> {
+  const wanted = [...new Set(externalIds.map((id) => id.trim()).filter(Boolean))];
+  const map = new Map<string, string>();
+  if (!wanted.length) return map;
+  const scope = await resolvePartnerScope();
+
+  if (hasServiceRoleConfigured()) {
+    try {
+      const { data, error } = await createServiceClient()
+        .from('leads')
+        .select('id, external_lead_id, affiliate_id, updated_at')
+        .in('external_lead_id', wanted)
+        .is('deleted_at', null);
+      if (!error && data) {
+        const rows = retainAffiliateRows(
+          scope,
+          data.map((row) => ({
+            id: String(row.id),
+            external_lead_id: String(row.external_lead_id ?? ''),
+            affiliate_id: row.affiliate_id == null ? null : String(row.affiliate_id),
+            updated_at: String(row.updated_at ?? ''),
+          })),
+          (row) => row.affiliate_id,
+        ).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+        for (const row of rows) {
+          if (row.external_lead_id && !map.has(row.external_lead_id)) map.set(row.external_lead_id, row.id);
+        }
+        return map;
+      }
+    } catch {
+      // Fall through to the in-memory leads.
+    }
+  }
+
+  const leads = retainAffiliateRows(scope, listRuntimeLeads(), (lead) => lead.affiliate_id)
+    .filter((lead) => wanted.includes(lead.external_lead_id))
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  for (const lead of leads) {
+    if (!map.has(lead.external_lead_id)) map.set(lead.external_lead_id, lead.id);
+  }
+  return map;
+}
