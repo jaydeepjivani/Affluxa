@@ -110,8 +110,8 @@ describe('affiliate portal service', () => {
           payout: 12,
           currency: 'USD',
           filter_reason: null,
-          tracking: { landing_page_id: 'lp-1', subid: 'tiktok' },
-          fields: { phone: 'SECRET', email: 'secret@example.com' },
+          tracking: { landing_page_id: 'lp-1', subid: 'tiktok', subid1: 'one', subid2: 'placement' },
+          fields: { phone: 'SECRET', email: 'secret@example.com', lp_url: 'https://offer.example/roof?click=1' },
           metadata: {},
           source_occurred_at: '2026-11-17T08:00:00.000Z',
           accepted_at: '2026-11-17T08:01:00.000Z',
@@ -173,13 +173,16 @@ describe('affiliate portal service', () => {
   });
 
   it('returns aggregate-only dashboard metrics without lead fields', async () => {
-    const result = await getAffiliateDashboard(AFFILIATE, 'all_time');
+    const result = await getAffiliateDashboard(AFFILIATE, 'all_time', 'subid1');
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.value.sold).toBe(1);
     expect(result.value.payout).toBe(12);
+    expect(result.value.by_landing_page[0]?.key).toBe('https://offer.example/roof');
+    expect(result.value.by_sub_source[0]?.key).toBe('one');
     expect(result.value).not.toHaveProperty('fields');
     expect(JSON.stringify(result.value)).not.toContain('SECRET');
+    expect(JSON.stringify(result.value)).not.toContain('secret@example.com');
   });
 
   it('lists only assigned campaign/rotator links without rotator admin config', async () => {

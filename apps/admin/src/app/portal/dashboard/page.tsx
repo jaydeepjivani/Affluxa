@@ -4,6 +4,7 @@ import {
   type AffiliateDashboardAggregates,
   type AffiliateInvoiceSummary,
   type AffiliateMetricPeriod,
+  type AffiliateSubidField,
 } from '@affluxa/shared';
 import { requirePortalPage } from '@/lib/affiliate-portal/portal-page';
 import { loadRecordNames } from '@/lib/analytics/record-names';
@@ -19,6 +20,7 @@ import {
   INVOICE_STATUS_TONE,
   PORTAL_BREAKDOWNS,
   PORTAL_PERIODS,
+  PORTAL_SUBIDS,
   breakdownRows,
   dashboardCampaignLinks,
   dashboardHref,
@@ -26,6 +28,7 @@ import {
   latestInvoice,
   portalBreakdown,
   portalPeriod,
+  portalSubid,
   postbackHealth,
   type BreakdownKind,
   type PostbackHealth,
@@ -38,7 +41,7 @@ import { CopyButton } from '@/components/copy-button';
 import ui from '../../clear-ui.module.css';
 import styles from './dashboard.module.css';
 
-type SearchParams = Promise<{ period?: string; by?: string }>;
+type SearchParams = Promise<{ period?: string; by?: string; sub?: string }>;
 type DashboardResult = { ok: true; value: AffiliateDashboardAggregates } | { ok: false; error: string; status?: number };
 
 export type QuickLink = { key: string; name: string; kind: string; url: string };
@@ -62,11 +65,12 @@ export default async function PortalDashboardPage({ searchParams }: { searchPara
   const params = await searchParams;
   const period = portalPeriod(params.period);
   const by = portalBreakdown(params.by);
+  const sub = portalSubid(params.sub);
   const { profile } = ctx;
   const can = (permission: Parameters<typeof roleHasPermission>[1]) => roleHasPermission(profile.role, permission);
 
   const [result, links, postbacks, postbackLogs, invoices] = await Promise.all([
-    getAffiliateDashboard(profile.affiliate_id, period),
+    getAffiliateDashboard(profile.affiliate_id, period, by === 'sub_source' ? sub : 'subid2'),
     can('affiliate.links.read') ? listAffiliateOwnLinks(profile.affiliate_id).catch(() => null) : undefined,
     can('affiliate.postbacks.read') ? listAffiliatePostbacks(profile.affiliate_id).catch(() => null) : undefined,
     can('affiliate.postbacks.read') ? listAffiliatePostbackLogs(profile.affiliate_id).catch(() => null) : undefined,
@@ -115,6 +119,7 @@ export default async function PortalDashboardPage({ searchParams }: { searchPara
       timezone={ctx.timezone}
       period={period}
       by={by}
+      sub={sub}
       result={result}
       campaignNames={campaignNames}
       links={quickLinks}
@@ -132,6 +137,7 @@ export function PortalDashboardScreen({
   timezone,
   period,
   by,
+  sub = 'subid2',
   result,
   campaignNames = {},
   links,
@@ -145,6 +151,7 @@ export function PortalDashboardScreen({
   timezone: string;
   period: AffiliateMetricPeriod;
   by: BreakdownKind;
+  sub?: AffiliateSubidField;
   result: DashboardResult;
   campaignNames?: Record<string, string>;
   links?: QuickCard<QuickLink[]>;
@@ -169,7 +176,7 @@ export function PortalDashboardScreen({
           <div className={`${ui.headerActions} ${styles.periodBox}`}>
             <nav aria-label="Period" className={styles.periods}>
               {PORTAL_PERIODS.map((option) => (
-                <a key={option.value} href={dashboardHref(option.value, by)} aria-current={option.value === activePeriod ? 'page' : undefined}>
+                <a key={option.value} href={dashboardHref(option.value, by, sub)} aria-current={option.value === activePeriod ? 'page' : undefined}>
                   {option.label}
                 </a>
               ))}
@@ -187,13 +194,13 @@ export function PortalDashboardScreen({
             <p>Your links and postbacks are unaffected. Try again in a moment.</p>
             <p className={ui.sub}>{result.error}</p>
             <p>
-              <a href={dashboardHref(activePeriod, by)} className={`${ui.btn} ${ui.btnSm}`}>
+              <a href={dashboardHref(activePeriod, by, sub)} className={`${ui.btn} ${ui.btnSm}`}>
                 Retry
               </a>
             </p>
           </div>
         ) : (
-          <DashboardBody aggregates={result.value} periodName={periodInfo.name} by={by} campaignNames={campaignNames} />
+          <DashboardBody aggregates={result.value} periodName={periodInfo.name} by={by} sub={sub} campaignNames={campaignNames} />
         )}
 
         {links || postbacks || invoice ? (
@@ -219,11 +226,13 @@ function DashboardBody({
   aggregates,
   periodName,
   by,
+  sub,
   campaignNames,
 }: {
   aggregates: AffiliateDashboardAggregates;
   periodName: string;
   by: BreakdownKind;
+  sub: AffiliateSubidField;
   campaignNames: Record<string, string>;
 }) {
   const money = (value: number) => formatMoney(value, aggregates.currency);
@@ -231,6 +240,7 @@ function DashboardBody({
   const empty = isEmptyDashboard(aggregates);
   const funnel = leadFunnel(aggregates);
   const breakdown = PORTAL_BREAKDOWNS.find((option) => option.value === by) ?? PORTAL_BREAKDOWNS[0];
+  const column = by === 'sub_source' ? sub : breakdown.column;
   const rows = breakdownRows(aggregates, by, campaignNames);
 
   const kpis = [
@@ -306,7 +316,7 @@ function DashboardBody({
                 {PORTAL_BREAKDOWNS.map((option) => (
                   <a
                     key={option.value}
-                    href={dashboardHref(aggregates.period, option.value)}
+                    href={dashboardHref(aggregates.period, option.value, sub)}
                     className={ui.tab}
                     aria-current={option.value === by ? 'page' : undefined}
                   >
@@ -315,6 +325,15 @@ function DashboardBody({
                 ))}
               </nav>
             </div>
+            {by === 'sub_source' ? (
+              <nav aria-label="Group by sub ID" className={styles.subids}>
+                {PORTAL_SUBIDS.map((option) => (
+                  <a key={option.value} href={dashboardHref(aggregates.period, 'sub_source', option.value)} aria-current={option.value === sub ? 'true' : undefined}>
+                    {option.label}
+                  </a>
+                ))}
+              </nav>
+            ) : null}
             {rows.length ? (
               <>
                 <div className={`${ui.tableWrap} ${styles.tableScroll}`}>
@@ -325,7 +344,7 @@ function DashboardBody({
                     <thead>
                       <tr>
                         <th scope="col" className={styles.nameCol}>
-                          {breakdown.column}
+                          {column}
                         </th>
                         <th scope="col" className={ui.num}>
                           Sent

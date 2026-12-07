@@ -1,6 +1,7 @@
 /** M05.2 — Affiliate dashboard aggregate metrics (never lead rows). */
 
 import type { LeadProjection, LeadStatus } from './lead-projection';
+import { stripLandingUrl } from './landing-url';
 
 export const AFFILIATE_METRIC_PERIODS = [
   'daily',
@@ -9,6 +10,13 @@ export const AFFILIATE_METRIC_PERIODS = [
   'all_time',
 ] as const;
 export type AffiliateMetricPeriod = (typeof AFFILIATE_METRIC_PERIODS)[number];
+
+export const AFFILIATE_SUBID_FIELDS = ['subid1', 'subid2', 'subid3'] as const;
+export type AffiliateSubidField = (typeof AFFILIATE_SUBID_FIELDS)[number];
+
+export function isAffiliateSubidField(value: string | null | undefined): value is AffiliateSubidField {
+  return !!value && (AFFILIATE_SUBID_FIELDS as readonly string[]).includes(value);
+}
 
 export type AffiliateMetricBreakdown = {
   key: string;
@@ -50,7 +58,10 @@ export type AffiliateMetricLeadInput = Pick<
   | 'accepted_at'
   | 'sold_at'
   | 'created_at'
->;
+> & {
+  /** Dynamic lead fields. Only `lp_url` is read, and it is never returned. */
+  fields?: Record<string, unknown> | null;
+};
 
 const SENT_STATUSES: ReadonlySet<LeadStatus> = new Set([
   'created',
@@ -231,15 +242,40 @@ function bump(
  * Aggregate lead projections for one affiliate. Never returns fields/customer data.
  * Caller must already scope leads to the authenticated affiliate_id.
  */
+function landingGroupKey(
+  lead: AffiliateMetricLeadInput,
+  landingPageUrls: Readonly<Record<string, string>>,
+): string {
+  const rawUrl = lead.fields?.lp_url;
+  const fromField = typeof rawUrl === 'string' ? stripLandingUrl(rawUrl) : '';
+  if (fromField) return fromField;
+  const pageId = lead.tracking?.landing_page_id;
+  const mapped = pageId ? landingPageUrls[pageId] : undefined;
+  const fromPage = mapped ? stripLandingUrl(mapped) : '';
+  return fromPage || 'unknown';
+}
+
+function subidGroupKey(lead: AffiliateMetricLeadInput, field: AffiliateSubidField): string {
+  const raw = lead.tracking?.[field];
+  const value = typeof raw === 'string' ? raw.trim() : '';
+  return value || 'direct';
+}
+
 export function aggregateAffiliateMetrics(input: {
   affiliate_id: string;
   period: AffiliateMetricPeriod;
   timezone: string;
   currency?: string;
   leads: AffiliateMetricLeadInput[];
+  /** Which tracking field groups `by_sub_source`. Defaults to subid2. */
+  subidField?: AffiliateSubidField;
+  /** destination_url by landing page id, used when a lead has no lp_url. */
+  landingPageUrls?: Readonly<Record<string, string>>;
   now?: Date;
 }): AffiliateDashboardAggregates {
   const bounds = periodBounds(input.period, input.timezone, input.now);
+  const subidField: AffiliateSubidField = isAffiliateSubidField(input.subidField) ? input.subidField : 'subid2';
+  const landingPageUrls = input.landingPageUrls ?? {};
   const scoped = input.leads.filter(
     (lead) =>
       lead.affiliate_id === input.affiliate_id &&
@@ -272,15 +308,11 @@ export function aggregateAffiliateMetrics(input: {
     const campaignKey = lead.campaign_id ?? 'unknown';
     bump(byCampaign, campaignKey, campaignKey, lead.status, amount);
 
-    const landingKey = lead.tracking?.landing_page_id ?? 'unknown';
+    const landingKey = landingGroupKey(lead, landingPageUrls);
     bump(byLanding, landingKey, landingKey, lead.status, amount);
 
-    const subKey =
-      lead.tracking?.subid ??
-      lead.tracking?.subid1 ??
-      lead.tracking?.subid2 ??
-      'direct';
-    bump(bySub, String(subKey), String(subKey), lead.status, amount);
+    const subKey = subidGroupKey(lead, subidField);
+    bump(bySub, subKey, subKey, lead.status, amount);
   }
 
   return {

@@ -63,8 +63,29 @@ describe('portal dashboard', () => {
   });
 
   it('switches breakdowns', () => {
-    expect(render({ by: 'landing_page' })).toContain('No landing page');
-    expect(render({ by: 'sub_source' })).toContain('>fb<');
+    const landing = render({
+      by: 'landing_page',
+      result: {
+        ok: true,
+        value: aggregates({
+          by_landing_page: [
+            { key: 'https://offer.example/roof', label: 'https://offer.example/roof', sent: 80, accepted: 40, sold: 20, filtered: 10, payout: 700 },
+            { key: 'unknown', label: 'unknown', sent: 20, accepted: 20, sold: 10, filtered: 10, payout: 350 },
+          ],
+        }),
+      },
+    });
+    expect(landing).toContain('https://offer.example/roof');
+    expect(landing).toContain('No landing page');
+    expect(landing).not.toContain('Group by sub ID');
+
+    const subs = render({ by: 'sub_source' });
+    expect(subs).toContain('>fb<');
+    expect(subs).toContain('aria-label="Group by sub ID"');
+    expect(subs).toContain('href="/portal/dashboard?period=weekly&amp;by=sub_source&amp;sub=subid1"');
+    expect(subs).toContain('href="/portal/dashboard?period=weekly&amp;by=sub_source&amp;sub=subid3"');
+    expect(subs).toContain('aria-current="true">subid2');
+    expect(subs).toContain('>subid2<');
   });
 
   it('shows the empty and error states', () => {

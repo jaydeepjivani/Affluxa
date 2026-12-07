@@ -1,6 +1,7 @@
 import {
   aggregateAffiliateMetrics,
   assertAggregateOnly,
+  isAffiliateSubidField,
   buildAffiliateCampaignLink,
   buildAffiliateRotatorLink,
   canAccessInvoiceDocument,
@@ -75,10 +76,12 @@ function hasActiveAssignment(
 export async function getAffiliateDashboard(
   sessionAffiliateId: string,
   periodRaw: string | null,
+  subidRaw?: string | null,
 ): Promise<ServiceResult<AffiliateDashboardAggregates>> {
   const period: AffiliateMetricPeriod = isAffiliateMetricPeriod(periodRaw)
     ? periodRaw
     : 'daily';
+  const subid = isAffiliateSubidField(subidRaw) ? subidRaw : 'subid2';
   const store = getAffiliatePortalStore();
 
   // F6: Prefer SECURITY DEFINER RPC when live Supabase is configured.
@@ -89,6 +92,7 @@ export async function getAffiliateDashboard(
       const { data, error } = await supabase.rpc('affiliate_dashboard_aggregates', {
         p_period: period,
         p_timezone: store.timezone,
+        p_subid: subid,
       });
       if (!error && data) {
         const privacy = assertAggregateOnly(data as Record<string, unknown>);
@@ -108,6 +112,7 @@ export async function getAffiliateDashboard(
     timezone: store.timezone,
     currency: store.currency,
     leads: store.leads,
+    subidField: subid,
   });
   const privacy = assertAggregateOnly(
     aggregates as unknown as Record<string, unknown>,

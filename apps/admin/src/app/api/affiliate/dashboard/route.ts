@@ -10,6 +10,7 @@ export async function GET(request: Request) {
     const result = await getAffiliateDashboard(
       profile.affiliate_id,
       url.searchParams.get('period'),
+      url.searchParams.get('sub'),
     );
     if (!result.ok) {
       return NextResponse.json(

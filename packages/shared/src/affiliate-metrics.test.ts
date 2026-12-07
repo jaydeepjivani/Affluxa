@@ -54,10 +54,59 @@ describe('affiliate metrics', () => {
     expect(result.filtered).toBe(1);
     expect(result.payout).toBe(25);
     expect(result.sell_rate).toBe(0.5);
-    expect(result.by_sub_source[0]?.key).toBe('fb');
+    expect(result.by_sub_source[0]?.key).toBe('direct');
+    expect(result.by_landing_page[0]?.key).toBe('unknown');
 
     const check = assertAggregateOnly(result as unknown as Record<string, unknown>);
     expect(check.ok).toBe(true);
+  });
+
+  it('groups by landing url and the selected subid', () => {
+    const page = '11111111-1111-4111-8111-111111111111';
+    const result = aggregateAffiliateMetrics({
+      affiliate_id: AFFILIATE,
+      period: 'all_time',
+      timezone: 'UTC',
+      subidField: 'subid1',
+      landingPageUrls: { [page]: 'https://pages.example/offer?x=1' },
+      leads: [
+        lead({
+          status: 'sold',
+          tracking: { landing_page_id: page, subid: 'legacy', subid1: 'alpha', subid2: 'beta' },
+          fields: { lp_url: 'https://offer.example/lp?click=1', phone: '555' },
+        }),
+        lead({
+          status: 'accepted',
+          payout: 0,
+          tracking: { subid1: 'alpha', subid2: 'other' },
+          fields: { lp_url: 'https://offer.example/lp?other=1#form' },
+        }),
+        lead({
+          status: 'sold',
+          tracking: { landing_page_id: page, subid2: 'beta' },
+          fields: {},
+        }),
+        lead({
+          status: 'sold',
+          affiliate_id: OTHER,
+          tracking: { subid1: 'nope' },
+          fields: { lp_url: 'https://other.example/secret' },
+        }),
+      ],
+    });
+
+    expect(result.by_landing_page.map((row) => row.key)).toEqual([
+      'https://offer.example/lp',
+      'https://pages.example/offer',
+    ]);
+    expect(result.by_landing_page[0]?.sent).toBe(2);
+    expect(result.by_sub_source.map((row) => [row.key, row.sent])).toEqual([
+      ['alpha', 2],
+      ['direct', 1],
+    ]);
+    expect(JSON.stringify(result)).not.toContain('555');
+    expect(JSON.stringify(result)).not.toContain('other.example');
+    expect(JSON.stringify(result)).not.toContain('legacy');
   });
 
   it('uses timezone-aware daily bounds', () => {
