@@ -225,6 +225,20 @@
   line-height: 18px;
 }
 
+.filters .box :global(.afx-searchselect) {
+  display: flex;
+  align-items: center;
+  width: 220px;
+  height: 36px;
+}
+
+.filters .box :global(.afx-searchselect-trigger) {
+  height: 36px;
+  min-height: 0;
+  padding: 0 4px;
+  font-weight: 600;
+}
+
 .box input,
 .box select,
 .box :global(.afx-searchselect-trigger),
