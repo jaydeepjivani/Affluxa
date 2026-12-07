@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   aggregatePerformance,
   dateTimeLocalInZone,
+  entityLabel,
   filterPerformanceGroups,
   stripLandingUrl,
   type PerformanceClick,
@@ -14,7 +15,9 @@ const click = (over: Partial<PerformanceClick> = {}): PerformanceClick => ({
   affiliate_id: 'aff-1',
   rotator_id: 'rot-1',
   destination_id: 'dest-1',
-  subid: 'fb',
+  subid1: 'one',
+  subid2: 'fb',
+  subid3: 'three',
   created_at: '2026-11-20T10:00:00.000Z',
   ...over,
 });
@@ -24,7 +27,9 @@ const lead = (over: Partial<PerformanceLead> = {}): PerformanceLead => ({
   affiliate_id: 'aff-1',
   rotator_id: 'rot-1',
   destination_id: 'dest-1',
-  subid: 'fb',
+  subid1: 'one',
+  subid2: 'fb',
+  subid3: 'three',
   click_id: 'clk-1',
   lp_url: 'https://offer.example/lp?click=1&subid=fb',
   status: 'sold',
@@ -34,17 +39,20 @@ const lead = (over: Partial<PerformanceLead> = {}): PerformanceLead => ({
 });
 
 const names = {
-  campaigns: new Map([['cmp-1', 'Solar NL']]),
-  affiliates: new Map([['aff-1', 'Northwind']]),
-  rotators: new Map([['rot-1', 'Roof rotator']]),
-  destinations: new Map([['dest-1', 'Offer A']]),
+  campaigns: new Map([['cmp-1', 'Solar NL (109284756)']]),
+  affiliates: new Map([['aff-1', 'Northwind (482910337)']]),
+  rotators: new Map([['rot-1', 'Roof rotator (111111111)']]),
+  destinations: new Map([['dest-1', 'Offer A (222222222)']]),
 };
 
 describe('performance breakdowns', () => {
-  it('strips query parameters and hashes from landing URLs', () => {
+  it('strips query parameters and keeps a /#/ path', () => {
     expect(stripLandingUrl('https://offer.example/lp?click=1&subid=a#form')).toBe('https://offer.example/lp');
-    expect(stripLandingUrl('https://offer.example/lp/?x=1')).toBe('https://offer.example/lp/');
+    expect(stripLandingUrl('https://offer.example/#/landing?x=1')).toBe('https://offer.example/#/landing');
+    expect(stripLandingUrl('https://offer.example/app#/lp?utm=1')).toBe('https://offer.example/app#/lp');
     expect(stripLandingUrl('/lp?x=1')).toBe('/lp');
+    expect(entityLabel('Roof rotator', '482910337')).toBe('Roof rotator (482910337)');
+    expect(entityLabel('Roof rotator', '012345678')).toBe('Roof rotator');
     expect(dateTimeLocalInZone('2026-11-20T10:30:00.000Z', 'UTC')).toBe('2026-11-20T10:30');
   });
 
@@ -60,7 +68,7 @@ describe('performance breakdowns', () => {
         lead({ status: 'rejected', payout: null, campaign_id: 'cmp-2', click_id: null }),
       ],
     });
-    const solar = report.groups.find((group) => group.label === 'Solar NL');
+    const solar = report.groups.find((group) => group.label === 'Solar NL (109284756)');
     expect(solar?.metrics).toEqual({ clicks: 2, leads: 3, accepted: 2, failed: 1, rejected: 0, payout: 12.5 });
     expect(report.groups.find((group) => group.key === 'cmp-2')?.metrics.rejected).toBe(1);
     expect(report.totals).toEqual({ clicks: 2, leads: 4, accepted: 2, failed: 1, rejected: 1, payout: 12.5 });
@@ -74,19 +82,26 @@ describe('performance breakdowns', () => {
       leads: [lead(), lead({ status: 'filtered', destination_id: 'dest-2', payout: 3, click_id: 'clk-2' })],
     });
     expect(report.groups).toHaveLength(1);
-    expect(report.groups[0]?.label).toBe('Roof rotator');
+    expect(report.groups[0]?.label).toBe('Roof rotator (111111111)');
     expect(report.groups[0]?.metrics).toMatchObject({ clicks: 2, leads: 2, accepted: 1, failed: 1, payout: 15.5 });
-    expect(report.groups[0]?.children.map((child) => child.label).sort()).toEqual(['Offer A', 'dest-2']);
-    expect(report.groups[0]?.children.find((child) => child.label === 'Offer A')?.metrics.accepted).toBe(1);
+    expect(report.groups[0]?.children.map((child) => child.label).sort()).toEqual(['Offer A (222222222)', 'dest-2']);
+    expect(report.groups[0]?.children.find((child) => child.label === 'Offer A (222222222)')?.metrics.accepted).toBe(1);
   });
 
   it('groups subids and landing URLs without query strings', () => {
     const bySubid = aggregatePerformance({
       breakdown: 'subid',
-      clicks: [click(), click({ click_id: 'clk-2', subid: null })],
-      leads: [lead(), lead({ subid: '  ', status: 'rejected', payout: null, click_id: null })],
+      clicks: [click(), click({ click_id: 'clk-2', subid2: null })],
+      leads: [lead(), lead({ subid2: '  ', status: 'rejected', payout: null, click_id: null })],
     });
     expect(bySubid.groups.map((group) => group.label)).toEqual(['fb', '—']);
+    const bySubid1 = aggregatePerformance({
+      breakdown: 'subid',
+      subidField: 'subid1',
+      clicks: [click()],
+      leads: [lead()],
+    });
+    expect(bySubid1.groups.map((group) => group.label)).toEqual(['one']);
 
     const byUrl = aggregatePerformance({
       breakdown: 'lp_url',

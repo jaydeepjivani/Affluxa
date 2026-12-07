@@ -4,9 +4,12 @@ import type { PerformanceReport } from '@/lib/analytics/analytics-service';
 import {
   dateTimeLocalInZone,
   filterPerformanceGroups,
+  isSubidField,
   PERFORMANCE_BREAKDOWNS,
+  SUBID_FIELDS,
   sumMetrics,
   type PerformanceBreakdown,
+  type SubidField,
 } from '@/lib/analytics/performance-report';
 import { formatCount, formatMoney } from '@/lib/format';
 import { paginateRows, tableHrefFactory } from '@/lib/table-query';
@@ -16,6 +19,7 @@ import styles from '@/app/reports/reports.module.css';
 type Params = {
   period?: string;
   breakdown?: string;
+  sub?: string;
   q?: string;
   from?: string;
   to?: string;
@@ -33,6 +37,12 @@ const BREAKDOWN_LABEL: Record<PerformanceBreakdown, string> = {
   rotator: 'Rotator',
   subid: 'Subid',
   lp_url: 'Landing URL',
+};
+
+const SUBID_LABEL: Record<SubidField, string> = {
+  subid1: 'Subid 1',
+  subid2: 'Subid 2',
+  subid3: 'Subid 3',
 };
 
 const COLUMNS = [
@@ -56,10 +66,12 @@ export function PerformancePanel({
   now: string;
 }) {
   const breakdown = report.ok ? report.value.breakdown : params.breakdown && (PERFORMANCE_BREAKDOWNS as readonly string[]).includes(params.breakdown) ? (params.breakdown as PerformanceBreakdown) : 'campaign';
+  const subField: SubidField = isSubidField(params.sub) ? params.sub : 'subid2';
   const query = {
     tab: 'performance',
     period: params.period,
     breakdown,
+    sub: breakdown === 'subid' ? subField : params.sub,
     q: params.q,
     from: params.from,
     to: params.to,
@@ -107,7 +119,7 @@ export function PerformancePanel({
       <section className={ui.card} aria-labelledby="rep-performance">
         <div className={ui.cardHead}>
           <h2 className={ui.cardTitle} id="rep-performance">
-            {BREAKDOWN_LABEL[breakdown]} performance
+            {breakdown === 'subid' ? SUBID_LABEL[subField] : BREAKDOWN_LABEL[breakdown]} performance
           </h2>
         </div>
         <div className={ui.toolbar}>
@@ -127,6 +139,7 @@ export function PerformancePanel({
         <form method="get" role="search" className={styles.filters}>
           <input type="hidden" name="tab" value="performance" />
           <input type="hidden" name="breakdown" value={breakdown} />
+          {breakdown === 'subid' ? <input type="hidden" name="sub" value={subField} /> : null}
           {params.period ? <input type="hidden" name="period" value={params.period} /> : null}
           <label className={styles.box}>
             <span>Search</span>
@@ -160,6 +173,15 @@ export function PerformancePanel({
               </a>
             ))}
           </span>
+          {breakdown === 'subid' ? (
+            <nav className={styles.subids} aria-label="Group by subid">
+              {SUBID_FIELDS.map((field) => (
+                <a key={field} href={buildTableHref('/reports', query, { sub: field })} aria-current={subField === field ? 'true' : undefined}>
+                  {SUBID_LABEL[field]}
+                </a>
+              ))}
+            </nav>
+          ) : null}
         </form>
 
         {!report.ok ? (
@@ -184,11 +206,11 @@ export function PerformancePanel({
         ) : (
           <>
             <div className={ui.tableWrap}>
-              <table className={ui.table}>
+              <table className={`${ui.table} ${styles.perfTable}`}>
                 <caption className="afx-visually-hidden">Performance by {BREAKDOWN_LABEL[breakdown]}</caption>
                 <thead>
                   <tr>
-                    <th scope="col">{BREAKDOWN_LABEL[breakdown]}</th>
+                    <th scope="col">{breakdown === 'subid' ? SUBID_LABEL[subField] : BREAKDOWN_LABEL[breakdown]}</th>
                     {COLUMNS.map(([key, label]) => (
                       <th key={key} scope="col" className={ui.num}>
                         {label}
@@ -209,7 +231,7 @@ export function PerformancePanel({
           </>
         )}
         <p className={ui.note}>
-          Accepted includes sold leads. Failed counts filtered leads. Landing URLs omit the query string.
+          Accepted includes sold leads. Failed counts filtered leads. Landing URLs omit the query string and keep a /#/ path when the link has one.
           {breakdown === 'rotator' ? ' Page length counts rotators, and each destination stays on that row.' : ''}
           {report.ok && report.value.range === 'custom' ? ' From / to replaces the period above.' : ' Leave from / to empty to use the period above.'}
           {report.ok && report.value.truncated ? ' This range was capped at 50,000 clicks or leads.' : ''}
