@@ -501,3 +501,70 @@ export async function dbSearchNotificationLogs(filters: {
     return [];
   }
 }
+
+const REPORT_LIMIT = 8_000;
+
+function boundCreatedAt<T>(query: T, start: string | null, end: string | null): T {
+  let next = query as {
+    gte: (column: string, value: string) => typeof next;
+    lt: (column: string, value: string) => typeof next;
+  };
+  if (start) next = next.gte('created_at', start);
+  if (end) next = next.lt('created_at', end);
+  return next as T;
+}
+
+/** Queue and log rows for dashboard counts. Bodies and phone text stay in the database. */
+export async function dbWhatsAppReportSources(input: {
+  start: string | null;
+  end: string | null;
+  affiliateIds?: string[];
+}): Promise<{ queue: NotificationQueueItem[]; logs: NotificationLog[] } | null> {
+  try {
+    if (input.affiliateIds && input.affiliateIds.length === 0) return { queue: [], logs: [] };
+    const supabase = client();
+    let queueQuery = supabase
+      .from('notification_queue')
+      .select(
+        'id, integration_id, lead_id, external_lead_id, event_id, event_type, status, delivery_status, attempts, max_attempts, affiliate_id, campaign_id, template_id, rule_id, created_at, updated_at',
+      )
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false })
+      .limit(REPORT_LIMIT);
+    let logQuery = supabase
+      .from('notification_logs')
+      .select('id, queue_id, affiliate_id, event_type, event_id, template_id, attempt, outcome, created_at')
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false })
+      .limit(REPORT_LIMIT);
+    if (input.affiliateIds?.length) {
+      queueQuery = queueQuery.in('affiliate_id', input.affiliateIds);
+      logQuery = logQuery.in('affiliate_id', input.affiliateIds);
+    }
+    const [queueResult, logResult] = await Promise.all([
+      boundCreatedAt(queueQuery, input.start, input.end),
+      boundCreatedAt(logQuery, input.start, input.end),
+    ]);
+    if (queueResult.error || logResult.error) return null;
+    return {
+      queue: ((queueResult.data ?? []) as Record<string, unknown>[]).map(mapQueueItem),
+      logs: ((logResult.data ?? []) as Record<string, unknown>[]).map((row) => ({
+        id: String(row.id),
+        queue_id: row.queue_id == null ? null : String(row.queue_id),
+        affiliate_id: row.affiliate_id == null ? null : String(row.affiliate_id),
+        event_type: String(row.event_type ?? ''),
+        event_id: row.event_id == null ? null : String(row.event_id),
+        template_id: row.template_id == null ? null : String(row.template_id),
+        phone_redacted: null,
+        attempt: Number(row.attempt ?? 0),
+        request_redacted: {},
+        response_redacted: {},
+        outcome: row.outcome as NotificationLog['outcome'],
+        error_message: null,
+        created_at: String(row.created_at),
+      })),
+    };
+  } catch {
+    return null;
+  }
+}

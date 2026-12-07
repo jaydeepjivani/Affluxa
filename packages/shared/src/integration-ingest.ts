@@ -91,6 +91,13 @@ export interface IntegrationIngestStore {
     integrationId: string,
     externalLeadId: string,
   ): Promise<LeadProjection | null>;
+  /**
+   * Affluxa campaign and affiliate recorded on the rotator click.
+   * CI4's own ids stay in the external columns and are not written here.
+   */
+  resolveClickAttribution?(
+    clickId: string,
+  ): Promise<{ campaign_id: string | null; affiliate_id: string | null } | null>;
   upsertLead(lead: LeadProjection): Promise<LeadProjection>;
   appendStatusHistory(entry: {
     lead_id: string;
@@ -146,6 +153,36 @@ export type IngestHttpResult = {
 
 function mergeTracking(a: LeadTracking, b: LeadTracking): LeadTracking {
   return { ...a, ...Object.fromEntries(Object.entries(b).filter(([, v]) => v != null && v !== '')) };
+}
+
+const AFFLUXA_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function asAffluxaId(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const id = value.trim();
+  return AFFLUXA_ID.test(id) ? id : null;
+}
+
+/**
+ * Persist a lead after copying Affluxa campaign_id and affiliate_id from the
+ * click. Existing ids are kept. A CRM id that landed on those columns is ignored.
+ */
+async function saveLead(
+  store: IntegrationIngestStore,
+  lead: LeadProjection,
+): Promise<LeadProjection> {
+  let campaign_id = asAffluxaId(lead.campaign_id);
+  let affiliate_id = asAffluxaId(lead.affiliate_id);
+  const clickId = String(lead.tracking?.click_id ?? '').trim();
+  if (clickId && store.resolveClickAttribution && (!campaign_id || !affiliate_id)) {
+    const resolved = await store.resolveClickAttribution(clickId);
+    if (resolved) {
+      campaign_id = campaign_id ?? asAffluxaId(resolved.campaign_id);
+      affiliate_id = affiliate_id ?? asAffluxaId(resolved.affiliate_id);
+    }
+  }
+  return store.upsertLead({ ...lead, campaign_id, affiliate_id });
 }
 
 function buildLeadFromSync(
@@ -632,7 +669,7 @@ export async function handleLeadSync(
     action = 'stale_ignored';
   } else {
     lead = buildLeadFromSync(store, auth.integration.id, validated.value, existing);
-    lead = await store.upsertLead(lead);
+    lead = await saveLead(store, lead);
     if (existing && existing.status !== lead.status) {
       await store.appendStatusHistory({
         lead_id: lead.id,
@@ -766,11 +803,20 @@ export async function handleLeadPatch(
   if (decision === 'stale') {
     action = 'stale_ignored';
   } else {
+    const {
+      campaign_id: crmCampaign,
+      affiliate_id: crmAffiliate,
+      ...patchLead
+    } = validated.value.lead;
     lead = {
       ...existing,
-      ...Object.fromEntries(
-        Object.entries(validated.value.lead).filter(([, v]) => v !== undefined),
-      ),
+      ...Object.fromEntries(Object.entries(patchLead).filter(([, v]) => v !== undefined)),
+      campaign_external_id:
+        crmCampaign !== undefined ? crmCampaign : existing.campaign_external_id,
+      affiliate_external_id:
+        crmAffiliate !== undefined ? crmAffiliate : existing.affiliate_external_id,
+      campaign_id: existing.campaign_id,
+      affiliate_id: existing.affiliate_id,
       status: nextStatus,
       tracking: mergeTracking(existing.tracking, validated.value.lead.tracking ?? {}),
       fields: { ...existing.fields, ...(validated.value.lead.fields ?? {}) },
@@ -779,7 +825,7 @@ export async function handleLeadPatch(
       last_event_occurred_at: validated.value.occurred_at,
       updated_at: store.nowIso(),
     } as LeadProjection;
-    lead = await store.upsertLead(lead);
+    lead = await saveLead(store, lead);
     if (existing.status !== lead.status) {
       await store.appendStatusHistory({
         lead_id: lead.id,
@@ -909,7 +955,7 @@ export async function handleLeadLifecycleEvent(
       created_at: store.nowIso(),
       updated_at: store.nowIso(),
     };
-    lead = await store.upsertLead(lead);
+    lead = await saveLead(store, lead);
   }
 
   if (!lead) {
@@ -956,7 +1002,7 @@ export async function handleLeadLifecycleEvent(
       last_event_occurred_at: payload.occurred_at,
       updated_at: store.nowIso(),
     };
-    lead = await store.upsertLead(lead);
+    lead = await saveLead(store, lead);
     if (previousStatus !== lead.status) {
       await store.appendStatusHistory({
         lead_id: lead.id,

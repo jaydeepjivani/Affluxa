@@ -49,7 +49,9 @@ import {
   type PerformanceNames,
 } from '@/lib/analytics/performance-report';
 import { getFinanceRuntimeStore } from '@/lib/finance/runtime-store';
+import { dbListInvoices } from '@/lib/finance/supabase-finance-repository';
 import { getWhatsAppRuntimeStore } from '@/lib/whatsapp/runtime-store';
+import { dbWhatsAppReportSources } from '@/lib/whatsapp/supabase-whatsapp-repository';
 import { getAffiliatePortalStore } from '@/lib/affiliate-portal/portal-runtime-store';
 import { getRuntimeIntegrationStore } from '@/lib/integration/runtime-store';
 import { hasServiceRoleConfigured } from '@/lib/supabase/env';
@@ -255,11 +257,14 @@ export async function getAdminDashboardSummary(options?: {
     await leadsForAnalytics(bounds, scope.mode === 'assigned' ? scope.affiliateIds : undefined),
     (lead) => lead.affiliate_id,
   );
-  const financeStore = getFinanceRuntimeStore();
-  const waStore = getWhatsAppRuntimeStore();
+  const affiliateIds = scope.mode === 'assigned' ? scope.affiliateIds : undefined;
+  const [invoices, whatsappSources] = await Promise.all([
+    invoicesForReport(affiliateIds),
+    whatsappForReport(bounds, affiliateIds),
+  ]);
   const whatsapp = buildWhatsAppReport({
-    queue: retainAffiliateRows(scope, [...waStore.queue.values()], (item) => item.affiliate_id),
-    logs: retainAffiliateRows(scope, waStore.logs, (log) => log.affiliate_id),
+    queue: retainAffiliateRows(scope, whatsappSources.queue, (item) => item.affiliate_id),
+    logs: retainAffiliateRows(scope, whatsappSources.logs, (log) => log.affiliate_id),
     period_start: bounds.start,
     period_end: bounds.end,
   });
@@ -275,7 +280,7 @@ export async function getAdminDashboardSummary(options?: {
     currency: portal.currency,
     leads,
     rotator,
-    invoices: retainAffiliateRows(scope, financeStore.listInvoices(), (invoice) => invoice.affiliate_id),
+    invoices: retainAffiliateRows(scope, invoices, (invoice) => invoice.affiliate_id),
     whatsapp,
   });
 
@@ -423,11 +428,12 @@ export async function getPerformanceReport(options?: {
     loadPerformanceClicks(bounds, affiliateIds),
     loadPerformanceLeads(bounds, affiliateIds),
   ]);
-  const names = await loadPerformanceNames(loadedClicks.rows, loadedLeads.rows);
+  const leads = attributePerformanceLeads(loadedLeads.rows, loadedClicks.rows);
+  const names = await loadPerformanceNames(loadedClicks.rows, leads);
   const aggregated = aggregatePerformance({
     breakdown,
     clicks: loadedClicks.rows,
-    leads: loadedLeads.rows,
+    leads,
     names,
   });
   return {
@@ -563,6 +569,23 @@ async function loadPerformanceLeads(
   }
 }
 
+/** Fill a missing lead campaign or affiliate from the click already loaded for this report. */
+function attributePerformanceLeads(leads: PerformanceLead[], clicks: PerformanceClick[]): PerformanceLead[] {
+  const byClick = new Map(clicks.map((click) => [click.click_id, click]));
+  return leads.map((lead) => {
+    if ((lead.campaign_id && lead.affiliate_id) || !lead.click_id) return lead;
+    const click = byClick.get(lead.click_id);
+    if (!click) return lead;
+    return {
+      ...lead,
+      campaign_id: lead.campaign_id ?? click.campaign_id,
+      affiliate_id: lead.affiliate_id ?? click.affiliate_id,
+      rotator_id: lead.rotator_id ?? click.rotator_id,
+      destination_id: lead.destination_id ?? click.destination_id,
+    };
+  });
+}
+
 function toPerformanceLead(lead: {
   campaign_id: string | null;
   affiliate_id: string | null;
@@ -659,12 +682,12 @@ export async function getWhatsAppAnalyticsReport(options?: {
   const period = resolvePeriod(options?.period);
   const bounds = periodBounds(period, timezone);
   const scope = await resolvePartnerScope();
-  const store = getWhatsAppRuntimeStore();
+  const sources = await whatsappForReport(bounds, scope.mode === 'assigned' ? scope.affiliateIds : undefined);
   return {
     ok: true,
     value: buildWhatsAppReport({
-      queue: retainAffiliateRows(scope, [...store.queue.values()], (item) => item.affiliate_id),
-      logs: retainAffiliateRows(scope, store.logs, (log) => log.affiliate_id),
+      queue: retainAffiliateRows(scope, sources.queue, (item) => item.affiliate_id),
+      logs: retainAffiliateRows(scope, sources.logs, (log) => log.affiliate_id),
       period_start: bounds.start,
       period_end: bounds.end,
     }),
@@ -683,16 +706,38 @@ export async function getFinanceAnalyticsReport(options?: {
   );
   const period = resolvePeriod(options?.period);
   const bounds = periodBounds(period, timezone);
+  const invoices = await invoicesForReport(scope.mode === 'assigned' ? scope.affiliateIds : undefined);
   return {
     ok: true,
     value: buildFinanceReport({
-      invoices: retainAffiliateRows(scope, store.listInvoices(), (invoice) => invoice.affiliate_id),
+      invoices: retainAffiliateRows(scope, invoices, (invoice) => invoice.affiliate_id),
       timezone,
       currency: store.currency || portal.currency,
       period_start: bounds.start,
       period_end: bounds.end,
     }),
   };
+}
+
+async function invoicesForReport(affiliateIds?: string[]) {
+  const memory = getFinanceRuntimeStore().listInvoices();
+  if (!hasServiceRoleConfigured()) return memory;
+  const fromDb = await dbListInvoices(affiliateIds ? { affiliate_ids: affiliateIds } : undefined);
+  return fromDb ?? memory;
+}
+
+async function whatsappForReport(
+  bounds: { start: string | null; end: string | null },
+  affiliateIds?: string[],
+) {
+  const store = getWhatsAppRuntimeStore();
+  if (!hasServiceRoleConfigured()) return { queue: [...store.queue.values()], logs: store.logs };
+  const fromDb = await dbWhatsAppReportSources({
+    start: bounds.start,
+    end: bounds.end,
+    affiliateIds,
+  });
+  return fromDb ?? { queue: [...store.queue.values()], logs: store.logs };
 }
 
 export async function exportReportCsv(input: {

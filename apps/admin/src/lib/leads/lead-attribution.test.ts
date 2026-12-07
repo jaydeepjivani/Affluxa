@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attributionFromClick, namedCode, partnerLabel, publicCode } from './lead-attribution';
+import { attributionFromClick, namedCode, overlayStoredAttribution, partnerLabel, publicCode } from './lead-attribution';
 
 describe('lead click attribution', () => {
   it('keeps a 9-digit public code and rejects anything else', () => {
@@ -38,5 +38,28 @@ describe('lead click attribution', () => {
     expect(resolved.rotator).toEqual({ name: '-', id: 'rot-missing', shortCode: null });
     expect(resolved.destination).toBeNull();
     expect(namedCode(null, campaigns)).toBeNull();
+  });
+
+  it('keeps the click rotator and uses the campaign stored on the lead', () => {
+    const base = attributionFromClick(
+      { campaign_id: 'camp-old', affiliate_id: null, rotator_id: 'rot-1', destination_id: null },
+      {
+        campaigns: new Map([['camp-old', { name: 'Old', shortCode: '123456789' }]]),
+        partners: new Map(),
+        rotators: new Map([['rot-1', { name: 'Roof', shortCode: null }]]),
+        destinations: new Map(),
+      },
+    );
+    const overlaid = overlayStoredAttribution(
+      base,
+      { campaign_id: 'camp-1', affiliate_id: 'aff-1' },
+      {
+        campaigns: new Map([['camp-1', { name: 'Solar NL', shortCode: null }]]),
+        partners: new Map([['aff-1', { name: 'Northwind', shortCode: null }]]),
+      },
+    );
+    expect(overlaid.campaign).toEqual({ name: 'Solar NL', id: 'camp-1', shortCode: null });
+    expect(overlaid.partner).toEqual({ name: 'Northwind', id: 'aff-1', shortCode: null });
+    expect(overlaid.rotator?.name).toBe('Roof');
   });
 });

@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { AdminDashboardSummary, AuditExplorerRecord } from '@affluxa/shared';
+import { LeadChartTooltip } from '@/components/dashboard-trend';
 import { DashboardScreen } from './page';
 import { ReportsScreen } from '../reports/page';
 import { AuditLogsScreen } from '../audit-logs/page';
@@ -20,8 +21,8 @@ const summary = (over: Partial<AdminDashboardSummary> = {}): AdminDashboardSumma
   currency: 'EUR',
   totals: { sent: 100, accepted: 60, sold: 30, filtered: 20, payout: 900, currency: 'EUR', sell_rate: 0.3 },
   trends: [
-    { date: '2026-11-19', sent: 40, accepted: 20, sold: 10, payout: 300 },
-    { date: '2026-11-20', sent: 60, accepted: 40, sold: 20, payout: 600 },
+    { date: '2026-11-19', sent: 40, accepted: 20, sold: 10, filtered: 4, payout: 300 },
+    { date: '2026-11-20', sent: 60, accepted: 40, sold: 20, filtered: 8, payout: 600 },
   ],
   by_affiliate: [{ affiliate_id: AFF, sent: 100, accepted: 60, sold: 30, filtered: 20, payout: 900 }],
   by_campaign: [{ campaign_id: CMP, sent: 100, accepted: 60, sold: 30, payout: 900 }],
@@ -50,6 +51,29 @@ describe('dashboard', () => {
     expect(html).toContain('href="/api/analytics/export?report_type=admin_dashboard&amp;period=daily"');
     expect(html).toContain('href="/dashboard?period=monthly"');
     expect(html).toContain('signed in as Ada Lovelace (admin)');
+    expect(html).toContain('Leads over time');
+    expect(html).toContain('>Filtered<');
+  });
+
+  it('formats sent, accepted, sold and filtered in the chart tooltip', () => {
+    const html = renderToStaticMarkup(
+      createElement(LeadChartTooltip, {
+        point: {
+          date: '2026-11-20',
+          label: '20 Nov',
+          values: { sent: 1200, accepted: 60, sold: 30, filtered: 20, payout: 900 },
+          formatted: { sent: '1,200', accepted: '60', sold: '30', filtered: '20', payout: '€900.00' },
+        },
+      }),
+    );
+    expect(html).toContain('role="tooltip"');
+    expect(html).toContain('20 Nov');
+    expect(html).toContain('Leads sent');
+    expect(html).toContain('1,200');
+    expect(html).toContain('Accepted');
+    expect(html).toContain('Sold');
+    expect(html).toContain('Filtered');
+    expect(html).toContain('20');
   });
 
   it('keeps reconciliation, empty and error states', () => {

@@ -93,6 +93,7 @@ export type PlatformTrendPoint = {
   sent: number;
   accepted: number;
   sold: number;
+  filtered: number;
   payout: number;
 };
 
@@ -318,7 +319,7 @@ export function buildAdminDashboard(input: {
     const date = calendarDateInZone(leadEventTs(lead), timezone);
     let point = trends.get(date);
     if (!point) {
-      point = { date, sent: 0, accepted: 0, sold: 0, payout: 0 };
+      point = { date, sent: 0, accepted: 0, sold: 0, filtered: 0, payout: 0 };
       trends.set(date, point);
     }
     if (SENT_STATUSES.has(lead.status)) point.sent += 1;
@@ -326,6 +327,9 @@ export function buildAdminDashboard(input: {
     if (lead.status === 'sold') {
       point.sold += 1;
       point.payout += amount;
+    }
+    if (lead.status === 'filtered' || lead.status === 'rejected') {
+      point.filtered += 1;
     }
   }
 

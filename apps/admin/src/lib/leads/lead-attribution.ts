@@ -56,6 +56,29 @@ type ClickIds = {
   destination_id: string | null;
 };
 
+function pickStored(
+  id: string | null,
+  fromClick: NamedCode | null,
+  names: Map<string, NameRow>,
+): NamedCode | null {
+  if (!id) return fromClick;
+  if (fromClick?.id === id && !names.has(id)) return fromClick;
+  return namedCode(id, names);
+}
+
+/** Prefer the campaign and affiliate stored on the lead. Click lookup still supplies rotator and destination. */
+export function overlayStoredAttribution(
+  base: ClickAttribution,
+  lead: { campaign_id: string | null; affiliate_id: string | null },
+  names: { campaigns: Map<string, NameRow>; partners: Map<string, NameRow> },
+): ClickAttribution {
+  return {
+    ...base,
+    campaign: pickStored(lead.campaign_id, base.campaign, names.campaigns),
+    partner: pickStored(lead.affiliate_id, base.partner, names.partners),
+  };
+}
+
 export function attributionFromClick(
   click: Omit<ClickIds, 'click_id'>,
   names: {

@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import type { AdminDashboardSummary } from '@affluxa/shared';
 import { requirePermission } from '@/lib/auth/authorize';
 import { getAdminDashboardSummary } from '@/lib/analytics/analytics-service';
-import { loadAssignmentRefs } from '@/lib/affiliate-campaigns/assignment-refs';
+import { loadRecordNames } from '@/lib/analytics/record-names';
 import { loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { firstName, formatCount, formatDate, formatMoney, formatRate, greetingFor } from '@/lib/format';
 import { attentionItems, fillTrendDays, leadFunnel } from '@/lib/analytics/dashboard-view';
@@ -51,11 +51,13 @@ export default async function DashboardPage({
 
   const params = await searchParams;
   const period = params.period ?? 'daily';
-  const [result, refs, locale] = await Promise.all([
-    getAdminDashboardSummary({ period }),
-    loadAssignmentRefs().catch(() => null),
-    loadAdminLocale(),
-  ]);
+  const [result, locale] = await Promise.all([getAdminDashboardSummary({ period }), loadAdminLocale()]);
+  const names = result.ok
+    ? await loadRecordNames(
+        result.value.by_affiliate.map((row) => row.affiliate_id),
+        result.value.by_campaign.map((row) => row.campaign_id),
+      )
+    : { affiliates: [], campaigns: [] };
 
   return (
     <DashboardScreen
@@ -63,8 +65,8 @@ export default async function DashboardPage({
       brand={locale.brand}
       period={period}
       result={result}
-      affiliates={refs ? refs.affiliates.map(({ id, name }) => ({ id, name })) : []}
-      campaigns={refs && refs.campaigns.ok ? refs.campaigns.value.map(({ id, name }) => ({ id, name })) : []}
+      affiliates={names.affiliates}
+      campaigns={names.campaigns}
     />
   );
 }
@@ -178,8 +180,14 @@ function DashboardBody({
   const points: TrendPoint[] = fillTrendDays(summary.trends, 14).map((point) => ({
     date: point.date,
     label: formatDate(point.date, 'UTC') ?? point.date,
-    values: { payout: point.payout, sent: point.sent, accepted: point.accepted, sold: point.sold },
-    formatted: { payout: money(point.payout), sent: formatCount(point.sent), accepted: formatCount(point.accepted), sold: formatCount(point.sold) },
+    values: { payout: point.payout, sent: point.sent, accepted: point.accepted, sold: point.sold, filtered: point.filtered },
+    formatted: {
+      payout: money(point.payout),
+      sent: formatCount(point.sent),
+      accepted: formatCount(point.accepted),
+      sold: formatCount(point.sold),
+      filtered: formatCount(point.filtered),
+    },
   }));
 
   return (
@@ -375,13 +383,20 @@ function DashboardBody({
                   </tr>
                 </thead>
                 <tbody>
-                  {summary.by_affiliate.slice(0, 10).map((row, index) => (
+                  {summary.by_affiliate.slice(0, 10).map((row, index) => {
+                    const named = row.affiliate_id !== 'unknown' ? affiliateName.get(row.affiliate_id) : null;
+                    const label = named ?? (row.affiliate_id === 'unknown' ? 'Unattributed' : `${row.affiliate_id.slice(0, 8)}…`);
+                    return (
                     <tr key={row.affiliate_id}>
                       <td className={styles.rank}>{index + 1}</td>
                       <td>
-                        <Link className={`${styles.nameLink} ${styles.nameCol} ${ui.ellipsis}`} href={`/affiliates/${row.affiliate_id}`}>
-                          {affiliateName.get(row.affiliate_id) ?? `${row.affiliate_id.slice(0, 8)}…`}
-                        </Link>
+                        {row.affiliate_id === 'unknown' ? (
+                          <span className={styles.nameCol}>{label}</span>
+                        ) : (
+                          <Link className={`${styles.nameLink} ${styles.nameCol} ${ui.ellipsis}`} href={`/affiliates/${row.affiliate_id}`}>
+                            {label}
+                          </Link>
+                        )}
                       </td>
                       <td>{formatCount(row.sent)}</td>
                       <td>{formatCount(row.accepted)}</td>
@@ -391,7 +406,8 @@ function DashboardBody({
                         <b>{money(row.payout)}</b>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -421,12 +437,19 @@ function DashboardBody({
                   </tr>
                 </thead>
                 <tbody>
-                  {summary.by_campaign.slice(0, 10).map((row) => (
+                  {summary.by_campaign.slice(0, 10).map((row) => {
+                    const named = row.campaign_id !== 'unknown' ? campaignName.get(row.campaign_id) : null;
+                    const label = named ?? (row.campaign_id === 'unknown' ? 'Unattributed' : `${row.campaign_id.slice(0, 8)}…`);
+                    return (
                     <tr key={row.campaign_id}>
                       <td>
-                        <Link className={`${styles.nameLink} ${styles.nameCol} ${ui.ellipsis}`} href={`/campaigns/${row.campaign_id}`}>
-                          {campaignName.get(row.campaign_id) ?? `${row.campaign_id.slice(0, 8)}…`}
-                        </Link>
+                        {row.campaign_id === 'unknown' ? (
+                          <span className={styles.nameCol}>{label}</span>
+                        ) : (
+                          <Link className={`${styles.nameLink} ${styles.nameCol} ${ui.ellipsis}`} href={`/campaigns/${row.campaign_id}`}>
+                            {label}
+                          </Link>
+                        )}
                       </td>
                       <td>{formatCount(row.sent)}</td>
                       <td>{formatCount(row.sold)}</td>
@@ -434,7 +457,8 @@ function DashboardBody({
                         <b>{money(row.payout)}</b>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

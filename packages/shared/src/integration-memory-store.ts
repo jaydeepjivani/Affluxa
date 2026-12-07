@@ -50,6 +50,8 @@ export class MemoryIntegrationStore implements IntegrationIngestStore {
   replays = new Set<string>();
   events = new Map<string, StoredEvent>();
   leads = new Map<string, LeadProjection>();
+  /** click_id → Affluxa campaign and affiliate, used by ingest tests. */
+  clickAttributions = new Map<string, { campaign_id: string | null; affiliate_id: string | null }>();
   statusHistory: StatusHistory[] = [];
   payoutHistory: PayoutHistory[] = [];
   filterLogs: FilterLog[] = [];
@@ -110,6 +112,12 @@ export class MemoryIntegrationStore implements IntegrationIngestStore {
     externalLeadId: string,
   ): Promise<LeadProjection | null> {
     return this.leads.get(`${integrationId}:${externalLeadId}`) ?? null;
+  }
+
+  async resolveClickAttribution(
+    clickId: string,
+  ): Promise<{ campaign_id: string | null; affiliate_id: string | null } | null> {
+    return this.clickAttributions.get(clickId) ?? null;
   }
 
   async upsertLead(lead: LeadProjection): Promise<LeadProjection> {

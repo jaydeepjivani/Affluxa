@@ -110,6 +110,65 @@ describe('integration ingest pipeline', () => {
     expect(store.acceptedCaps.size).toBe(1);
   });
 
+  it('writes Affluxa campaign and affiliate from the click, and keeps CRM ids external', async () => {
+    const { store, secret, keyId, integrationId } = seedStore();
+    const campaignId = '22222222-2222-4222-8222-222222222222';
+    const affiliateId = '33333333-3333-4333-8333-333333333333';
+    store.clickAttributions.set('clk_attr', { campaign_id: campaignId, affiliate_id: affiliateId });
+    const payload = {
+      event_id: 'evt_attr',
+      event_type: 'lead.created',
+      occurred_at: '2026-11-17T10:30:00+05:30',
+      lead: {
+        external_lead_id: 'LEAD-ATTR',
+        campaign_id: '45',
+        affiliate_id: '1025',
+        status: 'created',
+        tracking: { click_id: 'clk_attr' },
+        fields: {},
+        metadata: {},
+      },
+    };
+    const rawBody = JSON.stringify(payload);
+    const created = await handleLeadSync(store, {
+      ...authHeaders(secret, keyId, 'req-attr', rawBody),
+      rawBody,
+      parsedBody: payload,
+    });
+    expect(created.status).toBe(201);
+    const lead = store.leads.get(`${integrationId}:LEAD-ATTR`);
+    expect(lead?.campaign_id).toBe(campaignId);
+    expect(lead?.affiliate_id).toBe(affiliateId);
+    expect(lead?.campaign_external_id).toBe('45');
+    expect(lead?.affiliate_external_id).toBe('1025');
+
+    const again = {
+      event_id: 'evt_attr_2',
+      event_type: 'lead.accepted',
+      occurred_at: '2026-11-17T10:40:00+05:30',
+      lead: {
+        external_lead_id: 'LEAD-ATTR',
+        campaign_id: '99',
+        affiliate_id: '1',
+        status: 'accepted',
+        tracking: { click_id: 'clk_missing' },
+        fields: {},
+        metadata: {},
+      },
+    };
+    const againBody = JSON.stringify(again);
+    const updated = await handleLeadSync(store, {
+      ...authHeaders(secret, keyId, 'req-attr-2', againBody),
+      rawBody: againBody,
+      parsedBody: again,
+    });
+    expect(updated.status).toBe(200);
+    const kept = [...store.leads.values()].find((row) => row.external_lead_id === 'LEAD-ATTR');
+    expect(kept?.campaign_id).toBe(campaignId);
+    expect(kept?.affiliate_id).toBe(affiliateId);
+    expect(kept?.campaign_external_id).toBe('99');
+  });
+
   it('counts accepted once and does not increment cap on sold', async () => {
     const { store, secret, keyId } = seedStore();
     const createPayload = {
