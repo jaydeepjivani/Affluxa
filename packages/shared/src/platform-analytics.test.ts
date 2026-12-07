@@ -71,6 +71,7 @@ describe('M08.2 admin dashboard aggregates', () => {
     expect(dash.totals.accepted).toBe(2);
     expect(dash.totals.sold).toBe(1);
     expect(dash.totals.filtered).toBe(1);
+    expect(dash.trends[0]?.filtered).toBe(1);
     expect(dash.totals.payout).toBe(10);
     expect(dash.totals.sell_rate).toBe(0.5);
     expect(dash.reconciles).toBe(true);

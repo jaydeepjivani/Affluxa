@@ -3,7 +3,8 @@ import { redirect, notFound } from 'next/navigation';
 import type { LeadDetail } from '@affluxa/shared';
 import { formatAffiliateDateTime, loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { requirePermission } from '@/lib/auth/authorize';
-import { EMPTY_ATTRIBUTION, loadClickAttributions, type ClickAttribution } from '@/lib/leads/lead-attribution';
+import { EMPTY_ATTRIBUTION, loadClickAttributions, overlayStoredAttribution, type ClickAttribution } from '@/lib/leads/lead-attribution';
+import { loadRecordNames } from '@/lib/analytics/record-names';
 import { getLeadDetail, leadDynamicFieldsForUi } from '@/lib/leads/lead-service';
 import { LEAD_STATUS_TONE, leadPayoutLabel, leadPostbackAttempts, leadTimeline, regionLabel, trackingEntries, type LeadPostbackAttempt } from '@/lib/leads/lead-view';
 import { OUTCOME_TONE, latencyLabel } from '@/lib/postbacks/postback-view';
@@ -37,6 +38,17 @@ export default async function LeadDetailPage({ params }: { params: Params }) {
   const [result, locale] = await Promise.all([getLeadDetail(id, actorId), loadAdminLocale()]);
   if (!result.ok && result.status === 404) notFound();
   const attributions = result.ok ? await loadClickAttributions([result.value.tracking.click_id]) : {};
+  let attribution = result.ok ? attributionFor(result.value.tracking.click_id, attributions) : EMPTY_ATTRIBUTION;
+  if (result.ok) {
+    const stored = await loadRecordNames(
+      result.value.affiliate_id ? [result.value.affiliate_id] : [],
+      result.value.campaign_id ? [result.value.campaign_id] : [],
+    );
+    attribution = overlayStoredAttribution(attribution, result.value, {
+      campaigns: new Map(stored.campaigns.map((row) => [row.id, { name: row.name, shortCode: null }])),
+      partners: new Map(stored.affiliates.map((row) => [row.id, { name: row.name, shortCode: null }])),
+    });
+  }
   let postbacks: LeadPostbackAttempt[] = [];
   if (result.ok && result.value.external_lead_id) {
     const [logsResult, configsResult] = await Promise.all([
@@ -55,7 +67,7 @@ export default async function LeadDetailPage({ params }: { params: Params }) {
       brand={locale.brand}
       timezone={locale.timezone}
       result={result}
-      attribution={result.ok ? attributionFor(result.value.tracking.click_id, attributions) : EMPTY_ATTRIBUTION}
+      attribution={attribution}
       postbacks={postbacks}
     />
   );

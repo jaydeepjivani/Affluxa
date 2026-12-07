@@ -5,7 +5,8 @@ import { LEAD_STATUSES } from '@affluxa/shared';
 import { requirePermission } from '@/lib/auth/authorize';
 import { loadAssignmentRefs } from '@/lib/affiliate-campaigns/assignment-refs';
 import { formatAffiliateDateTime, loadAdminLocale } from '@/lib/affiliates/affiliate-view';
-import { loadClickAttributions, type ClickAttribution } from '@/lib/leads/lead-attribution';
+import { loadClickAttributions, overlayStoredAttribution, type ClickAttribution } from '@/lib/leads/lead-attribution';
+import { loadRecordNames } from '@/lib/analytics/record-names';
 import { listLeads } from '@/lib/leads/lead-service';
 import { LEAD_STATUS_TONE, leadPayoutLabel, trackingEntries } from '@/lib/leads/lead-view';
 import { tableHrefFactory } from '@/lib/table-query';
@@ -73,6 +74,16 @@ export default async function LeadsPage({
   const attributions = result.ok
     ? await loadClickAttributions(result.value.items.map((lead) => lead.tracking.click_id))
     : {};
+  const storedNames = result.ok
+    ? await loadRecordNames(
+        result.value.items.map((lead) => lead.affiliate_id ?? ''),
+        result.value.items.map((lead) => lead.campaign_id ?? ''),
+      )
+    : { affiliates: [], campaigns: [] };
+  const nameMaps = {
+    campaigns: new Map(storedNames.campaigns.map((row) => [row.id, { name: row.name, shortCode: null as string | null }])),
+    partners: new Map(storedNames.affiliates.map((row) => [row.id, { name: row.name, shortCode: null as string | null }])),
+  };
 
   return (
     <LeadsListScreen
@@ -82,6 +93,7 @@ export default async function LeadsPage({
       params={params}
       result={result}
       attributions={attributions}
+      nameMaps={nameMaps}
       campaigns={refs && refs.campaigns.ok ? refs.campaigns.value.map(({ id, name }) => ({ id, name })) : []}
       affiliates={refs ? refs.affiliates.map(({ id, name }) => ({ id, name })) : []}
     />
@@ -95,6 +107,7 @@ export function LeadsListScreen({
   params,
   result,
   attributions,
+  nameMaps = { campaigns: new Map(), partners: new Map() },
   campaigns,
   affiliates,
 }: {
@@ -104,6 +117,7 @@ export function LeadsListScreen({
   params: Params;
   result: ListResult;
   attributions: Record<string, ClickAttribution>;
+  nameMaps?: { campaigns: Map<string, { name: string; shortCode: string | null }>; partners: Map<string, { name: string; shortCode: string | null }> };
   campaigns: Ref[];
   affiliates: Ref[];
 }) {
@@ -267,7 +281,7 @@ export function LeadsListScreen({
                   </thead>
                   <tbody>
                     {result.value.items.map((lead) => {
-                      const attribution = attributionFor(lead.tracking.click_id, attributions);
+                      const attribution = overlayStoredAttribution(attributionFor(lead.tracking.click_id, attributions), lead, nameMaps);
                       return (
                         <LeadTableRow key={lead.id} href={`/leads/${lead.id}`} label={`Open lead ${lead.external_lead_id}`}>
                           <td>
@@ -311,7 +325,7 @@ export function LeadsListScreen({
               </div>
               <ul className={ui.cards} aria-label="Synchronized leads">
                 {result.value.items.map((lead) => {
-                  const attribution = attributionFor(lead.tracking.click_id, attributions);
+                  const attribution = overlayStoredAttribution(attributionFor(lead.tracking.click_id, attributions), lead, nameMaps);
                   return (
                     <LeadCard key={lead.id} href={`/leads/${lead.id}`} label={`Open lead ${lead.external_lead_id}`} className={ui.mCard}>
                       <span className={ui.mCardTop}>

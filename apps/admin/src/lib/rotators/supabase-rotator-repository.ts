@@ -796,10 +796,53 @@ function withBusinessDates<T>(query: T, fromDate: string | null, toDate: string 
   return next as T;
 }
 
+async function countSoldWithClick(
+  supabase: ReturnType<typeof client>,
+  input: { start: string | null; end: string | null; affiliateIds?: string[] },
+): Promise<number> {
+  let query = supabase
+    .from('leads')
+    .select('id', { count: 'exact', head: true })
+    .is('deleted_at', null)
+    .eq('status', 'sold')
+    .neq('tracking->>click_id', '');
+  if (input.affiliateIds?.length) query = query.in('affiliate_id', input.affiliateIds);
+  if (input.start) query = query.gte('sold_at', input.start);
+  if (input.end) query = query.lt('sold_at', input.end);
+  const { count, error } = await query;
+  if (error) return 0;
+  return count ?? 0;
+}
+
+async function countAcceptedForAffiliates(
+  supabase: ReturnType<typeof client>,
+  input: { start: string | null; end: string | null; affiliateIds: string[] },
+): Promise<number> {
+  let clickQuery = supabase.from('rotator_clicks').select('click_id').in('affiliate_id', input.affiliateIds).limit(5_000);
+  clickQuery = withCreatedAt(clickQuery, input.start, input.end);
+  const { data, error } = await clickQuery;
+  if (error || !data?.length) return 0;
+  const ids = data.map((row) => String(row.click_id)).filter(Boolean);
+  let total = 0;
+  for (let index = 0; index < ids.length; index += 200) {
+    const slice = ids.slice(index, index + 200);
+    let query = supabase
+      .from('rotator_conversions')
+      .select('id', { count: 'exact', head: true })
+      .eq('event_type', 'lead.accepted')
+      .in('click_id', slice);
+    if (input.start) query = query.gte('counted_at', input.start);
+    if (input.end) query = query.lt('counted_at', input.end);
+    const result = await query;
+    if (!result.error) total += result.count ?? 0;
+  }
+  return total;
+}
+
 /**
  * Platform click totals for the dashboard period.
- * Click rows (created_at) are the source of truth. Daily stats supply accepted/sold,
- * and their click counts only if the click table cannot be read.
+ * Click rows (created_at) are the source of truth. Daily stats supply accepted.
+ * Sold comes from leads that carry a click, because daily sold_count is not incremented.
  */
 export async function dbPlatformRotatorRollup(input: {
   start: string | null;
@@ -823,11 +866,15 @@ export async function dbPlatformRotatorRollup(input: {
     const fallback = await withCreatedAt(fallbackQuery, input.start, input.end);
     if (input.affiliateIds) {
       if (clicks.error && fallback.error) return null;
+      const [total_accepted, total_sold] = await Promise.all([
+        countAcceptedForAffiliates(supabase, { start: input.start, end: input.end, affiliateIds: input.affiliateIds }),
+        countSoldWithClick(supabase, input),
+      ]);
       return {
         total_clicks: clicks.count ?? 0,
         fallback_clicks: fallback.count ?? 0,
-        total_accepted: 0,
-        total_sold: 0,
+        total_accepted,
+        total_sold,
       };
     }
     const stats = await withBusinessDates(
@@ -846,11 +893,12 @@ export async function dbPlatformRotatorRollup(input: {
       total_accepted += Number(row.accepted_count ?? 0);
       total_sold += Number(row.sold_count ?? 0);
     }
+    const soldFromLeads = await countSoldWithClick(supabase, input);
     return {
       total_clicks: clicks.error ? statClicks : (clicks.count ?? 0),
       fallback_clicks: fallback.error ? statFallback : (fallback.count ?? 0),
       total_accepted,
-      total_sold,
+      total_sold: Math.max(total_sold, soldFromLeads),
     };
   } catch {
     return null;

@@ -6,6 +6,7 @@ import {
   type AffiliateMetricPeriod,
 } from '@affluxa/shared';
 import { requirePortalPage } from '@/lib/affiliate-portal/portal-page';
+import { loadRecordNames } from '@/lib/analytics/record-names';
 import {
   getAffiliateDashboard,
   listAffiliateInvoices,
@@ -76,6 +77,13 @@ export default async function PortalDashboardPage({ searchParams }: { searchPara
   const campaignNames: Record<string, string> = {};
   for (const link of ownLinks?.campaigns ?? []) campaignNames[link.campaign_id] = link.campaign_name;
   for (const link of ownLinks?.rotators ?? []) campaignNames[link.campaign_id] ??= link.campaign_name;
+  if (result.ok) {
+    const missing = result.value.by_campaign.map((row) => row.key).filter((key) => key && key !== 'unknown' && !campaignNames[key]);
+    if (missing.length) {
+      const named = await loadRecordNames([], missing);
+      for (const campaign of named.campaigns) if (campaign.name) campaignNames[campaign.id] = campaign.name;
+    }
+  }
 
   const quickLinks: QuickCard<QuickLink[]> =
     links === undefined

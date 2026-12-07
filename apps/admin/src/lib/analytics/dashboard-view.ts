@@ -50,7 +50,7 @@ export function leadFunnel(totals: AdminDashboardSummary['totals']): Array<{ key
 }
 
 /** Daily points for the last `days` days ending at the latest trend date, with missing days as zeros. */
-export function fillTrendDays<T extends { date: string; sent: number; accepted: number; sold: number; payout: number }>(trends: T[], days = 14) {
+export function fillTrendDays<T extends { date: string; sent: number; accepted: number; sold: number; payout: number; filtered?: number }>(trends: T[], days = 14) {
   if (!trends.length) return [];
   const byDate = new Map(trends.map((t) => [t.date, t]));
   const last = [...trends].map((t) => t.date).sort().pop() as string;
@@ -58,6 +58,13 @@ export function fillTrendDays<T extends { date: string; sent: number; accepted: 
   return Array.from({ length: days }, (_, i) => {
     const date = new Date(end - (days - 1 - i) * 86_400_000).toISOString().slice(0, 10);
     const point = byDate.get(date);
-    return { date, sent: point?.sent ?? 0, accepted: point?.accepted ?? 0, sold: point?.sold ?? 0, payout: point?.payout ?? 0 };
+    return {
+      date,
+      sent: point?.sent ?? 0,
+      accepted: point?.accepted ?? 0,
+      sold: point?.sold ?? 0,
+      filtered: point?.filtered ?? 0,
+      payout: point?.payout ?? 0,
+    };
   });
 }
