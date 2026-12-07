@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Fragment, useState } from 'react';
 import ui from '@/app/clear-ui.module.css';
 import styles from '@/app/postbacks/postbacks.module.css';
+import { CopyIcon } from '@/app/leads/lead-identity';
 import { OUTCOME_TONE, latencyLabel } from '@/lib/postbacks/postback-view';
 import { DeleteRecordButton } from '@/components/delete-record-button';
 
@@ -13,6 +14,9 @@ export type PostbackLogRow = {
   configName: string;
   event_id: string;
   event_type: string;
+  lead_status: string | null;
+  /** Affluxa lead id resolved from the CRM external id. */
+  lead_id: string | null;
   external_lead_id: string | null;
   attempt: number;
   idempotency_key: string;
@@ -30,6 +34,31 @@ function rerunHref(row: PostbackLogRow) {
   const query = new URLSearchParams({ config: row.postback_config_id, event_type: row.event_type });
   if (row.external_lead_id) query.set('external_lead_id', row.external_lead_id);
   return `/postbacks/dispatch?${query.toString()}`;
+}
+
+function eventMeta(row: PostbackLogRow): string {
+  return [row.event_type, row.lead_status, row.configName].filter(Boolean).join(' · ');
+}
+
+function EventIds({ row }: { row: PostbackLogRow }) {
+  return (
+    <span className={styles.eventStack}>
+      <span className={styles.idLine}>
+        <span className={styles.fullId}>{row.event_id}</span>
+        <CopyIcon value={row.event_id} label="Copy event id" />
+      </span>
+      {row.lead_id ? (
+        <span className={styles.idLine}>
+          <Link href={`/leads/${row.lead_id}`} className={styles.fullId} onClick={(event) => event.stopPropagation()}>
+            {row.lead_id}
+          </Link>
+          <CopyIcon value={row.lead_id} label="Copy Affluxa lead id" />
+        </span>
+      ) : (
+        <span className={ui.muted}>No Affluxa lead</span>
+      )}
+    </span>
+  );
 }
 
 function Detail({ row }: { row: PostbackLogRow }) {
@@ -94,12 +123,11 @@ export function PostbackLogsTable({ rows }: { rows: PostbackLogRow[] }) {
           <caption className="afx-visually-hidden">Postback logs</caption>
           <colgroup>
             <col style={{ width: '104px' }} />
-            <col style={{ width: '20%' }} />
+            <col />
             <col style={{ width: '72px' }} />
             <col style={{ width: '72px' }} />
             <col style={{ width: '84px' }} />
-            <col className={ui.colContact} style={{ width: '30%' }} />
-            <col style={{ width: '15%' }} />
+            <col style={{ width: '160px' }} />
           </colgroup>
           <thead>
             <tr>
@@ -108,9 +136,6 @@ export function PostbackLogsTable({ rows }: { rows: PostbackLogRow[] }) {
               <th scope="col">Attempt</th>
               <th scope="col">Status</th>
               <th scope="col">Latency</th>
-              <th scope="col" className={ui.colContact}>
-                URL (redacted)
-              </th>
               <th scope="col">Created</th>
             </tr>
           </thead>
@@ -129,30 +154,25 @@ export function PostbackLogsTable({ rows }: { rows: PostbackLogRow[] }) {
                       <span className={`${ui.pill} ${ui[OUTCOME_TONE[row.outcome] ?? 'tone-archived']}`}>{row.outcome}</span>
                     </td>
                     <td>
-                      <button
-                        type="button"
-                        className={`${ui.rowButton} ${styles.expand}`}
-                        aria-expanded={expanded}
-                        aria-controls={`log-${row.id}`}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          toggle(row.id);
-                        }}
-                      >
-                        <b className={`${ui.mono} ${ui.ellipsis}`}>{row.event_id}</b>
-                        <span className={`${ui.sub} ${ui.ellipsis}`}>
-                          {row.event_type} · {row.configName}
-                        </span>
-                      </button>
+                      <div className={styles.eventStack}>
+                        <EventIds row={row} />
+                        <button
+                          type="button"
+                          className={`${ui.rowButton} ${styles.expand}`}
+                          aria-expanded={expanded}
+                          aria-controls={`log-${row.id}`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            toggle(row.id);
+                          }}
+                        >
+                          <span className={ui.sub}>{eventMeta(row)}</span>
+                        </button>
+                      </div>
                     </td>
                     <td>{row.attempt}</td>
                     <td className={ui.mono}>{row.response_status ?? '—'}</td>
                     <td>{latencyLabel(row.latency_ms)}</td>
-                    <td className={ui.colContact}>
-                      <span className={`${ui.ellipsis} ${ui.mono} ${ui.sub}`} title={row.request_url_redacted}>
-                        {row.request_url_redacted}
-                      </span>
-                    </td>
                     <td className={ui.sub}>
                       {row.created}
                       <DeleteRecordButton resource="postback-logs" id={row.id} name={row.event_id} kind="postback log" />
@@ -160,7 +180,7 @@ export function PostbackLogsTable({ rows }: { rows: PostbackLogRow[] }) {
                   </tr>
                   {expanded ? (
                     <tr className={styles.detailRow} id={`log-${row.id}`}>
-                      <td colSpan={7}>
+                      <td colSpan={6}>
                         <Detail row={row} />
                       </td>
                     </tr>
@@ -177,6 +197,10 @@ export function PostbackLogsTable({ rows }: { rows: PostbackLogRow[] }) {
           const expanded = open.has(row.id);
           return (
             <li key={row.id} className={ui.mCard}>
+              <span className={ui.mCardTop}>
+                <EventIds row={row} />
+                <span className={`${ui.pill} ${ui[OUTCOME_TONE[row.outcome] ?? 'tone-archived']}`}>{row.outcome}</span>
+              </span>
               <button
                 type="button"
                 className={styles.expand}
@@ -185,12 +209,8 @@ export function PostbackLogsTable({ rows }: { rows: PostbackLogRow[] }) {
                 aria-controls={`log-m-${row.id}`}
                 onClick={() => toggle(row.id)}
               >
-                <span className={ui.mCardTop}>
-                  <b className={`${ui.mono} ${ui.ellipsis}`}>{row.event_id}</b>
-                  <span className={`${ui.pill} ${ui[OUTCOME_TONE[row.outcome] ?? 'tone-archived']}`}>{row.outcome}</span>
-                </span>
                 <span className={ui.sub}>
-                  {row.event_type} · attempt {row.attempt} · {row.response_status ?? '—'} · {latencyLabel(row.latency_ms)}
+                  {eventMeta(row)} · attempt {row.attempt} · {row.response_status ?? '—'} · {latencyLabel(row.latency_ms)}
                 </span>
                 <span className={ui.sub}>{row.created}</span>
               </button>

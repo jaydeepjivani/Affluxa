@@ -310,6 +310,30 @@
   margin-top: 12px;
 }
 
+.eventStack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.idLine {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: none;
+  white-space: nowrap;
+}
+
+.fullId {
+  font-family: var(--font-mono-stack);
+  font-size: 12px;
+  line-height: 1.3;
+  white-space: nowrap;
+  color: inherit;
+  text-decoration: none;
+}
+
 .expand {
   padding: 0;
   border: 0;

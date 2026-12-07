@@ -141,14 +141,31 @@ describe('dispatch logs', () => {
     renderToStaticMarkup(createElement(PostbackLogsScreen, { user, brand: 'AFFLUXA', timezone: 'UTC', params, logs, countLogs, configs: [config] }));
 
   it('renders attempts with outcome tabs and filters', () => {
-    const html = screen({}, { ok: true, value: [failed, log()] }, [failed, log()]);
+    const html = renderToStaticMarkup(
+      createElement(PostbackLogsScreen, {
+        user,
+        brand: 'AFFLUXA',
+        timezone: 'UTC',
+        params: {},
+        logs: { ok: true, value: [failed, log({ lead_status: 'sold' })] },
+        countLogs: [failed, log()],
+        configs: [config],
+        leadIds: { 'CI4-1001': '77777777-7777-4777-8777-777777777777' },
+      }),
+    );
     expect(html).toContain('evt_1');
     expect(html).toContain('evt_2');
     expect(html).toContain('120 ms');
     expect(html).toContain('href="/postbacks/logs?outcome=failed"');
     expect(html).toContain('href="/postbacks/logs?outcome=duplicate"');
     for (const name of ['q', 'config', 'pageSize']) expect(html).toContain(`name="${name}"`);
-    expect(html).toContain('Northwind · Sold');
+    expect(html).toContain('lead.sold · sold · Northwind · Sold');
+    expect(html).toContain('77777777-7777-4777-8777-777777777777');
+    expect(html).toContain('aria-label="Copy event id"');
+    expect(html).toContain('aria-label="Copy Affluxa lead id"');
+    expect(html).toContain('href="/leads/77777777-7777-4777-8777-777777777777"');
+    expect(html).not.toContain('URL (redacted)');
+    expect(html).not.toContain('…');
   });
 
   it('filters by config and keeps states', () => {
