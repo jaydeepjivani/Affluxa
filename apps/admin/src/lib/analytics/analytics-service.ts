@@ -36,6 +36,18 @@ import {
 } from '@affluxa/shared';
 import { affiliateIsHidden, resolvePartnerScope, retainAffiliateRows } from '@/lib/affiliates/partner-scope';
 import { listRuntimeLeads, getPostbackLogs } from '@/lib/leads/lead-runtime-store';
+import { dbCountPostbackOutcomes } from '@/lib/postbacks/supabase-postback-repository';
+import { zonedInputToUtcMs } from '@/lib/activity/activity-log';
+import {
+  aggregatePerformance,
+  isPerformanceBreakdown,
+  type PerformanceBreakdown,
+  type PerformanceClick,
+  type PerformanceGroup,
+  type PerformanceLead,
+  type PerformanceMetrics,
+  type PerformanceNames,
+} from '@/lib/analytics/performance-report';
 import { getFinanceRuntimeStore } from '@/lib/finance/runtime-store';
 import { getWhatsAppRuntimeStore } from '@/lib/whatsapp/runtime-store';
 import { getAffiliatePortalStore } from '@/lib/affiliate-portal/portal-runtime-store';
@@ -353,7 +365,287 @@ export async function getTrackingAnalyticsReport(options?: {
     rotatorAnalytics,
     domainClicks: await domainClickBreakdown(bounds, affiliateIds),
   });
-  return { ok: true, value: report };
+  const fromDb = await loadPostbackCounts(bounds, affiliateIds);
+  if (!fromDb) return { ok: true, value: report };
+  const denom = fromDb.success + fromDb.failed;
+  return {
+    ok: true,
+    value: {
+      ...report,
+      postbacks: {
+        ...fromDb,
+        success_rate: denom === 0 ? null : fromDb.success / denom,
+      },
+    },
+  };
+}
+
+async function loadPostbackCounts(
+  bounds: { start: string | null; end: string | null },
+  affiliateIds?: string[],
+) {
+  if (!hasServiceRoleConfigured()) return null;
+  return dbCountPostbackOutcomes({ start: bounds.start, end: bounds.end, affiliateIds });
+}
+
+export type PerformanceReport = {
+  timezone: string;
+  currency: string;
+  breakdown: PerformanceBreakdown;
+  period_start: string | null;
+  period_end: string | null;
+  range: 'period' | 'custom';
+  totals: PerformanceMetrics;
+  groups: PerformanceGroup[];
+  truncated: boolean;
+};
+
+/**
+ * Clicks, leads and payout for one breakdown.
+ * `from` / `to` are datetime-local values in the reporting timezone and replace the period.
+ */
+export async function getPerformanceReport(options?: {
+  timezone?: string;
+  period?: string | null;
+  from?: string | null;
+  to?: string | null;
+  breakdown?: string | null;
+}): Promise<ServiceResult<PerformanceReport>> {
+  const scope = await resolvePartnerScope();
+  const portal = getAffiliatePortalStore();
+  const timezone = resolveReportingTimezone(options?.timezone ?? portal.timezone);
+  const period = resolvePeriod(options?.period);
+  const custom = customBounds(options?.from, options?.to, timezone);
+  const bounds = custom ?? periodBounds(period, timezone);
+  const affiliateIds = scope.mode === 'assigned' ? scope.affiliateIds : undefined;
+  const breakdown = isPerformanceBreakdown(options?.breakdown) ? options.breakdown : 'campaign';
+  const [loadedClicks, loadedLeads] = await Promise.all([
+    loadPerformanceClicks(bounds, affiliateIds),
+    loadPerformanceLeads(bounds, affiliateIds),
+  ]);
+  const names = await loadPerformanceNames(loadedClicks.rows, loadedLeads.rows);
+  const aggregated = aggregatePerformance({
+    breakdown,
+    clicks: loadedClicks.rows,
+    leads: loadedLeads.rows,
+    names,
+  });
+  return {
+    ok: true,
+    value: {
+      timezone,
+      currency: portal.currency || 'USD',
+      breakdown,
+      period_start: bounds.start,
+      period_end: bounds.end,
+      range: custom ? 'custom' : 'period',
+      totals: aggregated.totals,
+      groups: aggregated.groups,
+      truncated: loadedClicks.truncated || loadedLeads.truncated,
+    },
+  };
+}
+
+function customBounds(
+  from: string | null | undefined,
+  to: string | null | undefined,
+  timezone: string,
+): { start: string | null; end: string | null } | null {
+  const fromText = from?.trim() ?? '';
+  const toText = to?.trim() ?? '';
+  if (!fromText && !toText) return null;
+  const startMs = fromText ? zonedInputToUtcMs(fromText, timezone, 'from') : null;
+  const endMs = toText ? zonedInputToUtcMs(toText, timezone, 'to') : null;
+  if (startMs == null && endMs == null) return null;
+  return {
+    start: startMs == null ? null : new Date(startMs).toISOString(),
+    end: endMs == null ? null : new Date(endMs + 1).toISOString(),
+  };
+}
+
+const PERFORMANCE_ROW_LIMIT = 50_000;
+
+async function loadPerformanceClicks(
+  bounds: { start: string | null; end: string | null },
+  affiliateIds?: string[],
+): Promise<{ rows: PerformanceClick[]; truncated: boolean }> {
+  const allowed = affiliateIds ? new Set(affiliateIds) : null;
+  const memory = getRotatorMemoryStore().clicks
+    .filter((click) => inBounds(click.created_at, bounds.start, bounds.end))
+    .filter((click) => !allowed || (click.affiliate_id != null && allowed.has(click.affiliate_id)))
+    .map(toPerformanceClick);
+  if (!hasServiceRoleConfigured()) return { rows: memory, truncated: false };
+  if (affiliateIds && affiliateIds.length === 0) return { rows: [], truncated: false };
+  try {
+    const supabase = createServiceClient();
+    let query = supabase
+      .from('rotator_clicks')
+      .select('click_id, campaign_id, affiliate_id, rotator_id, destination_id, subid, created_at')
+      .limit(PERFORMANCE_ROW_LIMIT);
+    if (affiliateIds?.length) query = query.in('affiliate_id', affiliateIds);
+    if (bounds.start) query = query.gte('created_at', bounds.start);
+    if (bounds.end) query = query.lt('created_at', bounds.end);
+    const { data, error } = await query;
+    if (error || !data) return { rows: memory, truncated: false };
+    const merged = new Map<string, PerformanceClick>();
+    for (const click of memory) merged.set(click.click_id, click);
+    for (const row of data as Array<Record<string, unknown>>) {
+      const click = toPerformanceClick({
+        click_id: String(row.click_id ?? ''),
+        campaign_id: row.campaign_id == null ? null : String(row.campaign_id),
+        affiliate_id: row.affiliate_id == null ? null : String(row.affiliate_id),
+        rotator_id: row.rotator_id == null ? null : String(row.rotator_id),
+        destination_id: row.destination_id == null ? null : String(row.destination_id),
+        subid: row.subid == null ? null : String(row.subid),
+        created_at: String(row.created_at ?? ''),
+      });
+      if (click.click_id) merged.set(click.click_id, click);
+    }
+    return { rows: [...merged.values()], truncated: data.length >= PERFORMANCE_ROW_LIMIT };
+  } catch {
+    return { rows: memory, truncated: false };
+  }
+}
+
+function toPerformanceClick(click: {
+  click_id: string;
+  campaign_id: string | null;
+  affiliate_id: string | null;
+  rotator_id: string | null;
+  destination_id: string | null;
+  subid: string | null;
+  created_at: string;
+}): PerformanceClick {
+  return click;
+}
+
+const PERFORMANCE_LEAD_COLUMNS =
+  'id, integration_id, external_lead_id, campaign_id, affiliate_id, status, payout, tracking, fields, source_occurred_at, accepted_at, sold_at, created_at';
+
+async function loadPerformanceLeads(
+  bounds: { start: string | null; end: string | null },
+  affiliateIds?: string[],
+): Promise<{ rows: PerformanceLead[]; truncated: boolean }> {
+  const allowed = affiliateIds ? new Set(affiliateIds) : null;
+  const memory = listRuntimeLeads()
+    .filter((lead) => !allowed || (lead.affiliate_id != null && allowed.has(lead.affiliate_id)))
+    .map((lead) => ({ key: `${lead.integration_id}:${lead.external_lead_id}`, row: toPerformanceLead(lead) }))
+    .filter((lead) => inBounds(lead.row.occurred_at, bounds.start, bounds.end));
+  if (!hasServiceRoleConfigured()) return { rows: memory.map((lead) => lead.row), truncated: false };
+  if (affiliateIds && affiliateIds.length === 0) return { rows: [], truncated: false };
+  try {
+    const supabase = createServiceClient();
+    let query = supabase.from('leads').select(PERFORMANCE_LEAD_COLUMNS).is('deleted_at', null).limit(PERFORMANCE_ROW_LIMIT);
+    if (affiliateIds?.length) query = query.in('affiliate_id', affiliateIds);
+    if (bounds.start) {
+      const start = quotedInstant(bounds.start);
+      query = query.or(
+        ['source_occurred_at', 'accepted_at', 'sold_at', 'created_at'].map((column) => `${column}.gte.${start}`).join(','),
+      );
+    }
+    const { data, error } = await query;
+    if (error || !data) return { rows: memory.map((lead) => lead.row), truncated: false };
+    const merged = new Map<string, PerformanceLead>();
+    for (const lead of memory) merged.set(lead.key, lead.row);
+    for (const row of data as LeadProjection[]) {
+      const lead = toPerformanceLead({
+        ...row,
+        tracking: (row.tracking ?? {}) as LeadProjection['tracking'],
+        fields: (row as LeadProjection & { fields?: Record<string, unknown> }).fields ?? {},
+      });
+      if (!inBounds(lead.occurred_at, bounds.start, bounds.end)) continue;
+      const key = `${row.integration_id}:${row.external_lead_id}`;
+      merged.set(key, lead);
+    }
+    return { rows: [...merged.values()], truncated: data.length >= PERFORMANCE_ROW_LIMIT };
+  } catch {
+    return { rows: memory.map((lead) => lead.row), truncated: false };
+  }
+}
+
+function toPerformanceLead(lead: {
+  campaign_id: string | null;
+  affiliate_id: string | null;
+  status: string;
+  payout: number | null;
+  tracking?: { rotator_id?: string | null; destination_id?: string | null; subid?: string | null; click_id?: string | null } | null;
+  fields?: Record<string, unknown> | null;
+  source_occurred_at?: string | null;
+  accepted_at?: string | null;
+  sold_at?: string | null;
+  created_at: string;
+}): PerformanceLead {
+  const tracking = lead.tracking ?? {};
+  const rawUrl = lead.fields?.lp_url;
+  return {
+    campaign_id: lead.campaign_id,
+    affiliate_id: lead.affiliate_id,
+    rotator_id: tracking.rotator_id ?? null,
+    destination_id: tracking.destination_id ?? null,
+    subid: tracking.subid ?? null,
+    click_id: tracking.click_id ?? null,
+    lp_url: typeof rawUrl === 'string' ? rawUrl : null,
+    status: lead.status,
+    payout: lead.payout == null || Number.isNaN(Number(lead.payout)) ? null : Number(lead.payout),
+    occurred_at: lead.source_occurred_at ?? lead.accepted_at ?? lead.sold_at ?? lead.created_at,
+  };
+}
+
+const NAME_UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+async function loadPerformanceNames(clicks: PerformanceClick[], leads: PerformanceLead[]): Promise<PerformanceNames> {
+  const names: PerformanceNames = {
+    campaigns: new Map(),
+    affiliates: new Map(),
+    rotators: new Map(),
+    destinations: new Map(),
+  };
+  const store = getRotatorMemoryStore();
+  for (const rotator of store.rotators.values()) names.rotators.set(rotator.id, rotator.name);
+  for (const destination of store.destinations.values()) names.destinations.set(destination.id, destination.label);
+  if (!hasServiceRoleConfigured()) return names;
+
+  const ids = (values: Array<string | null>) =>
+    [...new Set(values.filter((id): id is string => !!id && NAME_UUID.test(id)))];
+  const campaignIds = ids([...clicks.map((row) => row.campaign_id), ...leads.map((row) => row.campaign_id)]);
+  const affiliateIds = ids([...clicks.map((row) => row.affiliate_id), ...leads.map((row) => row.affiliate_id)]);
+  const rotatorIds = ids([...clicks.map((row) => row.rotator_id), ...leads.map((row) => row.rotator_id)]);
+  const destinationIds = ids([...clicks.map((row) => row.destination_id), ...leads.map((row) => row.destination_id)]);
+  try {
+    const supabase = createServiceClient();
+    const [campaigns, affiliates, rotators, destinations] = await Promise.all([
+      lookupNames(supabase, 'campaigns', 'name', campaignIds),
+      lookupNames(supabase, 'affiliate_companies', 'name', affiliateIds),
+      lookupNames(supabase, 'rotators', 'name', rotatorIds),
+      lookupNames(supabase, 'rotator_destinations', 'label', destinationIds),
+    ]);
+    for (const [id, name] of campaigns) names.campaigns.set(id, name);
+    for (const [id, name] of affiliates) names.affiliates.set(id, name);
+    for (const [id, name] of rotators) names.rotators.set(id, name);
+    for (const [id, name] of destinations) names.destinations.set(id, name);
+    return names;
+  } catch {
+    return names;
+  }
+}
+
+async function lookupNames(
+  supabase: ReturnType<typeof createServiceClient>,
+  table: 'campaigns' | 'affiliate_companies' | 'rotators' | 'rotator_destinations',
+  labelColumn: 'name' | 'label',
+  ids: string[],
+): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  for (let index = 0; index < ids.length; index += 100) {
+    const slice = ids.slice(index, index + 100);
+    const { data, error } = await supabase.from(table).select(`id, ${labelColumn}`).in('id', slice).is('deleted_at', null);
+    if (error || !data) continue;
+    for (const row of data as Array<Record<string, unknown>>) {
+      names.set(String(row.id), String(row[labelColumn] ?? ''));
+    }
+  }
+  return names;
 }
 
 export async function getWhatsAppAnalyticsReport(options?: {

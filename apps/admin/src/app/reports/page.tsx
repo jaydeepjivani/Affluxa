@@ -1,21 +1,49 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { buildTableHref } from '@affluxa/ui';
 import { requirePermission } from '@/lib/auth/authorize';
-import { getFinanceAnalyticsReport, getTrackingAnalyticsReport, getWhatsAppAnalyticsReport, listMetricCatalog } from '@/lib/analytics/analytics-service';
+import { getFinanceAnalyticsReport, getPerformanceReport, getTrackingAnalyticsReport, getWhatsAppAnalyticsReport, listMetricCatalog } from '@/lib/analytics/analytics-service';
+import { emptyMetrics } from '@/lib/analytics/performance-report';
 import { loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { formatCount, formatMoney, formatRate } from '@/lib/format';
 import { statusLabel } from '@/lib/finance/finance-view';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
+import { PerformancePanel } from '@/components/performance-report-panel';
 import { MetricCatalog, ReportTabs } from '@/components/report-tabs';
 import ui from '../clear-ui.module.css';
 import styles from './reports.module.css';
 
-type Params = { period?: string };
+type Params = {
+  period?: string;
+  tab?: string;
+  breakdown?: string;
+  q?: string;
+  from?: string;
+  to?: string;
+  page?: string;
+  pageSize?: string;
+};
 type SearchParams = Promise<Params>;
 type Catalog = ReturnType<typeof listMetricCatalog>['value'];
 type Tracking = Awaited<ReturnType<typeof getTrackingAnalyticsReport>>;
 type WhatsApp = Awaited<ReturnType<typeof getWhatsAppAnalyticsReport>>;
 type Finance = Awaited<ReturnType<typeof getFinanceAnalyticsReport>>;
+type Performance = Awaited<ReturnType<typeof getPerformanceReport>>;
+
+const EMPTY_PERFORMANCE: Performance = {
+  ok: true,
+  value: {
+    timezone: 'UTC',
+    currency: 'USD',
+    breakdown: 'campaign',
+    period_start: null,
+    period_end: null,
+    range: 'period',
+    totals: emptyMetrics(),
+    groups: [],
+    truncated: false,
+  },
+};
 
 const PERIODS = [
   { value: 'daily', label: 'Today' },
@@ -50,22 +78,31 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
   // Optional period (additive): without it the services use their default, as before.
   const period = params.period;
   const catalog = listMetricCatalog();
-  const [tracking, whatsapp, finance, locale] = await Promise.all([
+  const [tracking, whatsapp, finance, locale, performance] = await Promise.all([
     getTrackingAnalyticsReport(period ? { period } : {}),
     getWhatsAppAnalyticsReport(period ? { period } : undefined),
     getFinanceAnalyticsReport(period ? { period } : undefined),
     loadAdminLocale(),
+    getPerformanceReport({
+      period,
+      from: params.from,
+      to: params.to,
+      breakdown: params.breakdown,
+    }),
   ]);
 
   return (
     <ReportsScreen
       user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role, grants: profile.grants }}
       brand={locale.brand}
+      timezone={locale.timezone}
+      now={new Date().toISOString()}
       params={params}
       catalog={catalog.value}
       tracking={tracking}
       whatsapp={whatsapp}
       finance={finance}
+      performance={performance}
     />
   );
 }
@@ -73,23 +110,31 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
 export function ReportsScreen({
   user,
   brand,
+  timezone = 'UTC',
+  now = '2026-11-20T10:00:00.000Z',
   params,
   catalog,
   tracking,
   whatsapp,
   finance,
+  performance = EMPTY_PERFORMANCE,
 }: {
   user: { name: string; detail?: string; grants?: readonly string[] };
   brand: string;
+  timezone?: string;
+  now?: string;
   params: Params;
   catalog: Catalog;
   tracking: Tracking;
   whatsapp: WhatsApp;
   finance: Finance;
+  performance?: Performance;
 }) {
   const active = PERIODS.find((p) => p.value === params.period)?.value ?? 'daily';
   const periodLabel = PERIODS.find((p) => p.value === active)?.label ?? 'Today';
   const exportHref = (type: string) => `/api/analytics/export?report_type=${type}${params.period ? `&period=${encodeURIComponent(params.period)}` : ''}`;
+  const periodHref = (period: string) =>
+    buildTableHref('/reports', { tab: params.tab, breakdown: params.breakdown, q: params.q, from: params.from, to: params.to, pageSize: params.pageSize }, { period });
 
   const trackingPanel = !tracking.ok ? (
     <div className={ui.errorBox} role="alert">
@@ -352,12 +397,12 @@ export function ReportsScreen({
         <header className={ui.header}>
           <div className={ui.headerText}>
             <h1 className={ui.title}>Reports</h1>
-            <p className={ui.lede}>Rotator, tracking, WhatsApp and finance summaries with CSV export. Scheduled reports are not enabled.</p>
+            <p className={ui.lede}>Campaign, affiliate and rotator performance, plus tracking, WhatsApp and finance summaries. Scheduled reports are not enabled.</p>
           </div>
           <div className={ui.headerActions}>
             <nav aria-label="Period" className={styles.periods}>
               {PERIODS.map((p) => (
-                <a key={p.value} href={`/reports?period=${p.value}`} aria-current={p.value === active ? 'page' : undefined}>
+                <a key={p.value} href={periodHref(p.value)} aria-current={p.value === active ? 'page' : undefined}>
                   {p.label}
                 </a>
               ))}
@@ -389,7 +434,14 @@ export function ReportsScreen({
         </section>
 
         <ReportTabs
+          initial={params.tab}
           tabs={[
+            {
+              id: 'performance',
+              label: 'Performance',
+              sub: 'Campaigns · affiliates · rotators',
+              content: <PerformancePanel report={performance} params={params} timezone={timezone} now={now} />,
+            },
             { id: 'tracking', label: 'Tracking', sub: 'Postbacks · rotators', content: trackingPanel },
             { id: 'whatsapp', label: 'WhatsApp', sub: 'Notification outcomes', content: whatsappPanel },
             { id: 'finance', label: 'Finance', sub: 'Invoices · payments', content: financePanel },

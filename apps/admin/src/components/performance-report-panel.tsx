@@ -1,0 +1,272 @@
+import Link from 'next/link';
+import { buildTableHref, DateTimePicker, PaginationBar, SearchSelect } from '@affluxa/ui';
+import type { PerformanceReport } from '@/lib/analytics/analytics-service';
+import {
+  dateTimeLocalInZone,
+  filterPerformanceGroups,
+  PERFORMANCE_BREAKDOWNS,
+  sumMetrics,
+  type PerformanceBreakdown,
+} from '@/lib/analytics/performance-report';
+import { formatCount, formatMoney } from '@/lib/format';
+import { paginateRows, tableHrefFactory } from '@/lib/table-query';
+import ui from '@/app/clear-ui.module.css';
+import styles from '@/app/reports/reports.module.css';
+
+type Params = {
+  period?: string;
+  breakdown?: string;
+  q?: string;
+  from?: string;
+  to?: string;
+  page?: string;
+  pageSize?: string;
+};
+
+type ReportResult = { ok: true; value: PerformanceReport } | { ok: false; error: string };
+
+const PAGE_SIZES = [10, 25, 50, 100];
+
+const BREAKDOWN_LABEL: Record<PerformanceBreakdown, string> = {
+  campaign: 'Campaign',
+  affiliate: 'Affiliate',
+  rotator: 'Rotator',
+  subid: 'Subid',
+  lp_url: 'Landing URL',
+};
+
+const COLUMNS = [
+  ['clicks', 'Clicks'],
+  ['leads', 'Leads'],
+  ['accepted', 'Accepted'],
+  ['failed', 'Failed'],
+  ['rejected', 'Rejected'],
+  ['payout', 'Total payout'],
+] as const;
+
+export function PerformancePanel({
+  report,
+  params,
+  timezone,
+  now,
+}: {
+  report: ReportResult;
+  params: Params;
+  timezone: string;
+  now: string;
+}) {
+  const breakdown = report.ok ? report.value.breakdown : params.breakdown && (PERFORMANCE_BREAKDOWNS as readonly string[]).includes(params.breakdown) ? (params.breakdown as PerformanceBreakdown) : 'campaign';
+  const query = {
+    tab: 'performance',
+    period: params.period,
+    breakdown,
+    q: params.q,
+    from: params.from,
+    to: params.to,
+    pageSize: params.pageSize,
+  };
+  const { from: _from, to: _to, ...withoutRange } = query;
+  void _from;
+  void _to;
+  const hasFilters = Boolean(params.q?.trim() || params.from || params.to);
+  const filtered = report.ok ? filterPerformanceGroups(report.value.groups, params.q) : [];
+  const totals = sumMetrics(filtered.map((group) => group.metrics));
+  const page = paginateRows(filtered, { page: params.page, pageSize: params.pageSize });
+  const pageSize = page.pageSize;
+  const pageSizes = PAGE_SIZES.includes(pageSize) ? PAGE_SIZES : [...PAGE_SIZES, pageSize].sort((a, b) => a - b);
+  const currency = report.ok ? report.value.currency : 'USD';
+  const ranges = quickRanges(now, timezone);
+
+  return (
+    <>
+      <div className={ui.kpis}>
+        <div className={ui.kpi}>
+          <span>Clicks</span>
+          <b>{formatCount(totals.clicks)}</b>
+          <small>{hasFilters ? 'Matching filters' : 'In this range'}</small>
+        </div>
+        <div className={ui.kpi}>
+          <span>Leads</span>
+          <b>{formatCount(totals.leads)}</b>
+          <small>{formatCount(totals.accepted)} accepted</small>
+        </div>
+        <div className={ui.kpi}>
+          <span>Failed · rejected</span>
+          <b>
+            {formatCount(totals.failed)} · {formatCount(totals.rejected)}
+          </b>
+          <small>Filtered · rejected leads</small>
+        </div>
+        <div className={ui.kpi}>
+          <span>Total payout</span>
+          <b>{formatMoney(totals.payout, currency)}</b>
+          <small>Sum of lead payouts</small>
+        </div>
+      </div>
+
+      <section className={ui.card} aria-labelledby="rep-performance">
+        <div className={ui.cardHead}>
+          <h2 className={ui.cardTitle} id="rep-performance">
+            {BREAKDOWN_LABEL[breakdown]} performance
+          </h2>
+        </div>
+        <div className={ui.toolbar}>
+          <nav className={ui.tabs} aria-label="Group performance by">
+            {PERFORMANCE_BREAKDOWNS.map((id) => (
+              <a key={id} className={ui.tab} href={buildTableHref('/reports', query, { breakdown: id })} aria-current={breakdown === id ? 'page' : undefined}>
+                {BREAKDOWN_LABEL[id]}
+              </a>
+            ))}
+          </nav>
+          {hasFilters ? (
+            <Link href={buildTableHref('/reports', { tab: 'performance', period: params.period })} className={`${ui.cardLink} ${ui.pushRight}`}>
+              Clear filters
+            </Link>
+          ) : null}
+        </div>
+        <form method="get" role="search" className={styles.filters}>
+          <input type="hidden" name="tab" value="performance" />
+          <input type="hidden" name="breakdown" value={breakdown} />
+          {params.period ? <input type="hidden" name="period" value={params.period} /> : null}
+          <label className={styles.box}>
+            <span>Search</span>
+            <input type="search" name="q" defaultValue={params.q ?? ''} placeholder="Name, subid or URL" />
+          </label>
+          <label className={styles.box}>
+            <span>From</span>
+            <DateTimePicker bare label="From" name="from" defaultValue={params.from ?? ''} />
+          </label>
+          <label className={styles.box}>
+            <span>To</span>
+            <DateTimePicker bare label="To" name="to" defaultValue={params.to ?? ''} />
+          </label>
+          <label>
+            <span className="afx-visually-hidden">Rows per page</span>
+            <SearchSelect name="pageSize" defaultValue={String(pageSize)} className={ui.pageSize}>
+              {pageSizes.map((size) => (
+                <option key={size} value={size}>
+                  {size} / page
+                </option>
+              ))}
+            </SearchSelect>
+          </label>
+          <button type="submit" className={ui.btn}>
+            Apply
+          </button>
+          <span className={styles.ranges} aria-label="Quick ranges">
+            {ranges.map((range) => (
+              <a key={range.label} href={buildTableHref('/reports', withoutRange, { from: range.from })} aria-current={params.from === range.from && !params.to ? 'true' : undefined}>
+                {range.label}
+              </a>
+            ))}
+          </span>
+        </form>
+
+        {!report.ok ? (
+          <div className={ui.errorBox} role="alert">
+            <b>Performance report failed</b>
+            <p>{report.error}</p>
+          </div>
+        ) : page.items.length === 0 ? (
+          <div className={ui.empty}>
+            <b>{hasFilters ? 'No rows match these filters' : 'No clicks or leads in this range'}</b>
+            <p>
+              {hasFilters
+                ? 'Try another name, or widen the from / to range.'
+                : 'Counts appear after rotator clicks and synchronized leads fall inside the selected period.'}
+            </p>
+            {hasFilters ? (
+              <Link href={buildTableHref('/reports', { tab: 'performance', period: params.period })} className={ui.btn}>
+                Clear filters
+              </Link>
+            ) : null}
+          </div>
+        ) : (
+          <>
+            <div className={ui.tableWrap}>
+              <table className={ui.table}>
+                <caption className="afx-visually-hidden">Performance by {BREAKDOWN_LABEL[breakdown]}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{BREAKDOWN_LABEL[breakdown]}</th>
+                    {COLUMNS.map(([key, label]) => (
+                      <th key={key} scope="col" className={ui.num}>
+                        {label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {page.items.map((group) => (
+                    <GroupRows key={group.key || 'unassigned'} group={group} currency={currency} nested={breakdown === 'rotator'} />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className={ui.pagination}>
+              <PaginationBar page={page.page} totalPages={page.totalPages} total={page.total} pageSize={page.pageSize} hrefForPage={tableHrefFactory('/reports', query)} />
+            </div>
+          </>
+        )}
+        <p className={ui.note}>
+          Accepted includes sold leads. Failed counts filtered leads. Landing URLs omit the query string.
+          {breakdown === 'rotator' ? ' Page length counts rotators, and each destination stays on that row.' : ''}
+          {report.ok && report.value.range === 'custom' ? ' From / to replaces the period above.' : ' Leave from / to empty to use the period above.'}
+          {report.ok && report.value.truncated ? ' This range was capped at 50,000 clicks or leads.' : ''}
+        </p>
+      </section>
+    </>
+  );
+}
+
+function GroupRows({
+  group,
+  currency,
+  nested,
+}: {
+  group: { key: string; label: string; metrics: ReturnType<typeof sumMetrics>; children: Array<{ key: string; label: string; metrics: ReturnType<typeof sumMetrics> }> };
+  currency: string;
+  nested: boolean;
+}) {
+  return (
+    <>
+      <tr>
+        <th scope="row">{group.label}</th>
+        <MetricCells metrics={group.metrics} currency={currency} />
+      </tr>
+      {nested
+        ? group.children.map((child) => (
+            <tr key={`${group.key}:${child.key || 'none'}`} className={styles.destRow}>
+              <th scope="row">
+                <span className={styles.destName}>{child.label}</span>
+              </th>
+              <MetricCells metrics={child.metrics} currency={currency} />
+            </tr>
+          ))
+        : null}
+    </>
+  );
+}
+
+function MetricCells({ metrics, currency }: { metrics: ReturnType<typeof sumMetrics>; currency: string }) {
+  return (
+    <>
+      <td className={ui.num}>{formatCount(metrics.clicks)}</td>
+      <td className={ui.num}>{formatCount(metrics.leads)}</td>
+      <td className={ui.num}>{formatCount(metrics.accepted)}</td>
+      <td className={ui.num}>{formatCount(metrics.failed)}</td>
+      <td className={ui.num}>{formatCount(metrics.rejected)}</td>
+      <td className={ui.num}>{formatMoney(metrics.payout, currency)}</td>
+    </>
+  );
+}
+
+function quickRanges(nowIso: string, timeZone: string): Array<{ label: string; from: string }> {
+  const now = Date.parse(nowIso);
+  const fromHours = (hours: number) => dateTimeLocalInZone(new Date(now - hours * 3_600_000).toISOString(), timeZone);
+  return [
+    { label: '24h', from: fromHours(24) },
+    { label: '7 days', from: fromHours(24 * 7) },
+    { label: '30 days', from: fromHours(24 * 30) },
+  ];
+}

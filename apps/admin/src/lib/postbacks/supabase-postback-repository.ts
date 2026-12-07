@@ -269,3 +269,38 @@ export async function dbInsertPostbackLog(
     };
   }
 }
+
+const POSTBACK_OUTCOMES = ['success', 'failed', 'skipped', 'duplicate'] as const;
+
+export type PostbackOutcomeCounts = Record<(typeof POSTBACK_OUTCOMES)[number], number>;
+
+/** Outcome totals for a reporting window. Null when the table cannot be read. */
+export async function dbCountPostbackOutcomes(filter: {
+  start: string | null;
+  end: string | null;
+  affiliateIds?: string[];
+}): Promise<PostbackOutcomeCounts | null> {
+  try {
+    if (filter.affiliateIds && filter.affiliateIds.length === 0) {
+      return { success: 0, failed: 0, skipped: 0, duplicate: 0 };
+    }
+    const counts = await Promise.all(
+      POSTBACK_OUTCOMES.map(async (outcome) => {
+        let query = client()
+          .from('postback_logs')
+          .select('id', { count: 'exact', head: true })
+          .is('deleted_at', null)
+          .eq('outcome', outcome);
+        if (filter.start) query = query.gte('created_at', filter.start);
+        if (filter.end) query = query.lt('created_at', filter.end);
+        if (filter.affiliateIds?.length) query = query.in('affiliate_id', filter.affiliateIds);
+        const { count, error } = await query;
+        if (error) throw new Error(error.message);
+        return count ?? 0;
+      }),
+    );
+    return { success: counts[0] ?? 0, failed: counts[1] ?? 0, skipped: counts[2] ?? 0, duplicate: counts[3] ?? 0 };
+  } catch {
+    return null;
+  }
+}

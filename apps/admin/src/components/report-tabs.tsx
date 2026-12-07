@@ -5,8 +5,15 @@ import ui from '@/app/clear-ui.module.css';
 import styles from '@/app/reports/reports.module.css';
 
 /** Report tabs; panels stay mounted (hidden) so their content is server-rendered once. */
-export function ReportTabs({ tabs }: { tabs: Array<{ id: string; label: string; sub?: string; content: ReactNode }> }) {
-  const [active, setActive] = useState(tabs[0]?.id);
+export function ReportTabs({
+  tabs,
+  initial,
+}: {
+  tabs: Array<{ id: string; label: string; sub?: string; content: ReactNode }>;
+  /** Tab id from the URL, so filters keep the reader on the same report. */
+  initial?: string;
+}) {
+  const [active, setActive] = useState(tabs.some((tab) => tab.id === initial) ? initial : tabs[0]?.id);
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   function onKey(event: React.KeyboardEvent, index: number) {
     const delta = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
