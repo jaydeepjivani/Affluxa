@@ -23,6 +23,9 @@ type Params = {
   to?: string;
   page?: string;
   pageSize?: string;
+  campaign_id?: string;
+  affiliate_id?: string;
+  destination_id?: string;
 };
 type SearchParams = Promise<Params>;
 type Catalog = ReturnType<typeof listMetricCatalog>['value'];
@@ -43,6 +46,7 @@ const EMPTY_PERFORMANCE: Performance = {
     totals: emptyMetrics(),
     groups: [],
     truncated: false,
+    filters: { campaigns: [], affiliates: [], rotators: [] },
   },
 };
 
@@ -90,6 +94,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
       to: params.to,
       breakdown: params.breakdown,
       subid: params.sub,
+      campaignId: params.campaign_id,
+      affiliateId: params.affiliate_id,
+      destinationId: params.destination_id,
     }),
   ]);
 
@@ -136,7 +143,7 @@ export function ReportsScreen({
   const periodLabel = PERIODS.find((p) => p.value === active)?.label ?? 'Today';
   const exportHref = (type: string) => `/api/analytics/export?report_type=${type}${params.period ? `&period=${encodeURIComponent(params.period)}` : ''}`;
   const periodHref = (period: string) =>
-    buildTableHref('/reports', { tab: params.tab, breakdown: params.breakdown, sub: params.sub, q: params.q, from: params.from, to: params.to, pageSize: params.pageSize }, { period });
+    buildTableHref('/reports', { tab: params.tab, breakdown: params.breakdown, sub: params.sub, q: params.q, from: params.from, to: params.to, pageSize: params.pageSize, campaign_id: params.campaign_id, affiliate_id: params.affiliate_id, destination_id: params.destination_id }, { period });
 
   const trackingPanel = !tracking.ok ? (
     <div className={ui.errorBox} role="alert">

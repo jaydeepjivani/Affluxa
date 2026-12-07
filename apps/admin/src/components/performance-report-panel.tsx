@@ -25,6 +25,9 @@ type Params = {
   to?: string;
   page?: string;
   pageSize?: string;
+  campaign_id?: string;
+  affiliate_id?: string;
+  destination_id?: string;
 };
 
 type ReportResult = { ok: true; value: PerformanceReport } | { ok: false; error: string };
@@ -76,11 +79,15 @@ export function PerformancePanel({
     from: params.from,
     to: params.to,
     pageSize: params.pageSize,
+    campaign_id: params.campaign_id,
+    affiliate_id: params.affiliate_id,
+    destination_id: params.destination_id,
   };
   const { from: _from, to: _to, ...withoutRange } = query;
   void _from;
   void _to;
-  const hasFilters = Boolean(params.q?.trim() || params.from || params.to);
+  const filters = report.ok && report.value.filters ? report.value.filters : { campaigns: [], affiliates: [], rotators: [] };
+  const hasFilters = Boolean(params.q?.trim() || params.from || params.to || params.campaign_id || params.affiliate_id || params.destination_id);
   const filtered = report.ok ? filterPerformanceGroups(report.value.groups, params.q) : [];
   const totals = sumMetrics(filtered.map((group) => group.metrics));
   const page = paginateRows(filtered, { page: params.page, pageSize: params.pageSize });
@@ -144,6 +151,43 @@ export function PerformancePanel({
           <label className={styles.box}>
             <span>Search</span>
             <input type="search" name="q" defaultValue={params.q ?? ''} placeholder="Name, subid or URL" />
+          </label>
+          <label className={styles.box}>
+            <span>Campaign</span>
+            <SearchSelect name="campaign_id" defaultValue={params.campaign_id ?? ''} aria-label="Campaign">
+              <option value="">All</option>
+              {filters.campaigns.map((campaign) => (
+                <option key={campaign.id} value={campaign.id}>
+                  {campaign.label}
+                </option>
+              ))}
+            </SearchSelect>
+          </label>
+          <label className={styles.box}>
+            <span>Affiliate</span>
+            <SearchSelect name="affiliate_id" defaultValue={params.affiliate_id ?? ''} aria-label="Affiliate">
+              <option value="">All</option>
+              {filters.affiliates.map((affiliate) => (
+                <option key={affiliate.id} value={affiliate.id}>
+                  {affiliate.label}
+                </option>
+              ))}
+            </SearchSelect>
+          </label>
+          <label className={styles.box}>
+            <span>Destination</span>
+            <SearchSelect name="destination_id" defaultValue={params.destination_id ?? ''} aria-label="Destination">
+              <option value="">All</option>
+              {filters.rotators.map((rotator) => (
+                <optgroup key={rotator.id} label={rotator.label}>
+                  {rotator.destinations.map((destination) => (
+                    <option key={destination.id} value={destination.id}>
+                      {destination.label}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </SearchSelect>
           </label>
           <label className={styles.box}>
             <span>From</span>

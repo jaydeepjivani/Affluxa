@@ -150,6 +150,7 @@ describe('M08 analytics service', () => {
       status: 'active',
       timezone: 'UTC',
       notes: '',
+      short_code: '111111111',
       created_at: now,
       updated_at: now,
     });
@@ -158,6 +159,7 @@ describe('M08 analytics service', () => {
       rotator_id: 'rot-1',
       landing_page_id: 'lp-1',
       label: 'Offer A',
+      short_code: '222222222',
       weight: 1,
       daily_cap: null,
       status: 'active',
@@ -201,7 +203,7 @@ describe('M08 analytics service', () => {
       payout: 40,
       currency: 'USD',
       filter_reason: null,
-      tracking: { click_id: 'clk-1', rotator_id: 'rot-1', destination_id: 'dest-1', subid: 'fb' },
+      tracking: { click_id: 'clk-1', rotator_id: '111111111', destination_id: '222222222', subid: 'fb' },
       fields: { lp_url: 'https://offer.example/lp?utm=1' },
       metadata: {},
       source_occurred_at: now,
@@ -216,8 +218,9 @@ describe('M08 analytics service', () => {
     const report = await getPerformanceReport({ period: 'all_time', timezone: 'UTC', breakdown: 'rotator' });
     expect(report.ok).toBe(true);
     if (!report.ok) return;
-    expect(report.value.groups[0]?.label).toBe('Roof rotator');
-    expect(report.value.groups[0]?.children[0]?.label).toBe('Offer A');
+    expect(report.value.groups[0]?.label).toBe('Roof rotator (111111111)');
+    expect(report.value.groups[0]?.children[0]?.label).toBe('Offer A (222222222)');
+    expect(report.value.groups).toHaveLength(1);
     expect(report.value.totals).toMatchObject({ clicks: 1, leads: 1, accepted: 1, payout: 40 });
 
     const byUrl = await getPerformanceReport({ period: 'all_time', timezone: 'UTC', breakdown: 'lp_url' });

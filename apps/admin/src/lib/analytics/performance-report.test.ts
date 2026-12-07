@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   aggregatePerformance,
+  alignPerformanceRows,
   dateTimeLocalInZone,
   entityLabel,
   filterPerformanceGroups,
+  indexEntities,
+  rowMatchesPerformanceSelection,
   stripLandingUrl,
   type PerformanceClick,
   type PerformanceLead,
@@ -72,6 +75,43 @@ describe('performance breakdowns', () => {
     expect(solar?.metrics).toEqual({ clicks: 2, leads: 3, accepted: 2, failed: 1, rejected: 0, payout: 12.5 });
     expect(report.groups.find((group) => group.key === 'cmp-2')?.metrics.rejected).toBe(1);
     expect(report.totals).toEqual({ clicks: 2, leads: 4, accepted: 2, failed: 1, rejected: 1, payout: 12.5 });
+  });
+
+  it('folds a public-code rotator and destination into the click row', () => {
+    const indexes = {
+      campaigns: indexEntities([]),
+      affiliates: indexEntities([]),
+      rotators: indexEntities([{ id: 'rot-1', code: '111111111' }]),
+      destinations: indexEntities([{ id: 'dest-1', code: '222222222' }]),
+    };
+    const fromClick = alignPerformanceRows(
+      [click()],
+      [lead({ rotator_id: '111111111', destination_id: '222222222' })],
+      indexes,
+    );
+    const report = aggregatePerformance({ breakdown: 'rotator', names, clicks: fromClick.clicks, leads: fromClick.leads });
+    expect(report.groups).toHaveLength(1);
+    expect(report.groups[0]?.label).toBe('Roof rotator (111111111)');
+    expect(report.groups[0]?.metrics).toMatchObject({ clicks: 1, leads: 1, accepted: 1, payout: 12.5 });
+    expect(report.groups[0]?.children).toHaveLength(1);
+
+    const fromCode = alignPerformanceRows(
+      [click()],
+      [lead({ click_id: null, rotator_id: '111111111', destination_id: '222222222' })],
+      indexes,
+    );
+    const coded = aggregatePerformance({ breakdown: 'rotator', names, clicks: fromCode.clicks, leads: fromCode.leads });
+    expect(coded.groups).toHaveLength(1);
+    expect(coded.groups[0]?.metrics).toMatchObject({ clicks: 1, leads: 1, accepted: 1 });
+    expect(coded.groups[0]?.children[0]?.key).toBe('dest-1');
+  });
+
+  it('keeps an employee on their affiliates for every breakdown', () => {
+    const allowed = new Set(['aff-1']);
+    expect(rowMatchesPerformanceSelection(lead(), { allowedAffiliateIds: allowed })).toBe(true);
+    expect(rowMatchesPerformanceSelection(lead({ affiliate_id: 'aff-2' }), { allowedAffiliateIds: allowed })).toBe(false);
+    expect(rowMatchesPerformanceSelection(click(), { destinationId: 'dest-1', campaignId: 'cmp-1' })).toBe(true);
+    expect(rowMatchesPerformanceSelection(click(), { destinationId: 'dest-9' })).toBe(false);
   });
 
   it('nests destination rows under the rotator and names both', () => {
