@@ -86,6 +86,48 @@ describe('reports', () => {
     expect(html).toContain(`Metric catalog (${catalog.metrics.length} definitions)`);
     expect(html).toContain('Not enabled');
     expect(screen({}, { period: 'weekly' })).toContain('report_type=finance&amp;period=weekly');
+    for (const name of ['q', 'from', 'to', 'pageSize', 'breakdown']) expect(html).toContain(`name="${name}"`);
+    expect(html).toContain('No clicks or leads in this range');
+  });
+
+  it('renders a searchable performance breakdown with destination rows', () => {
+    const html = screen(
+      {
+        performance: {
+          ok: true,
+          value: {
+            timezone: 'UTC',
+            currency: 'USD',
+            breakdown: 'rotator',
+            period_start: null,
+            period_end: null,
+            range: 'custom',
+            totals: { clicks: 4, leads: 2, accepted: 1, failed: 1, rejected: 0, payout: 40 },
+            truncated: false,
+            groups: [
+              {
+                key: 'rot-1',
+                label: 'Roof rotator',
+                metrics: { clicks: 4, leads: 2, accepted: 1, failed: 1, rejected: 0, payout: 40 },
+                children: [
+                  { key: 'dest-1', label: 'Offer A', metrics: { clicks: 3, leads: 2, accepted: 1, failed: 0, rejected: 0, payout: 40 } },
+                ],
+              },
+            ],
+          },
+        },
+      },
+      { tab: 'performance', breakdown: 'rotator', q: 'roof', from: '2026-11-01T00:00', pageSize: '10' },
+    );
+    expect(html).toContain('Roof rotator');
+    expect(html).toContain('Offer A');
+    expect(html).toContain('$40.00');
+    expect(html).toContain('From / to replaces the period above.');
+    expect(html).toContain('name="q"');
+    expect(html).toContain('value="roof"');
+    expect(html).toContain('Showing 1–1 of 1');
+    expect(html).toContain('tab=performance');
+    expect(html).toContain('breakdown=rotator');
   });
 
   it('keeps per-report errors and the empty finance state', () => {
