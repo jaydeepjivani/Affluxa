@@ -268,6 +268,85 @@ function stripQueryPart(value: string): string {
   return cut;
 }
 
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const;
+
+export type PerformanceDay = {
+  /** Calendar date in the reporting timezone, `YYYY-MM-DD`. */
+  date: string;
+  label: string;
+  metrics: PerformanceMetrics;
+};
+
+export type PerformanceMonth = {
+  label: string;
+  days: PerformanceDay[];
+  totals: PerformanceMetrics;
+  truncated: boolean;
+};
+
+/** Year and month (1–12) of `now` in `timeZone`. */
+export function calendarMonthInZone(now: Date, timeZone: string): { year: number; month: number } {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit' }).formatToParts(now);
+  const read = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+  const year = read('year');
+  const month = read('month');
+  if (!year || !month) return { year: now.getUTCFullYear(), month: now.getUTCMonth() + 1 };
+  return { year, month };
+}
+
+/** Every calendar day of the month that contains `now`, in the reporting timezone. */
+export function monthCalendar(now: Date, timeZone: string): { label: string; days: Array<{ date: string; label: string }> } {
+  const { year, month } = calendarMonthInZone(now, timeZone);
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const days = [];
+  for (let day = 1; day <= last; day += 1) {
+    const date = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    days.push({ date, label: `${day} ${MONTHS_SHORT[month - 1]}` });
+  }
+  return { label: `${MONTHS_LONG[month - 1]} ${year}`, days };
+}
+
+export function emptyMonthPerformance(now: Date, timeZone: string, truncated = false): PerformanceMonth {
+  const calendar = monthCalendar(now, timeZone);
+  return {
+    label: calendar.label,
+    days: calendar.days.map((day) => ({ ...day, metrics: emptyMetrics() })),
+    totals: emptyMetrics(),
+    truncated,
+  };
+}
+
+/** `YYYY-MM-DD` for an instant in `timeZone`. */
+export function calendarDateInZone(iso: string, timeZone: string): string {
+  return dateTimeLocalInZone(iso, timeZone).slice(0, 10);
+}
+
+/**
+ * One row per day of the current month. Clicks use created_at. Leads use occurred_at.
+ * Days with no activity stay in the list at zero.
+ */
+export function aggregatePerformanceByDate(input: {
+  clicks: readonly PerformanceClick[];
+  leads: readonly PerformanceLead[];
+  now: Date;
+  timeZone: string;
+  truncated?: boolean;
+}): PerformanceMonth {
+  const month = emptyMonthPerformance(input.now, input.timeZone, input.truncated ?? false);
+  const byDate = new Map(month.days.map((day) => [day.date, day.metrics]));
+  for (const click of input.clicks) {
+    const metrics = byDate.get(calendarDateInZone(click.created_at, input.timeZone));
+    if (metrics) metrics.clicks += 1;
+  }
+  for (const lead of input.leads) {
+    const metrics = byDate.get(calendarDateInZone(lead.occurred_at, input.timeZone));
+    if (metrics) applyLead(metrics, lead);
+  }
+  month.totals = sumMetrics(month.days.map((day) => day.metrics));
+  return month;
+}
+
 /** `YYYY-MM-DDTHH:mm` wall time in `timeZone`, the shape the from/to pickers post. */
 export function dateTimeLocalInZone(iso: string, timeZone: string): string {
   const date = new Date(iso);
