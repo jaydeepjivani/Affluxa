@@ -78,6 +78,18 @@ describe('AffiliateForm', () => {
     expect(html).toMatch(/<option value="active" selected="">/);
     expect(html).toContain('href="/affiliates"');
     expect(html).toContain('Create affiliate');
+    expect(html).toContain('name="password"');
+    expect(html).toContain('name="password_confirm"');
+    expect(html).toContain('autoComplete="new-password"');
+    expect(html).toContain('Portal password');
+  });
+
+  it('keeps the password off the edit form', () => {
+    const html = renderToStaticMarkup(
+      createElement(AffiliateForm, { action: noop, affiliate, submitLabel: 'Save changes' }),
+    );
+    expect(html).not.toContain('name="password"');
+    expect(html).not.toContain('Portal password');
   });
 });
 

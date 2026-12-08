@@ -68,6 +68,14 @@ export type AffiliateInviteValidation =
   | { ok: true; value: AffiliateInviteInput }
   | { ok: false; error: string };
 
+/** Portal passwords match the affiliate profile change rules. */
+export const AFFILIATE_PASSWORD_MIN = 10;
+export const AFFILIATE_PASSWORD_MAX = 128;
+
+export type AffiliatePasswordValidation =
+  | { ok: true; password: string }
+  | { ok: false; error: string };
+
 function normalizeOptionalText(value: unknown): string | null {
   if (value == null) return null;
   const trimmed = String(value).trim();
@@ -126,6 +134,35 @@ export function validateAffiliateWrite(input: unknown): AffiliateValidation {
       internal_notes,
     },
   };
+}
+
+export function validateAffiliateLoginPassword(
+  password: unknown,
+  confirm: unknown,
+): AffiliatePasswordValidation {
+  const value = typeof password === 'string' ? password : '';
+  const again = typeof confirm === 'string' ? confirm : '';
+  if (!value) return { ok: false, error: 'password is required.' };
+  if (value.length < AFFILIATE_PASSWORD_MIN) {
+    return { ok: false, error: `password must be at least ${AFFILIATE_PASSWORD_MIN} characters.` };
+  }
+  if (value.length > AFFILIATE_PASSWORD_MAX) {
+    return { ok: false, error: `password must be at most ${AFFILIATE_PASSWORD_MAX} characters.` };
+  }
+  if (value !== again) return { ok: false, error: 'Passwords do not match.' };
+  return { ok: true, password: value };
+}
+
+/**
+ * A blank password and confirmation means "do not create a portal login".
+ * Either field filled must be a valid matching password.
+ */
+export function readOptionalAffiliatePassword(input: unknown): AffiliatePasswordValidation | { ok: true; password: null } {
+  const data = input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
+  const password = typeof data.password === 'string' ? data.password : '';
+  const confirm = typeof data.password_confirm === 'string' ? data.password_confirm : '';
+  if (!password && !confirm) return { ok: true, password: null };
+  return validateAffiliateLoginPassword(password, confirm);
 }
 
 export function validateAffiliateInvite(input: unknown): AffiliateInviteValidation {

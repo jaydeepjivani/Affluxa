@@ -113,7 +113,18 @@ export function AffiliateForm({
         </label>
         <label className={styles.field} htmlFor="aff-company_email">
           Company email
-          <input {...bind('company_email')} type="email" className={styles.input} placeholder={editing ? undefined : 'ops@company.com'} />
+          <input
+            {...bind('company_email')}
+            type="email"
+            className={styles.input}
+            placeholder={editing ? undefined : 'ops@company.com'}
+            aria-describedby={editing ? undefined : 'aff-email-hint'}
+          />
+          {editing ? null : (
+            <span id="aff-email-hint" className={styles.fieldHint}>
+              This is the portal sign-in email when you set a password.
+            </span>
+          )}
         </label>
         <label className={styles.field} htmlFor="aff-primary_contact_name">
           Primary contact
@@ -168,6 +179,36 @@ export function AffiliateForm({
             <span className={styles.fieldHint}>Employee DBA. That person sees only these partners.</span>
           </label>
         ) : null}
+        {editing ? null : (
+          <>
+            <label className={styles.field} htmlFor="aff-password">
+              Portal password
+              <input
+                id="aff-password"
+                name="password"
+                type="password"
+                autoComplete="new-password"
+                className={styles.input}
+                placeholder="At least 10 characters"
+                aria-describedby="aff-password-hint"
+              />
+              <span id="aff-password-hint" className={styles.fieldHint}>
+                Optional. 10–128 characters. Signs in with the company email.
+              </span>
+            </label>
+            <label className={styles.field} htmlFor="aff-password_confirm">
+              Confirm password
+              <input
+                id="aff-password_confirm"
+                name="password_confirm"
+                type="password"
+                autoComplete="new-password"
+                className={styles.input}
+                placeholder="Repeat the password"
+              />
+            </label>
+          </>
+        )}
         <label className={`${styles.field} ${styles.span2}`} htmlFor="aff-internal_notes">
           <span className={styles.fieldLabel}>
             Internal notes (admin only)

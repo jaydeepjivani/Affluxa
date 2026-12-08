@@ -6,6 +6,8 @@ Authorized admins (`affiliates.manage`) can:
 - Activate / suspend / deactivate companies (suspend/deactivate locks linked affiliate profiles; activate does not blanket-reactivate users)
 - Maintain **admin-only** internal notes (`affiliate_admin_notes`)
 - Invite portal users via Supabase Auth Admin API (service role, server-only)
+- Assign a portal password while creating the company (company email + password, 10–128 characters). The login is confirmed in Supabase Auth and is not stored in the audit log
+- Set a portal user's password from the affiliate page (`affiliate.password_set`)
 - Trigger password reset emails for affiliate users
 
 ## Authorization

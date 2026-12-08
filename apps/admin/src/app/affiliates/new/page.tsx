@@ -13,8 +13,8 @@ type SearchParams = Promise<{ error?: string }>;
 
 const NEXT_STEPS = [
   {
-    title: 'Invite portal users',
-    detail: 'From the affiliate page. Users get the affiliate role and see only their own aggregates.',
+    title: 'Open the portal login',
+    detail: 'A password on this form creates a sign-in with the company email. Extra users can still be invited from the affiliate page.',
   },
   {
     title: 'Assign campaigns',
@@ -89,7 +89,9 @@ export function NewAffiliateScreen({
         </Link>
         <header className={styles.headerText}>
           <h1 className={styles.title}>New affiliate</h1>
-          <p className={styles.lede}>Create an affiliate company record. Invite portal users after creation.</p>
+          <p className={styles.lede}>
+            Create an affiliate company. Set a password to open their portal login with the company email.
+          </p>
         </header>
         {error ? (
           <div className={`${styles.banner} ${styles.bannerBad}`} role="alert">

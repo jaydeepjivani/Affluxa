@@ -2,6 +2,8 @@ import {
   sanitizeAffiliateSearch,
   validateAffiliateInvite,
   auditChangeMetadata,
+  readOptionalAffiliatePassword,
+  validateAffiliateLoginPassword,
   validateAffiliateWrite,
   type AffiliateAdminRecord,
   type AffiliateUserSummary,
@@ -326,6 +328,11 @@ export async function createAffiliate(
   if (!parsed.ok) {
     return { ok: false, error: parsed.error, status: 400 };
   }
+  const login = readOptionalAffiliatePassword(input);
+  if (!login.ok) return { ok: false, error: login.error, status: 400 };
+  if (login.password && !parsed.value.company_email) {
+    return { ok: false, error: 'company_email is required when setting a login password.', status: 400 };
+  }
 
   const scope = await resolvePartnerScope();
   let manager_id = parsed.value.manager_id;
@@ -359,6 +366,28 @@ export async function createAffiliate(
     return { ok: false, error: 'Affiliate created but notes failed to save.', status: 500 };
   }
 
+  let portalUserId: string | null = null;
+  if (login.password && parsed.value.company_email) {
+    const provisioned = await createAffiliateLogin({
+      affiliateId: data.id,
+      email: parsed.value.company_email,
+      displayName: parsed.value.primary_contact_name,
+      password: login.password,
+      isActive: parsed.value.status === 'active',
+    });
+    if (!provisioned.ok) {
+      const { error: rollbackError } = await supabase.from('affiliate_companies').delete().eq('id', data.id);
+      return rollbackError
+        ? {
+            ok: false,
+            error: `${provisioned.error} The company could not be removed automatically.`,
+            status: 500,
+          }
+        : provisioned;
+    }
+    portalUserId = provisioned.value.user_id;
+  }
+
   const auditError = await writeAudit(
     actorId,
     'affiliate.create',
@@ -373,6 +402,7 @@ export async function createAffiliate(
       external_affiliate_id: data.external_affiliate_id,
       manager_id: data.manager_id,
       internal_notes,
+      portal_user_id: portalUserId,
     }),
   );
   if (auditError) {
@@ -653,4 +683,109 @@ export async function requestAffiliatePasswordReset(
   }
 
   return { ok: true, value: { email: user.email } };
+}
+
+/**
+ * Admin-assigned portal login. The password is sent only to Supabase Auth
+ * and is never written to the audit log.
+ */
+async function createAffiliateLogin(input: {
+  affiliateId: string;
+  email: string;
+  displayName: string | null;
+  password: string;
+  isActive: boolean;
+}): Promise<ServiceResult<{ user_id: string }>> {
+  let service;
+  try {
+    service = createServiceClient();
+  } catch {
+    return {
+      ok: false,
+      error: 'SUPABASE_SERVICE_ROLE_KEY is required to set an affiliate password.',
+      status: 503,
+    };
+  }
+
+  const { data: created, error: createError } = await service.auth.admin.createUser({
+    email: input.email,
+    password: input.password,
+    email_confirm: true,
+    user_metadata: {
+      affiliate_id: input.affiliateId,
+      display_name: input.displayName,
+    },
+  });
+  if (createError || !created.user) {
+    const message = createError?.message ?? 'Could not create the login.';
+    if (/already|registered|exists/i.test(message)) {
+      return { ok: false, error: 'An account with that email already exists.', status: 400 };
+    }
+    return { ok: false, error: message, status: 400 };
+  }
+
+  const { error: profileError } = await service.from('profiles').upsert(
+    {
+      id: created.user.id,
+      role: 'affiliate',
+      affiliate_id: input.affiliateId,
+      email: input.email,
+      display_name: input.displayName,
+      is_active: input.isActive,
+    },
+    { onConflict: 'id' },
+  );
+  if (profileError) {
+    await service.auth.admin.deleteUser(created.user.id);
+    return { ok: false, error: 'The login was created but the profile could not be saved.', status: 500 };
+  }
+
+  return { ok: true, value: { user_id: created.user.id } };
+}
+
+export async function setAffiliateUserPassword(
+  affiliateId: string,
+  userId: string,
+  input: unknown,
+  actorId: string,
+): Promise<ServiceResult<{ user_id: string }>> {
+  const affiliate = await getAffiliate(affiliateId);
+  if (!affiliate.ok) return affiliate;
+
+  const user = (affiliate.value.users ?? []).find((row) => row.id === userId);
+  if (!user) return { ok: false, error: 'Affiliate user not found.', status: 404 };
+
+  const data = input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
+  const parsed = validateAffiliateLoginPassword(data.password, data.password_confirm);
+  if (!parsed.ok) return { ok: false, error: parsed.error, status: 400 };
+
+  let service;
+  try {
+    service = createServiceClient();
+  } catch {
+    return {
+      ok: false,
+      error: 'SUPABASE_SERVICE_ROLE_KEY is required to set an affiliate password.',
+      status: 503,
+    };
+  }
+
+  const { error } = await service.auth.admin.updateUserById(userId, { password: parsed.password });
+  if (error) return { ok: false, error: error.message, status: 400 };
+
+  const auditError = await writeAudit(
+    actorId,
+    'affiliate.password_set',
+    affiliateId,
+    auditChangeMetadata(null, {
+      user_id: userId,
+      email: user.email,
+      password_changed: 'yes',
+    }),
+  );
+  if (auditError) {
+    return { ok: false, error: 'Password updated but audit log failed.', status: 500 };
+  }
+
+  return { ok: true, value: { user_id: userId } };
 }
