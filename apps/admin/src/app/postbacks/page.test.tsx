@@ -87,7 +87,8 @@ describe('new postback', () => {
     for (const name of ['name', 'affiliate_id', 'campaign_id', 'url_template', 'fire_on', 'fire_on_status', 'http_method', 'status', 'secret_header_name', 'secret_value']) {
       expect(html).toContain(`name="${name}"`);
     }
-    expect(html).toContain('value="lead.sold"');
+    expect(html).toContain('value="lead.accepted"');
+    expect(html).toContain('value="sold"');
   });
 
   it('offers a UUID fallback when the campaign picker is truncated', () => {

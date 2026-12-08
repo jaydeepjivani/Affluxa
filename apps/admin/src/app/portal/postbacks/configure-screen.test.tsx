@@ -31,7 +31,8 @@ describe('PortalPostbackConfigureScreen', () => {
     for (const name of FIELDS) expect(html).toContain(`name="${name}"`);
     expect(html).not.toContain('name="id"');
     expect(html).not.toContain('name="affiliate_id"');
-    expect(html).toContain('value="lead.sold"');
+    expect(html).toContain('value="lead.accepted"');
+    expect(html).toContain('value="sold"');
     expect(html).toContain('Only campaigns you’re actively assigned to');
     expect(html).toContain('Macros · click to add');
     expect(html).toContain('Buyer rejected after review');
