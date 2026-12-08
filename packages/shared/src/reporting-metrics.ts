@@ -100,7 +100,8 @@ export const REPORTING_METRIC_CATALOG: readonly ReportingMetricDefinition[] = [
   {
     id: 'leads_filtered',
     name: 'Filtered leads',
-    formula: 'COUNT where status ∈ {filtered, rejected}',
+    formula:
+      'Report tables: COUNT of leads in scope whose status is not accepted and not sold. Affiliate dashboards: COUNT where status ∈ {filtered, rejected}.',
     source: 'leads',
     dedupe: 'Unique lead projection',
     currency_aware: false,
@@ -120,9 +121,10 @@ export const REPORTING_METRIC_CATALOG: readonly ReportingMetricDefinition[] = [
   {
     id: 'sell_rate',
     name: 'Sell rate',
-    formula: 'sold / accepted (null when accepted = 0)',
+    formula:
+      'Report tables: sold / sent, null when sent = 0, shown as a percent. Affiliate dashboards: sold / accepted, null when accepted = 0.',
     source: 'leads',
-    dedupe: 'Derived from accepted/sold counts',
+    dedupe: 'Derived from sold and sent on report tables, or sold and accepted on affiliate dashboards',
     currency_aware: false,
     timezone_aware: true,
     affiliate_visible: true,

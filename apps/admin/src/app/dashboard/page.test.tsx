@@ -111,7 +111,10 @@ describe('reports', () => {
     expect(html).toContain('Not enabled');
     expect(screen({}, { period: 'weekly' })).toContain('report_type=finance&amp;period=weekly');
     for (const name of ['q', 'from', 'to', 'pageSize', 'breakdown', 'campaign_id', 'affiliate_id', 'destination_id']) expect(html).toContain(`name="${name}"`);
-    expect(html).toContain('No clicks or leads in this range');
+    expect(html).toContain('No visits or leads in this range');
+    expect(html).toContain('Visits (clicks)');
+    expect(html).toContain('Sell rate (%)');
+    expect(html).toContain('No filtered leads in this range');
     expect(html).toContain('November 2026');
     expect(html).toContain('1 Nov');
     expect(html).toContain('30 Nov');
@@ -129,15 +132,15 @@ describe('reports', () => {
             period_start: null,
             period_end: null,
             range: 'custom',
-            totals: { clicks: 4, leads: 2, accepted: 1, failed: 1, rejected: 0, payout: 40 },
-            truncated: false,
+            totals: { clicks: 4, leads: 2, accepted: 1, filtered: 1, sold: 1, payout: 40, reasons: { region_blocked: 1 } },
+            truncated: true,
             groups: [
               {
                 key: 'rot-1',
                 label: 'Roof rotator',
-                metrics: { clicks: 4, leads: 2, accepted: 1, failed: 1, rejected: 0, payout: 40 },
+                metrics: { clicks: 4, leads: 2, accepted: 1, filtered: 1, sold: 1, payout: 40, reasons: { region_blocked: 1 } },
                 children: [
-                  { key: 'dest-1', label: 'Offer A', metrics: { clicks: 3, leads: 2, accepted: 1, failed: 0, rejected: 0, payout: 40 } },
+                  { key: 'dest-1', label: 'Offer A', metrics: { clicks: 3, leads: 2, accepted: 1, filtered: 1, sold: 1, payout: 40, reasons: { region_blocked: 1 } } },
                 ],
               },
             ],
@@ -149,6 +152,9 @@ describe('reports', () => {
     expect(html).toContain('Roof rotator');
     expect(html).toContain('Offer A');
     expect(html).toContain('$40.00');
+    expect(html).toContain('region_blocked');
+    expect(html).toContain('50.0%');
+    expect(html).toContain('This range was capped at 50,000 clicks or leads.');
     expect(html).toContain('From / to replaces the period above.');
     expect(html).toContain('name="q"');
     expect(html).toContain('value="roof"');

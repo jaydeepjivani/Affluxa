@@ -604,7 +604,7 @@ function toPerformanceClick(click: {
 }
 
 const PERFORMANCE_LEAD_COLUMNS =
-  'id, integration_id, external_lead_id, campaign_id, affiliate_id, status, payout, tracking, fields, source_occurred_at, accepted_at, sold_at, created_at';
+  'id, integration_id, external_lead_id, campaign_id, affiliate_id, status, payout, filter_reason, tracking, fields, source_occurred_at, accepted_at, sold_at, created_at';
 
 async function loadPerformanceLeads(
   bounds: { start: string | null; end: string | null },
@@ -652,6 +652,7 @@ function toPerformanceLead(lead: {
   affiliate_id: string | null;
   status: string;
   payout: number | null;
+  filter_reason?: string | null;
   tracking?: {
     rotator_id?: string | null;
     destination_id?: string | null;
@@ -680,6 +681,7 @@ function toPerformanceLead(lead: {
     lp_url: typeof rawUrl === 'string' ? rawUrl : null,
     status: lead.status,
     payout: lead.payout == null || Number.isNaN(Number(lead.payout)) ? null : Number(lead.payout),
+    filter_reason: lead.filter_reason == null || !String(lead.filter_reason).trim() ? null : String(lead.filter_reason).trim(),
     occurred_at: lead.source_occurred_at ?? lead.accepted_at ?? lead.sold_at ?? lead.created_at,
   };
 }

@@ -350,10 +350,65 @@
   margin-top: -6px;
 }
 
-/* Name column keeps its own width so the Clicks hover starts after it. */
+.reasonCard {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 28px;
+  align-items: center;
+}
+
+.donut {
+  width: 168px;
+  height: 168px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+
+.donutHole {
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  background: var(--p-card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.donutHole b {
+  font-size: 22px;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.donutHole span {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--p-mute);
+}
+
+.reasonList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reasonList li {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 8px 0;
+  border-top: 1px solid var(--p-line);
+  font-size: 13px;
+}
+
+/* Name column keeps its own width so the first metric column starts after it. */
 .perfTable {
   table-layout: auto;
-  min-width: 760px;
+  min-width: 980px;
 }
 
 .perfTable tbody th[scope='row'] {
@@ -418,8 +473,13 @@
 
 @media (max-width: 760px) {
   .exports,
-  .notes {
+  .notes,
+  .reasonCard {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .donut {
+    margin-inline: auto;
   }
 
   .box,

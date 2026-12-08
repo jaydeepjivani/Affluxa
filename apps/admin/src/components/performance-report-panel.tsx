@@ -7,12 +7,15 @@ import {
   filterPerformanceGroups,
   isSubidField,
   PERFORMANCE_BREAKDOWNS,
+  reasonRows,
+  sellRate,
   SUBID_FIELDS,
   sumMetrics,
   type PerformanceBreakdown,
+  type PerformanceMetrics,
   type SubidField,
 } from '@/lib/analytics/performance-report';
-import { formatCount, formatMoney } from '@/lib/format';
+import { formatCount, formatMoney, formatRate } from '@/lib/format';
 import { paginateRows, tableHrefFactory } from '@/lib/table-query';
 import ui from '@/app/clear-ui.module.css';
 import styles from '@/app/reports/reports.module.css';
@@ -50,13 +53,18 @@ const SUBID_LABEL: Record<SubidField, string> = {
 };
 
 const COLUMNS = [
-  ['clicks', 'Clicks'],
-  ['leads', 'Leads'],
-  ['accepted', 'Accepted'],
-  ['failed', 'Failed'],
-  ['rejected', 'Rejected'],
+  ['clicks', 'Visits (clicks)'],
+  ['leads', 'Total sent'],
+  ['accepted', 'Total accepted'],
+  ['filtered', 'Filtered'],
+  ['sold', 'Total sold'],
+  ['sell_rate', 'Sell rate (%)'],
   ['payout', 'Total payout'],
 ] as const;
+
+type ColumnKey = (typeof COLUMNS)[number][0];
+
+const REASON_COLORS = ['var(--p-bad)', 'var(--p-warn)', 'var(--p-acc)', '#0f766e', '#7c3aed', '#0369a1', '#c2410c', '#be185d', '#4d7c0f', '#475569'];
 
 export function PerformancePanel({
   report,
@@ -103,28 +111,28 @@ export function PerformancePanel({
     <>
       <div className={ui.kpis}>
         <div className={ui.kpi}>
-          <span>Clicks</span>
+          <span>Visits (clicks)</span>
           <b>{formatCount(totals.clicks)}</b>
           <small>{hasFilters ? 'Matching filters' : 'In this range'}</small>
         </div>
         <div className={ui.kpi}>
-          <span>Leads</span>
+          <span>Total sent</span>
           <b>{formatCount(totals.leads)}</b>
-          <small>{formatCount(totals.accepted)} accepted</small>
+          <small>{formatCount(totals.accepted)} total accepted</small>
         </div>
         <div className={ui.kpi}>
-          <span>Failed · rejected</span>
-          <b>
-            {formatCount(totals.failed)} · {formatCount(totals.rejected)}
-          </b>
-          <small>Filtered · rejected leads</small>
+          <span>Filtered</span>
+          <b>{formatCount(totals.filtered)}</b>
+          <small>Except accepted and sold</small>
         </div>
         <div className={ui.kpi}>
-          <span>Total payout</span>
-          <b>{formatMoney(totals.payout, currency)}</b>
-          <small>Sum of lead payouts</small>
+          <span>Total sold</span>
+          <b>{formatCount(totals.sold)}</b>
+          <small>Sell rate {formatRate(sellRate(totals))}</small>
         </div>
       </div>
+
+      {report.ok ? <FilteredReasonsCard metrics={totals} truncated={report.value.truncated} /> : null}
 
       <section className={ui.card} aria-labelledby="rep-month">
         <div className={ui.cardHead}>
@@ -274,7 +282,7 @@ export function PerformancePanel({
           </div>
         ) : page.items.length === 0 ? (
           <div className={ui.empty}>
-            <b>{hasFilters ? 'No rows match these filters' : 'No clicks or leads in this range'}</b>
+            <b>{hasFilters ? 'No rows match these filters' : 'No visits or leads in this range'}</b>
             <p>
               {hasFilters
                 ? 'Try another name, or widen the from / to range.'
@@ -314,7 +322,7 @@ export function PerformancePanel({
           </>
         )}
         <p className={ui.note}>
-          Accepted includes sold leads. Failed counts filtered leads. Landing URLs omit the query string and keep a /#/ path when the link has one.
+          Total accepted includes sold leads. Filtered counts every other lead. Sell rate is sold divided by total sent. Landing URLs omit the query string and keep a /#/ path when the link has one.
           {breakdown === 'rotator' ? ' Page length counts rotators, and each destination stays on that row.' : ''}
           {report.ok && report.value.range === 'custom' ? ' From / to replaces the period above.' : ' Leave from / to empty to use the period above.'}
           {report.ok && report.value.truncated ? ' This range was capped at 50,000 clicks or leads.' : ''}
@@ -353,17 +361,89 @@ function GroupRows({
   );
 }
 
-function MetricCells({ metrics, currency }: { metrics: ReturnType<typeof sumMetrics>; currency: string }) {
+function MetricCells({ metrics, currency }: { metrics: PerformanceMetrics; currency: string }) {
   return (
     <>
-      <td className={ui.num}>{formatCount(metrics.clicks)}</td>
-      <td className={ui.num}>{formatCount(metrics.leads)}</td>
-      <td className={ui.num}>{formatCount(metrics.accepted)}</td>
-      <td className={ui.num}>{formatCount(metrics.failed)}</td>
-      <td className={ui.num}>{formatCount(metrics.rejected)}</td>
-      <td className={ui.num}>{formatMoney(metrics.payout, currency)}</td>
+      {COLUMNS.map(([key]) => (
+        <td key={key} className={ui.num}>
+          {metricCell(key, metrics, currency)}
+        </td>
+      ))}
     </>
   );
+}
+
+function metricCell(key: ColumnKey, metrics: PerformanceMetrics, currency: string): string {
+  switch (key) {
+    case 'payout':
+      return formatMoney(metrics.payout, currency);
+    case 'sell_rate':
+      return formatRate(sellRate(metrics));
+    default:
+      return formatCount(metrics[key]);
+  }
+}
+
+function FilteredReasonsCard({ metrics, truncated }: { metrics: PerformanceMetrics; truncated: boolean }) {
+  const rows = reasonRows(metrics.reasons);
+  const total = metrics.filtered;
+  const summary = rows.map((row) => `${row.reason} ${formatCount(row.count)}`).join(', ');
+  return (
+    <section className={ui.card} aria-labelledby="rep-filtered">
+      <div className={ui.cardHead}>
+        <h2 className={ui.cardTitle} id="rep-filtered">
+          Filtered leads
+        </h2>
+        <span className={ui.cardNote}>Reason recorded on each lead</span>
+      </div>
+      {total === 0 ? (
+        <div className={ui.empty}>
+          <b>No filtered leads in this range</b>
+          <p>Reasons appear when a lead is not accepted and not sold.</p>
+        </div>
+      ) : (
+        <div className={styles.reasonCard}>
+          <div
+            className={styles.donut}
+            style={{ background: donutBackground(rows, total) }}
+            role="img"
+            aria-label={summary || 'Filtered leads by reason'}
+          >
+            <div className={styles.donutHole} aria-hidden="true">
+              <b>{formatCount(total)}</b>
+              <span>Filtered</span>
+            </div>
+          </div>
+          <ul className={styles.reasonList}>
+            {rows.map((row, index) => (
+              <li key={row.reason}>
+                <span className={styles.swatch} style={{ background: REASON_COLORS[index % REASON_COLORS.length] }} aria-hidden="true" />
+                <span>{row.reason}</span>
+                <b>{formatCount(row.count)}</b>
+                <span className={ui.sub}>{formatRate(total ? row.count / total : null)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <p className={ui.note}>
+        Each lead is counted once, using the reason stored on the lead. A blank reason is shown as “No reason recorded”.
+        {truncated ? ' This range was capped at 50,000 clicks or leads.' : ''}
+      </p>
+    </section>
+  );
+}
+
+function donutBackground(rows: ReadonlyArray<{ count: number }>, total: number): string {
+  if (!total) return 'var(--p-line)';
+  let cursor = 0;
+  const stops = rows.map((row, index) => {
+    const start = cursor;
+    cursor += (row.count / total) * 100;
+    const color = REASON_COLORS[index % REASON_COLORS.length];
+    return `${color} ${start}% ${cursor}%`;
+  });
+  return `conic-gradient(${stops.join(', ')})`;
 }
 
 function quickRanges(nowIso: string, timeZone: string): Array<{ label: string; from: string }> {

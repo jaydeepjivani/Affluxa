@@ -1,7 +1,7 @@
 /**
  * Performance breakdowns for the reports screen.
- * Clicks come from rotator redirects. Leads, accepted, failed (filtered),
- * rejected and payout come from lead projections in the same range.
+ * Visits are rotator clicks. Sent, accepted, filtered, sold and payout
+ * come from lead projections in the same range.
  */
 
 import { stripLandingUrl } from '@affluxa/shared';
@@ -12,13 +12,22 @@ export const PERFORMANCE_BREAKDOWNS = ['campaign', 'affiliate', 'rotator', 'subi
 export type PerformanceBreakdown = (typeof PERFORMANCE_BREAKDOWNS)[number];
 
 export type PerformanceMetrics = {
+  /** Rotator clicks. Shown as visits. */
   clicks: number;
+  /** Every lead in the range. Shown as total sent. */
   leads: number;
+  /** Status accepted or sold. */
   accepted: number;
-  failed: number;
-  rejected: number;
+  /** Every lead that is not accepted and not sold. */
+  filtered: number;
+  /** Status sold. */
+  sold: number;
   payout: number;
+  /** filter_reason counts for leads in `filtered`. Blank reasons use NO_FILTER_REASON. */
+  reasons: Record<string, number>;
 };
+
+export const NO_FILTER_REASON = 'No reason recorded';
 
 export type PerformanceChild = {
   key: string;
@@ -61,6 +70,8 @@ export type PerformanceLead = {
   lp_url: string | null;
   status: string;
   payout: number | null;
+  /** Current reason on the lead row. Null when the database stored none. */
+  filter_reason: string | null;
   occurred_at: string;
 };
 
@@ -231,7 +242,7 @@ export function rotatorFilterOptions(
 }
 
 export function emptyMetrics(): PerformanceMetrics {
-  return { clicks: 0, leads: 0, accepted: 0, failed: 0, rejected: 0, payout: 0 };
+  return { clicks: 0, leads: 0, accepted: 0, filtered: 0, sold: 0, payout: 0, reasons: {} };
 }
 
 export function sumMetrics(rows: readonly PerformanceMetrics[]): PerformanceMetrics {
@@ -240,11 +251,28 @@ export function sumMetrics(rows: readonly PerformanceMetrics[]): PerformanceMetr
     total.clicks += row.clicks;
     total.leads += row.leads;
     total.accepted += row.accepted;
-    total.failed += row.failed;
-    total.rejected += row.rejected;
+    total.filtered += row.filtered;
+    total.sold += row.sold;
     total.payout = roundMoney(total.payout + row.payout);
+    for (const [reason, count] of Object.entries(row.reasons ?? {})) {
+      if (!count) continue;
+      total.reasons[reason] = (total.reasons[reason] ?? 0) + count;
+    }
   }
   return total;
+}
+
+/** Sold divided by total sent. Null when nothing was sent. */
+export function sellRate(metrics: Pick<PerformanceMetrics, 'sold' | 'leads'>): number | null {
+  if (metrics.leads <= 0) return null;
+  return metrics.sold / metrics.leads;
+}
+
+export function reasonRows(reasons: Readonly<Record<string, number>> | null | undefined): Array<{ reason: string; count: number }> {
+  return Object.entries(reasons ?? {})
+    .filter(([, count]) => count > 0)
+    .map(([reason, count]) => ({ reason, count }))
+    .sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason));
 }
 
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
@@ -491,9 +519,14 @@ function place(
 
 function applyLead(metrics: PerformanceMetrics, lead: PerformanceLead): void {
   metrics.leads += 1;
-  if (lead.status === 'accepted' || lead.status === 'sold') metrics.accepted += 1;
-  else if (lead.status === 'rejected') metrics.rejected += 1;
-  else if (lead.status === 'filtered' || lead.status === 'failed') metrics.failed += 1;
+  if (lead.status === 'accepted' || lead.status === 'sold') {
+    metrics.accepted += 1;
+    if (lead.status === 'sold') metrics.sold += 1;
+  } else {
+    metrics.filtered += 1;
+    const reason = lead.filter_reason?.trim() || NO_FILTER_REASON;
+    metrics.reasons[reason] = (metrics.reasons[reason] ?? 0) + 1;
+  }
   if (lead.payout != null && Number.isFinite(lead.payout)) metrics.payout = roundMoney(metrics.payout + lead.payout);
 }
 
