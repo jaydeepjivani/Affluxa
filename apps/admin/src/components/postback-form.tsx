@@ -44,8 +44,8 @@ export function PostbackForm({
   const [campaignId, setCampaignId] = useState('');
   const [campaignOther, setCampaignOther] = useState(false);
   const [template, setTemplate] = useState('');
-  const [fireOn, setFireOn] = useState<string[]>(['lead.sold']);
-  const [fireOnStatus, setFireOnStatus] = useState<string[]>([]);
+  const [fireOn, setFireOn] = useState<string[]>(['lead.accepted']);
+  const [fireOnStatus, setFireOnStatus] = useState<string[]>(['sold']);
   const [method, setMethod] = useState('GET');
   const [status, setStatus] = useState('active');
   const [secretHeader, setSecretHeader] = useState('');
@@ -359,7 +359,7 @@ export function PostbackForm({
             <h2 className={ui.cardTitle} id="pb-preview">
               Preview
             </h2>
-            <span className={ui.cardNote}>lead.sold · sample values</span>
+            <span className={ui.cardNote}>lead.accepted · sold · sample values</span>
           </div>
           {preview ? (
             <>
