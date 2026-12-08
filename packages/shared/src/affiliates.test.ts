@@ -3,7 +3,9 @@ import {
   managerOptionLabel,
   sanitizeAffiliateSearch,
   toAffiliateSafeCompany,
+  readOptionalAffiliatePassword,
   validateAffiliateInvite,
+  validateAffiliateLoginPassword,
   validateAffiliateWrite,
 } from './affiliates';
 
@@ -38,6 +40,23 @@ describe('affiliate validation', () => {
   it('validates invite emails', () => {
     expect(validateAffiliateInvite({ email: 'user@example.com' }).ok).toBe(true);
     expect(validateAffiliateInvite({ email: 'bad' }).ok).toBe(false);
+  });
+
+  it('accepts a matching portal password and rejects short or mismatched ones', () => {
+    const ok = validateAffiliateLoginPassword('portal-pass-1', 'portal-pass-1');
+    expect(ok).toEqual({ ok: true, password: 'portal-pass-1' });
+    expect(validateAffiliateLoginPassword('short', 'short').ok).toBe(false);
+    expect(validateAffiliateLoginPassword('portal-pass-1', 'portal-pass-2').ok).toBe(false);
+    expect(validateAffiliateLoginPassword('', '').ok).toBe(false);
+  });
+
+  it('treats a blank password as no portal login', () => {
+    expect(readOptionalAffiliatePassword({ password: '', password_confirm: '' })).toEqual({ ok: true, password: null });
+    const blank = readOptionalAffiliatePassword({});
+    expect(blank.ok && blank.password).toBeNull();
+    const set = readOptionalAffiliatePassword({ password: 'portal-pass-1', password_confirm: 'portal-pass-1' });
+    expect(set).toEqual({ ok: true, password: 'portal-pass-1' });
+    expect(readOptionalAffiliatePassword({ password: 'portal-pass-1', password_confirm: '' }).ok).toBe(false);
   });
 
   it('strips internal notes from affiliate-safe projection', () => {

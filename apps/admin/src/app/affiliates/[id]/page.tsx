@@ -21,6 +21,7 @@ import styles from '../../clear-ui.module.css';
 import {
   inviteAffiliateAction,
   resetAffiliatePasswordAction,
+  setAffiliatePasswordAction,
   setAffiliateStatusAction,
   updateAffiliateAction,
 } from '../actions';
@@ -32,6 +33,7 @@ type PageProps = {
     saved?: string;
     invited?: string;
     reset?: string;
+    password?: string;
   }>;
 };
 
@@ -162,7 +164,9 @@ export function AffiliateDetailScreen({
         ? { tone: 'ok' as const, title: 'Invitation sent.', text: 'The user receives an email to set up portal access.' }
         : query.reset
           ? { tone: 'ok' as const, title: 'Password reset email requested.', text: 'The user receives a reset link by email.' }
-          : null;
+          : query.password
+            ? { tone: 'ok' as const, title: 'Password updated.', text: 'The affiliate can sign in with the new password.' }
+            : null;
 
   return (
     <ClearAdminShell
@@ -318,6 +322,65 @@ export function AffiliateDetailScreen({
                     </li>
                   ))}
                 </ul>
+              )}
+            </section>
+
+            <section className={styles.card} aria-labelledby="aff-password-title" id="password">
+              <h2 className={styles.cardTitle} id="aff-password-title">
+                Change password
+              </h2>
+              {users.length === 0 ? (
+                <p className={styles.note}>
+                  No portal login yet. Set a password when you create the affiliate, or invite a user and then set a password here.
+                </p>
+              ) : (
+                <>
+                  <form action={setAffiliatePasswordAction} className={styles.inviteForm}>
+                    <input type="hidden" name="id" value={affiliate.id} />
+                    <label className={styles.field} htmlFor="aff-pw-user">
+                      Portal user
+                      <select id="aff-pw-user" name="user_id" className={styles.input} required defaultValue={users[0]?.id}>
+                        {users.map((portalUser) => (
+                          <option key={portalUser.id} value={portalUser.id}>
+                            {portalUser.email ?? portalUser.display_name ?? portalUser.id}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className={styles.field} htmlFor="aff-pw-password">
+                      New password
+                      <input
+                        id="aff-pw-password"
+                        name="password"
+                        type="password"
+                        autoComplete="new-password"
+                        className={styles.input}
+                        required
+                        minLength={10}
+                        maxLength={128}
+                        placeholder="At least 10 characters"
+                      />
+                    </label>
+                    <label className={styles.field} htmlFor="aff-pw-confirm">
+                      Confirm password
+                      <input
+                        id="aff-pw-confirm"
+                        name="password_confirm"
+                        type="password"
+                        autoComplete="new-password"
+                        className={styles.input}
+                        required
+                        minLength={10}
+                        maxLength={128}
+                        placeholder="Repeat the password"
+                      />
+                    </label>
+                    <button type="submit" className={styles.btnInk}>
+                      Update password
+                    </button>
+                  </form>
+                  <p className={styles.note}>Use 10–128 characters. This replaces the portal password directly. No email is sent.</p>
+                </>
               )}
             </section>
 

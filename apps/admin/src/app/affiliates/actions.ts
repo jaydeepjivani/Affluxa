@@ -7,6 +7,7 @@ import {
   inviteAffiliateUser,
   requestAffiliatePasswordReset,
   setAffiliateStatus,
+  setAffiliateUserPassword,
   updateAffiliate,
 } from '@/lib/affiliates/affiliate-service';
 
@@ -27,6 +28,8 @@ export async function createAffiliateAction(formData: FormData) {
     external_affiliate_id: formString(formData, 'external_affiliate_id') || null,
     manager_id: formString(formData, 'manager_id') || null,
     internal_notes: formString(formData, 'internal_notes'),
+    password: formString(formData, 'password'),
+    password_confirm: formString(formData, 'password_confirm'),
   };
   const result = await createAffiliate(payload, profile.id);
   if (!result.ok) {
@@ -82,6 +85,24 @@ export async function inviteAffiliateAction(formData: FormData) {
     redirect(`/affiliates/${id}?error=${encodeURIComponent(result.error)}`);
   }
   redirect(`/affiliates/${id}?invited=1`);
+}
+
+export async function setAffiliatePasswordAction(formData: FormData) {
+  const profile = await requirePermission('affiliates.manage');
+  const id = formString(formData, 'id');
+  const result = await setAffiliateUserPassword(
+    id,
+    formString(formData, 'user_id'),
+    {
+      password: formString(formData, 'password'),
+      password_confirm: formString(formData, 'password_confirm'),
+    },
+    profile.id,
+  );
+  if (!result.ok) {
+    redirect(`/affiliates/${id}?error=${encodeURIComponent(result.error)}`);
+  }
+  redirect(`/affiliates/${id}?password=1`);
 }
 
 export async function resetAffiliatePasswordAction(formData: FormData) {

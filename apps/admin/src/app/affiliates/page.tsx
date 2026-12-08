@@ -250,8 +250,8 @@ export function AffiliatesListScreen({
           )}
         </section>
         <p className={styles.note}>
-          Suspend or deactivate locks linked portal users. Every create, update, status change, invite and password reset is
-          written to the audit log.
+          Suspend or deactivate locks linked portal users. Every create, update, status change, invite, password change and
+          password reset is written to the audit log.
         </p>
       </div>
     </ClearAdminShell>
