@@ -97,6 +97,139 @@ export function entityLabel(name: string, code: string | null | undefined): stri
   return label || publicCode;
 }
 
+/** Internal ids plus the public code each one is known by. */
+export type EntityIndex = {
+  ids: Set<string>;
+  codes: Map<string, string>;
+};
+
+export function indexEntities(rows: readonly { id: string; code?: string | null }[]): EntityIndex {
+  const ids = new Set<string>();
+  const codes = new Map<string, string>();
+  for (const row of rows) {
+    const id = row.id.trim();
+    if (!id) continue;
+    ids.add(id);
+    const code = (row.code ?? '').trim();
+    if (PUBLIC_CODE.test(code) && !codes.has(code)) codes.set(code, id);
+  }
+  return { ids, codes };
+}
+
+/** Turn a public code into the internal id when the catalog knows that code. */
+export function resolveEntityId(raw: string | null | undefined, index?: EntityIndex): string | null {
+  const value = raw?.trim() ?? '';
+  if (!value) return null;
+  if (!index) return value;
+  if (index.ids.has(value)) return value;
+  return index.codes.get(value) ?? value;
+}
+
+/** Ids plus their public codes, so a lead stored with the code still matches the record. */
+export function entityLookupKeys(ids: readonly string[], index: EntityIndex): string[] {
+  const keys = new Set<string>();
+  for (const id of ids) {
+    const raw = id.trim();
+    if (!raw) continue;
+    keys.add(raw);
+    const resolved = resolveEntityId(raw, index);
+    if (resolved) keys.add(resolved);
+    for (const [code, codeId] of index.codes) {
+      if (codeId === raw || codeId === resolved) keys.add(code);
+    }
+  }
+  return [...keys];
+}
+
+export type PerformanceIndexes = {
+  campaigns: EntityIndex;
+  affiliates: EntityIndex;
+  rotators: EntityIndex;
+  destinations: EntityIndex;
+};
+
+/**
+ * Clicks keep the internal rotator and destination ids. Leads often come back with the
+ * 9-digit public code in tracking, so map that code (or the matching click) onto the same id.
+ */
+export function alignPerformanceRows(
+  clicks: readonly PerformanceClick[],
+  leads: readonly PerformanceLead[],
+  indexes: PerformanceIndexes,
+): { clicks: PerformanceClick[]; leads: PerformanceLead[] } {
+  const alignedClicks = clicks.map((click) => ({
+    ...click,
+    campaign_id: resolveEntityId(click.campaign_id, indexes.campaigns),
+    affiliate_id: resolveEntityId(click.affiliate_id, indexes.affiliates),
+    rotator_id: resolveEntityId(click.rotator_id, indexes.rotators),
+    destination_id: resolveEntityId(click.destination_id, indexes.destinations),
+  }));
+  const byClick = new Map(alignedClicks.map((click) => [click.click_id, click]));
+  const alignedLeads = leads.map((lead) => {
+    const click = lead.click_id ? byClick.get(lead.click_id) : undefined;
+    return {
+      ...lead,
+      campaign_id: resolveEntityId(lead.campaign_id ?? click?.campaign_id ?? null, indexes.campaigns),
+      affiliate_id: resolveEntityId(lead.affiliate_id ?? click?.affiliate_id ?? null, indexes.affiliates),
+      rotator_id: click?.rotator_id ? click.rotator_id : resolveEntityId(lead.rotator_id, indexes.rotators),
+      destination_id: click?.destination_id ? click.destination_id : resolveEntityId(lead.destination_id, indexes.destinations),
+      subid1: lead.subid1 ?? click?.subid1 ?? null,
+      subid2: lead.subid2 ?? click?.subid2 ?? null,
+      subid3: lead.subid3 ?? click?.subid3 ?? null,
+    };
+  });
+  return { clicks: alignedClicks, leads: alignedLeads };
+}
+
+export type PerformanceSelection = {
+  campaignId?: string | null;
+  affiliateId?: string | null;
+  destinationId?: string | null;
+  /** When set, rows for any other affiliate are left out (an employee's assigned partners). */
+  allowedAffiliateIds?: ReadonlySet<string> | null;
+};
+
+export function rowMatchesPerformanceSelection(
+  row: { campaign_id: string | null; affiliate_id: string | null; destination_id: string | null },
+  selection: PerformanceSelection,
+): boolean {
+  const campaignId = selection.campaignId?.trim() || '';
+  const affiliateId = selection.affiliateId?.trim() || '';
+  const destinationId = selection.destinationId?.trim() || '';
+  if (selection.allowedAffiliateIds && (!row.affiliate_id || !selection.allowedAffiliateIds.has(row.affiliate_id))) return false;
+  if (campaignId && row.campaign_id !== campaignId) return false;
+  if (affiliateId && row.affiliate_id !== affiliateId) return false;
+  if (destinationId && row.destination_id !== destinationId) return false;
+  return true;
+}
+
+export type PerformanceFilterOptions = {
+  campaigns: Array<{ id: string; label: string }>;
+  affiliates: Array<{ id: string; label: string }>;
+  rotators: Array<{ id: string; label: string; destinations: Array<{ id: string; label: string }> }>;
+};
+
+export function rotatorFilterOptions(
+  rotators: readonly { id: string; label: string }[],
+  destinations: readonly { id: string; label: string; rotatorId: string | null }[],
+): PerformanceFilterOptions['rotators'] {
+  const byRotator = new Map<string, Array<{ id: string; label: string }>>();
+  for (const destination of destinations) {
+    if (!destination.rotatorId) continue;
+    const list = byRotator.get(destination.rotatorId) ?? [];
+    list.push({ id: destination.id, label: destination.label });
+    byRotator.set(destination.rotatorId, list);
+  }
+  return rotators
+    .map((rotator) => ({
+      id: rotator.id,
+      label: rotator.label,
+      destinations: (byRotator.get(rotator.id) ?? []).sort((a, b) => a.label.localeCompare(b.label)),
+    }))
+    .filter((rotator) => rotator.destinations.length > 0)
+    .sort((a, b) => a.label.localeCompare(b.label));
+}
+
 export function emptyMetrics(): PerformanceMetrics {
   return { clicks: 0, leads: 0, accepted: 0, failed: 0, rejected: 0, payout: 0 };
 }
@@ -112,6 +245,85 @@ export function sumMetrics(rows: readonly PerformanceMetrics[]): PerformanceMetr
     total.payout = roundMoney(total.payout + row.payout);
   }
   return total;
+}
+
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const;
+
+export type PerformanceDay = {
+  /** Calendar date in the reporting timezone, `YYYY-MM-DD`. */
+  date: string;
+  label: string;
+  metrics: PerformanceMetrics;
+};
+
+export type PerformanceMonth = {
+  label: string;
+  days: PerformanceDay[];
+  totals: PerformanceMetrics;
+  truncated: boolean;
+};
+
+/** Year and month (1–12) of `now` in `timeZone`. */
+export function calendarMonthInZone(now: Date, timeZone: string): { year: number; month: number } {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit' }).formatToParts(now);
+  const read = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+  const year = read('year');
+  const month = read('month');
+  if (!year || !month) return { year: now.getUTCFullYear(), month: now.getUTCMonth() + 1 };
+  return { year, month };
+}
+
+/** Every calendar day of the month that contains `now`, in the reporting timezone. */
+export function monthCalendar(now: Date, timeZone: string): { label: string; days: Array<{ date: string; label: string }> } {
+  const { year, month } = calendarMonthInZone(now, timeZone);
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const days = [];
+  for (let day = 1; day <= last; day += 1) {
+    const date = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    days.push({ date, label: `${day} ${MONTHS_SHORT[month - 1]}` });
+  }
+  return { label: `${MONTHS_LONG[month - 1]} ${year}`, days };
+}
+
+export function emptyMonthPerformance(now: Date, timeZone: string, truncated = false): PerformanceMonth {
+  const calendar = monthCalendar(now, timeZone);
+  return {
+    label: calendar.label,
+    days: calendar.days.map((day) => ({ ...day, metrics: emptyMetrics() })),
+    totals: emptyMetrics(),
+    truncated,
+  };
+}
+
+/** `YYYY-MM-DD` for an instant in `timeZone`. */
+export function calendarDateInZone(iso: string, timeZone: string): string {
+  return dateTimeLocalInZone(iso, timeZone).slice(0, 10);
+}
+
+/**
+ * One row per day of the current month. Clicks use created_at. Leads use occurred_at.
+ * Days with no activity stay in the list at zero.
+ */
+export function aggregatePerformanceByDate(input: {
+  clicks: readonly PerformanceClick[];
+  leads: readonly PerformanceLead[];
+  now: Date;
+  timeZone: string;
+  truncated?: boolean;
+}): PerformanceMonth {
+  const month = emptyMonthPerformance(input.now, input.timeZone, input.truncated ?? false);
+  const byDate = new Map(month.days.map((day) => [day.date, day.metrics]));
+  for (const click of input.clicks) {
+    const metrics = byDate.get(calendarDateInZone(click.created_at, input.timeZone));
+    if (metrics) metrics.clicks += 1;
+  }
+  for (const lead of input.leads) {
+    const metrics = byDate.get(calendarDateInZone(lead.occurred_at, input.timeZone));
+    if (metrics) applyLead(metrics, lead);
+  }
+  month.totals = sumMetrics(month.days.map((day) => day.metrics));
+  return month;
 }
 
 /** `YYYY-MM-DDTHH:mm` wall time in `timeZone`, the shape the from/to pickers post. */

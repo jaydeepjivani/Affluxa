@@ -78,6 +78,17 @@ function changeEvent(name: string | undefined, value: string): ChangeEvent<HTMLS
   return { target, currentTarget: target } as ChangeEvent<HTMLSelectElement>;
 }
 
+/** Match the option label, its value, or the group heading (a rotator above its destinations). */
+export function optionMatchesQuery(option: { label: string; value: string; group?: string }, query: string): boolean {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return true;
+  return (
+    option.label.toLowerCase().includes(needle) ||
+    option.value.toLowerCase().includes(needle) ||
+    (option.group?.toLowerCase().includes(needle) ?? false)
+  );
+}
+
 function highlight(label: string, query: string): ReactNode {
   const needle = query.trim();
   if (!needle) return label;
@@ -150,10 +161,7 @@ export function SearchSelect({
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return options;
-    return options.filter(
-      (option) =>
-        option.label.toLowerCase().includes(needle) || option.value.toLowerCase().includes(needle),
-    );
+    return options.filter((option) => optionMatchesQuery(option, needle));
   }, [options, query]);
 
   const selected = options.find((option) => option.value === current);

@@ -34,18 +34,30 @@ import {
   type TrackingReportSummary,
   type WhatsAppReportSummary,
 } from '@affluxa/shared';
-import { affiliateIsHidden, resolvePartnerScope, retainAffiliateRows } from '@/lib/affiliates/partner-scope';
+import { affiliateIsHidden, resolvePartnerScope, retainAffiliateRows, type PartnerScope } from '@/lib/affiliates/partner-scope';
 import { listRuntimeLeads, getPostbackLogs } from '@/lib/leads/lead-runtime-store';
 import { dbCountPostbackOutcomes } from '@/lib/postbacks/supabase-postback-repository';
 import { zonedInputToUtcMs } from '@/lib/activity/activity-log';
 import {
   aggregatePerformance,
+  aggregatePerformanceByDate,
+  alignPerformanceRows,
+  emptyMetrics,
+  emptyMonthPerformance,
   entityLabel,
+  entityLookupKeys,
+  indexEntities,
   isPerformanceBreakdown,
   isSubidField,
+  resolveEntityId,
+  rotatorFilterOptions,
+  rowMatchesPerformanceSelection,
   type PerformanceBreakdown,
   type PerformanceClick,
+  type PerformanceFilterOptions,
   type PerformanceGroup,
+  type PerformanceMonth,
+  type PerformanceIndexes,
   type PerformanceLead,
   type PerformanceMetrics,
   type PerformanceNames,
@@ -406,6 +418,9 @@ export type PerformanceReport = {
   totals: PerformanceMetrics;
   groups: PerformanceGroup[];
   truncated: boolean;
+  filters: PerformanceFilterOptions;
+  /** Current calendar month, one row per day. Independent of the period pills and from/to. */
+  month: PerformanceMonth;
 };
 
 /**
@@ -419,6 +434,11 @@ export async function getPerformanceReport(options?: {
   to?: string | null;
   breakdown?: string | null;
   subid?: string | null;
+  campaignId?: string | null;
+  affiliateId?: string | null;
+  destinationId?: string | null;
+  /** Instant used to choose the current month. Defaults to now. */
+  now?: string | null;
 }): Promise<ServiceResult<PerformanceReport>> {
   const scope = await resolvePartnerScope();
   const portal = getAffiliatePortalStore();
@@ -426,34 +446,72 @@ export async function getPerformanceReport(options?: {
   const period = resolvePeriod(options?.period);
   const custom = customBounds(options?.from, options?.to, timezone);
   const bounds = custom ?? periodBounds(period, timezone);
-  const affiliateIds = scope.mode === 'assigned' ? scope.affiliateIds : undefined;
+  const nowDate = options?.now ? new Date(options.now) : new Date();
+  const now = Number.isNaN(nowDate.getTime()) ? new Date() : nowDate;
+  const monthBounds = periodBounds('monthly', timezone, now);
+  const catalog = await loadPerformanceCatalog(scope);
   const breakdown = isPerformanceBreakdown(options?.breakdown) ? options.breakdown : 'campaign';
   const subidField: SubidField = isSubidField(options?.subid) ? options.subid : 'subid2';
-  const [loadedClicks, loadedLeads] = await Promise.all([
-    loadPerformanceClicks(bounds, affiliateIds),
-    loadPerformanceLeads(bounds, affiliateIds),
+  const assignedIds = scope.mode === 'assigned' ? scope.affiliateIds : undefined;
+  const blank = {
+    timezone,
+    currency: portal.currency || 'USD',
+    breakdown,
+    period_start: bounds.start,
+    period_end: bounds.end,
+    range: custom ? ('custom' as const) : ('period' as const),
+    totals: emptyMetrics(),
+    groups: [] as PerformanceGroup[],
+    truncated: false,
+    filters: catalog.options,
+    month: emptyMonthPerformance(now, timezone),
+  };
+  if (assignedIds && assignedIds.length === 0) return { ok: true, value: blank };
+  const lookupIds = assignedIds ? entityLookupKeys(assignedIds, catalog.indexes.affiliates) : undefined;
+  const sameWindow = bounds.start === monthBounds.start && bounds.end === monthBounds.end;
+  const [loadedClicks, loadedLeads, loadedMonthClicks, loadedMonthLeads] = await Promise.all([
+    loadPerformanceClicks(bounds, lookupIds),
+    loadPerformanceLeads(bounds, lookupIds),
+    sameWindow ? Promise.resolve(null) : loadPerformanceClicks(monthBounds, lookupIds),
+    sameWindow ? Promise.resolve(null) : loadPerformanceLeads(monthBounds, lookupIds),
   ]);
-  const leads = attributePerformanceLeads(loadedLeads.rows, loadedClicks.rows);
-  const names = await loadPerformanceNames(loadedClicks.rows, leads);
+  const aligned = alignPerformanceRows(loadedClicks.rows, loadedLeads.rows, catalog.indexes);
+  const allowed = assignedIds
+    ? new Set(assignedIds.map((id) => resolveEntityId(id, catalog.indexes.affiliates) ?? id))
+    : null;
+  const selection = {
+    campaignId: resolveEntityId(options?.campaignId, catalog.indexes.campaigns),
+    affiliateId: resolveEntityId(options?.affiliateId, catalog.indexes.affiliates),
+    destinationId: resolveEntityId(options?.destinationId, catalog.indexes.destinations),
+    allowedAffiliateIds: allowed,
+  };
+  const clicks = aligned.clicks.filter((row) => rowMatchesPerformanceSelection(row, selection));
+  const leads = aligned.leads.filter((row) => rowMatchesPerformanceSelection(row, selection));
   const aggregated = aggregatePerformance({
     breakdown,
-    clicks: loadedClicks.rows,
+    clicks,
     leads,
-    names,
+    names: catalog.names,
     subidField,
+  });
+  const monthSourceClicks = loadedMonthClicks ?? loadedClicks;
+  const monthSourceLeads = loadedMonthLeads ?? loadedLeads;
+  const monthAligned = sameWindow ? aligned : alignPerformanceRows(monthSourceClicks.rows, monthSourceLeads.rows, catalog.indexes);
+  const month = aggregatePerformanceByDate({
+    clicks: monthAligned.clicks.filter((row) => rowMatchesPerformanceSelection(row, selection)),
+    leads: monthAligned.leads.filter((row) => rowMatchesPerformanceSelection(row, selection)),
+    now,
+    timeZone: timezone,
+    truncated: monthSourceClicks.truncated || monthSourceLeads.truncated,
   });
   return {
     ok: true,
     value: {
-      timezone,
-      currency: portal.currency || 'USD',
-      breakdown,
-      period_start: bounds.start,
-      period_end: bounds.end,
-      range: custom ? 'custom' : 'period',
+      ...blank,
       totals: aggregated.totals,
       groups: aggregated.groups,
       truncated: loadedClicks.truncated || loadedLeads.truncated,
+      month,
     },
   };
 }
@@ -589,26 +647,6 @@ async function loadPerformanceLeads(
   }
 }
 
-/** Fill a missing lead campaign or affiliate from the click already loaded for this report. */
-function attributePerformanceLeads(leads: PerformanceLead[], clicks: PerformanceClick[]): PerformanceLead[] {
-  const byClick = new Map(clicks.map((click) => [click.click_id, click]));
-  return leads.map((lead) => {
-    if (!lead.click_id) return lead;
-    const click = byClick.get(lead.click_id);
-    if (!click) return lead;
-    return {
-      ...lead,
-      campaign_id: lead.campaign_id ?? click.campaign_id,
-      affiliate_id: lead.affiliate_id ?? click.affiliate_id,
-      rotator_id: lead.rotator_id ?? click.rotator_id,
-      destination_id: lead.destination_id ?? click.destination_id,
-      subid1: lead.subid1 ?? click.subid1,
-      subid2: lead.subid2 ?? click.subid2,
-      subid3: lead.subid3 ?? click.subid3,
-    };
-  });
-}
-
 function toPerformanceLead(lead: {
   campaign_id: string | null;
   affiliate_id: string | null;
@@ -646,61 +684,142 @@ function toPerformanceLead(lead: {
   };
 }
 
-const NAME_UUID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+type CatalogEntity = { id: string; name: string; code: string | null; parentId: string | null };
 
-async function loadPerformanceNames(clicks: PerformanceClick[], leads: PerformanceLead[]): Promise<PerformanceNames> {
-  const names: PerformanceNames = {
-    campaigns: new Map(),
-    affiliates: new Map(),
-    rotators: new Map(),
-    destinations: new Map(),
-  };
-  const store = getRotatorMemoryStore();
-  for (const rotator of store.rotators.values()) names.rotators.set(rotator.id, entityLabel(rotator.name, rotator.short_code));
-  for (const destination of store.destinations.values()) names.destinations.set(destination.id, entityLabel(destination.label, destination.short_code));
-  if (!hasServiceRoleConfigured()) return names;
+type PerformanceCatalog = {
+  names: PerformanceNames;
+  indexes: PerformanceIndexes;
+  options: PerformanceFilterOptions;
+};
 
-  const ids = (values: Array<string | null>) =>
-    [...new Set(values.filter((id): id is string => !!id && NAME_UUID.test(id)))];
-  const campaignIds = ids([...clicks.map((row) => row.campaign_id), ...leads.map((row) => row.campaign_id)]);
-  const affiliateIds = ids([...clicks.map((row) => row.affiliate_id), ...leads.map((row) => row.affiliate_id)]);
-  const rotatorIds = ids([...clicks.map((row) => row.rotator_id), ...leads.map((row) => row.rotator_id)]);
-  const destinationIds = ids([...clicks.map((row) => row.destination_id), ...leads.map((row) => row.destination_id)]);
-  try {
-    const supabase = createServiceClient();
-    const [campaigns, affiliates, rotators, destinations] = await Promise.all([
-      lookupNames(supabase, 'campaigns', 'name', campaignIds),
-      lookupNames(supabase, 'affiliate_companies', 'name', affiliateIds),
-      lookupNames(supabase, 'rotators', 'name', rotatorIds),
-      lookupNames(supabase, 'rotator_destinations', 'label', destinationIds),
-    ]);
-    for (const [id, name] of campaigns) names.campaigns.set(id, name);
-    for (const [id, name] of affiliates) names.affiliates.set(id, name);
-    for (const [id, name] of rotators) names.rotators.set(id, name);
-    for (const [id, name] of destinations) names.destinations.set(id, name);
-    return names;
-  } catch {
-    return names;
-  }
+function labeled(rows: readonly CatalogEntity[]): Array<{ id: string; label: string }> {
+  return rows
+    .map((row) => ({ id: row.id, label: entityLabel(row.name, row.code) || row.id }))
+    .sort((a, b) => a.label.localeCompare(b.label));
 }
 
-async function lookupNames(
+function catalogFrom(entities: {
+  campaigns: CatalogEntity[];
+  affiliates: CatalogEntity[];
+  rotators: CatalogEntity[];
+  destinations: CatalogEntity[];
+}): PerformanceCatalog {
+  const names: PerformanceNames = {
+    campaigns: new Map(entities.campaigns.map((row) => [row.id, entityLabel(row.name, row.code)])),
+    affiliates: new Map(entities.affiliates.map((row) => [row.id, entityLabel(row.name, row.code)])),
+    rotators: new Map(entities.rotators.map((row) => [row.id, entityLabel(row.name, row.code)])),
+    destinations: new Map(entities.destinations.map((row) => [row.id, entityLabel(row.name, row.code)])),
+  };
+  const indexes: PerformanceIndexes = {
+    campaigns: indexEntities(entities.campaigns),
+    affiliates: indexEntities(entities.affiliates),
+    rotators: indexEntities(entities.rotators),
+    destinations: indexEntities(entities.destinations),
+  };
+  return {
+    names,
+    indexes,
+    options: {
+      campaigns: labeled(entities.campaigns),
+      affiliates: labeled(entities.affiliates),
+      rotators: rotatorFilterOptions(
+        labeled(entities.rotators),
+        entities.destinations.map((row) => ({
+          id: row.id,
+          label: entityLabel(row.name, row.code) || row.id,
+          rotatorId: row.parentId,
+        })),
+      ),
+    },
+  };
+}
+
+function memoryCatalogEntities(): {
+  campaigns: CatalogEntity[];
+  affiliates: CatalogEntity[];
+  rotators: CatalogEntity[];
+  destinations: CatalogEntity[];
+} {
+  const store = getRotatorMemoryStore();
+  return {
+    campaigns: [],
+    affiliates: [],
+    rotators: [...store.rotators.values()].map((rotator) => ({
+      id: rotator.id,
+      name: rotator.name,
+      code: rotator.short_code ?? null,
+      parentId: null,
+    })),
+    destinations: [...store.destinations.values()].map((destination) => ({
+      id: destination.id,
+      name: destination.label,
+      code: destination.short_code ?? null,
+      parentId: destination.rotator_id,
+    })),
+  };
+}
+
+async function fetchCatalogTable(
   supabase: ReturnType<typeof createServiceClient>,
   table: 'campaigns' | 'affiliate_companies' | 'rotators' | 'rotator_destinations',
   labelColumn: 'name' | 'label',
-  ids: string[],
-): Promise<Map<string, string>> {
-  const names = new Map<string, string>();
-  for (let index = 0; index < ids.length; index += 100) {
-    const slice = ids.slice(index, index + 100);
-    const { data, error } = await supabase.from(table).select(`id, ${labelColumn}, short_code`).in('id', slice).is('deleted_at', null);
-    if (error || !data) continue;
-    for (const row of data as Array<Record<string, unknown>>) {
-      names.set(String(row.id), entityLabel(String(row[labelColumn] ?? ''), row.short_code == null ? null : String(row.short_code)));
+  parentColumn?: 'rotator_id',
+  ids?: string[],
+): Promise<CatalogEntity[]> {
+  if (ids && ids.length === 0) return [];
+  if (ids && ids.length > 500) {
+    const rows: CatalogEntity[] = [];
+    for (let index = 0; index < ids.length; index += 500) {
+      rows.push(...(await fetchCatalogTable(supabase, table, labelColumn, parentColumn, ids.slice(index, index + 500))));
     }
+    return rows;
   }
-  return names;
+  const columns = ['id', labelColumn, 'short_code', parentColumn].filter(Boolean).join(', ');
+  const rows: CatalogEntity[] = [];
+  for (let from = 0; from < 5000; from += 1000) {
+    let query = supabase.from(table).select(columns).is('deleted_at', null).range(from, from + 999);
+    if (ids) query = query.in('id', ids.slice(0, 500));
+    const { data, error } = await query;
+    if (error || !data?.length) break;
+    for (const row of data as unknown as Array<Record<string, unknown>>) {
+      rows.push({
+        id: String(row.id),
+        name: String(row[labelColumn] ?? ''),
+        code: row.short_code == null ? null : String(row.short_code),
+        parentId: parentColumn && row[parentColumn] != null ? String(row[parentColumn]) : null,
+      });
+    }
+    if (data.length < 1000) break;
+  }
+  return rows;
+}
+
+async function loadPerformanceCatalog(scope: PartnerScope): Promise<PerformanceCatalog> {
+  const memory = memoryCatalogEntities();
+  if (!hasServiceRoleConfigured()) return catalogFrom(memory);
+  try {
+    const supabase = createServiceClient();
+    const affiliateIds = scope.mode === 'assigned' ? scope.affiliateIds : undefined;
+    const [campaigns, affiliates, rotators, destinations] = await Promise.all([
+      fetchCatalogTable(supabase, 'campaigns', 'name'),
+      fetchCatalogTable(supabase, 'affiliate_companies', 'name', undefined, affiliateIds),
+      fetchCatalogTable(supabase, 'rotators', 'name'),
+      fetchCatalogTable(supabase, 'rotator_destinations', 'label', 'rotator_id'),
+    ]);
+    const merge = (base: CatalogEntity[], extra: CatalogEntity[]) => {
+      const byId = new Map(base.map((row) => [row.id, row]));
+      for (const row of extra) byId.set(row.id, row);
+      return [...byId.values()];
+    };
+    return catalogFrom({
+      campaigns: merge(memory.campaigns, campaigns),
+      affiliates: merge(memory.affiliates, affiliates),
+      rotators: merge(memory.rotators, rotators),
+      destinations: merge(memory.destinations, destinations),
+    });
+  } catch {
+    return catalogFrom(memory);
+  }
 }
 
 export async function getWhatsAppAnalyticsReport(options?: {

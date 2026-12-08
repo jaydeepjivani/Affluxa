@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   aggregatePerformance,
+  aggregatePerformanceByDate,
+  alignPerformanceRows,
   dateTimeLocalInZone,
   entityLabel,
   filterPerformanceGroups,
+  indexEntities,
+  rowMatchesPerformanceSelection,
   stripLandingUrl,
   type PerformanceClick,
   type PerformanceLead,
@@ -74,6 +78,43 @@ describe('performance breakdowns', () => {
     expect(report.totals).toEqual({ clicks: 2, leads: 4, accepted: 2, failed: 1, rejected: 1, payout: 12.5 });
   });
 
+  it('folds a public-code rotator and destination into the click row', () => {
+    const indexes = {
+      campaigns: indexEntities([]),
+      affiliates: indexEntities([]),
+      rotators: indexEntities([{ id: 'rot-1', code: '111111111' }]),
+      destinations: indexEntities([{ id: 'dest-1', code: '222222222' }]),
+    };
+    const fromClick = alignPerformanceRows(
+      [click()],
+      [lead({ rotator_id: '111111111', destination_id: '222222222' })],
+      indexes,
+    );
+    const report = aggregatePerformance({ breakdown: 'rotator', names, clicks: fromClick.clicks, leads: fromClick.leads });
+    expect(report.groups).toHaveLength(1);
+    expect(report.groups[0]?.label).toBe('Roof rotator (111111111)');
+    expect(report.groups[0]?.metrics).toMatchObject({ clicks: 1, leads: 1, accepted: 1, payout: 12.5 });
+    expect(report.groups[0]?.children).toHaveLength(1);
+
+    const fromCode = alignPerformanceRows(
+      [click()],
+      [lead({ click_id: null, rotator_id: '111111111', destination_id: '222222222' })],
+      indexes,
+    );
+    const coded = aggregatePerformance({ breakdown: 'rotator', names, clicks: fromCode.clicks, leads: fromCode.leads });
+    expect(coded.groups).toHaveLength(1);
+    expect(coded.groups[0]?.metrics).toMatchObject({ clicks: 1, leads: 1, accepted: 1 });
+    expect(coded.groups[0]?.children[0]?.key).toBe('dest-1');
+  });
+
+  it('keeps an employee on their affiliates for every breakdown', () => {
+    const allowed = new Set(['aff-1']);
+    expect(rowMatchesPerformanceSelection(lead(), { allowedAffiliateIds: allowed })).toBe(true);
+    expect(rowMatchesPerformanceSelection(lead({ affiliate_id: 'aff-2' }), { allowedAffiliateIds: allowed })).toBe(false);
+    expect(rowMatchesPerformanceSelection(click(), { destinationId: 'dest-1', campaignId: 'cmp-1' })).toBe(true);
+    expect(rowMatchesPerformanceSelection(click(), { destinationId: 'dest-9' })).toBe(false);
+  });
+
   it('nests destination rows under the rotator and names both', () => {
     const report = aggregatePerformance({
       breakdown: 'rotator',
@@ -120,6 +161,23 @@ describe('performance breakdowns', () => {
     expect(page?.metrics.leads).toBe(2);
     expect(page?.metrics.clicks).toBe(1);
     expect(byUrl.groups.find((group) => group.label === '—')?.metrics.clicks).toBe(1);
+  });
+
+  it('lists every day of the current month and keeps a lead on its calendar day', () => {
+    const now = new Date('2026-11-20T10:00:00.000Z');
+    const month = aggregatePerformanceByDate({
+      now,
+      timeZone: 'UTC',
+      clicks: [click({ created_at: '2026-11-02T01:00:00.000Z' }), click({ click_id: 'clk-2', created_at: '2026-12-01T00:00:00.000Z' })],
+      leads: [lead({ occurred_at: '2026-11-02T18:00:00.000Z' }), lead({ status: 'filtered', payout: 0, occurred_at: '2026-11-20T00:30:00.000Z', click_id: null })],
+    });
+    expect(month.label).toBe('November 2026');
+    expect(month.days).toHaveLength(30);
+    expect(month.days[0]).toMatchObject({ date: '2026-11-01', label: '1 Nov', metrics: { clicks: 0, leads: 0 } });
+    expect(month.days[1]?.metrics).toMatchObject({ clicks: 1, leads: 1, accepted: 1, payout: 12.5 });
+    expect(month.days[19]?.metrics).toMatchObject({ clicks: 0, leads: 1, failed: 1 });
+    expect(month.days.find((day) => day.metrics.clicks === 1)?.date).toBe('2026-11-02');
+    expect(month.totals).toMatchObject({ clicks: 1, leads: 2, accepted: 1, failed: 1 });
   });
 
   it('searches group and destination names', () => {

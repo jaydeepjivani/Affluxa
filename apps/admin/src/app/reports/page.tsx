@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { buildTableHref } from '@affluxa/ui';
 import { requirePermission } from '@/lib/auth/authorize';
 import { getFinanceAnalyticsReport, getPerformanceReport, getTrackingAnalyticsReport, getWhatsAppAnalyticsReport, listMetricCatalog } from '@/lib/analytics/analytics-service';
-import { emptyMetrics } from '@/lib/analytics/performance-report';
+import { emptyMetrics, emptyMonthPerformance } from '@/lib/analytics/performance-report';
 import { loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { formatCount, formatMoney, formatRate } from '@/lib/format';
 import { statusLabel } from '@/lib/finance/finance-view';
@@ -23,6 +23,9 @@ type Params = {
   to?: string;
   page?: string;
   pageSize?: string;
+  campaign_id?: string;
+  affiliate_id?: string;
+  destination_id?: string;
 };
 type SearchParams = Promise<Params>;
 type Catalog = ReturnType<typeof listMetricCatalog>['value'];
@@ -43,6 +46,8 @@ const EMPTY_PERFORMANCE: Performance = {
     totals: emptyMetrics(),
     groups: [],
     truncated: false,
+    filters: { campaigns: [], affiliates: [], rotators: [] },
+    month: emptyMonthPerformance(new Date('2026-11-20T10:00:00.000Z'), 'UTC'),
   },
 };
 
@@ -78,6 +83,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
   const params = await searchParams;
   // Optional period (additive): without it the services use their default, as before.
   const period = params.period;
+  const nowIso = new Date().toISOString();
   const catalog = listMetricCatalog();
   const [tracking, whatsapp, finance, locale, performance] = await Promise.all([
     getTrackingAnalyticsReport(period ? { period } : {}),
@@ -90,6 +96,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
       to: params.to,
       breakdown: params.breakdown,
       subid: params.sub,
+      campaignId: params.campaign_id,
+      affiliateId: params.affiliate_id,
+      destinationId: params.destination_id,
+      now: nowIso,
     }),
   ]);
 
@@ -98,7 +108,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
       user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role, grants: profile.grants }}
       brand={locale.brand}
       timezone={locale.timezone}
-      now={new Date().toISOString()}
+      now={nowIso}
       params={params}
       catalog={catalog.value}
       tracking={tracking}
@@ -136,7 +146,7 @@ export function ReportsScreen({
   const periodLabel = PERIODS.find((p) => p.value === active)?.label ?? 'Today';
   const exportHref = (type: string) => `/api/analytics/export?report_type=${type}${params.period ? `&period=${encodeURIComponent(params.period)}` : ''}`;
   const periodHref = (period: string) =>
-    buildTableHref('/reports', { tab: params.tab, breakdown: params.breakdown, sub: params.sub, q: params.q, from: params.from, to: params.to, pageSize: params.pageSize }, { period });
+    buildTableHref('/reports', { tab: params.tab, breakdown: params.breakdown, sub: params.sub, q: params.q, from: params.from, to: params.to, pageSize: params.pageSize, campaign_id: params.campaign_id, affiliate_id: params.affiliate_id, destination_id: params.destination_id }, { period });
 
   const trackingPanel = !tracking.ok ? (
     <div className={ui.errorBox} role="alert">
