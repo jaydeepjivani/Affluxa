@@ -125,6 +125,7 @@ describe('AffiliatesTable', () => {
     expect(html).toContain('ops@northwind.example');
     expect(html).toContain('Sam Visser');
     expect(html).toContain('North Desk');
+    expect(html).toMatch(/North Desk<\/span><span[^>]*>Ada<\/span>/);
     expect(html).toContain('Suspended');
     expect(html).not.toContain('>External ID<');
     expect(html).not.toContain('>Users<');

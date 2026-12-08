@@ -14,6 +14,20 @@ const STATUS_LABEL: Record<string, string> = {
   inactive: 'Inactive',
 };
 
+/** Company (DBA) on the first line, the person’s name underneath in smaller type. */
+function ManagerLines({ dba, name }: { dba: string | null; name: string | null }) {
+  const company = dba?.trim() ?? '';
+  const person = name?.trim() ?? '';
+  if (!company && !person) return '—';
+  const showPerson = Boolean(person) && person.toLowerCase() !== company.toLowerCase();
+  return (
+    <span className={styles.nameCell}>
+      <span>{company || person}</span>
+      {showPerson ? <span className={styles.sub}>{person}</span> : null}
+    </span>
+  );
+}
+
 export function StatusPill({ status, large }: { status: string; large?: boolean }) {
   return (
     <span className={[styles.pill, large ? styles.pillLg : '', styles[`tone-${status}`] ?? styles['tone-inactive']].join(' ')}>
@@ -100,7 +114,9 @@ export function AffiliatesTable({ rows, managerSortHref }: { rows: AffiliateRow[
                     <span className={row.company_email ? '' : styles.muted}>{row.company_email ?? '—'}</span>
                   </td>
                   <td className={`${styles.colContact} ${styles.wrap}`}>{row.primary_contact_name || '—'}</td>
-                  <td className={styles.wrap}>{row.manager_dba || '—'}</td>
+                  <td className={styles.wrap}>
+                    <ManagerLines dba={row.manager_dba} name={row.manager_display_name} />
+                  </td>
                   <td>
                     <StatusPill status={row.status} />
                   </td>
@@ -129,7 +145,9 @@ export function AffiliatesTable({ rows, managerSortHref }: { rows: AffiliateRow[
               </span>
               <span className={styles.sub}>{row.company_email ?? '—'}</span>
               <span className={styles.sub}>{row.primary_contact_name || '—'}</span>
-              <span className={styles.sub}>Manager {row.manager_dba || '—'}</span>
+              <span>
+                Manager <ManagerLines dba={row.manager_dba} name={row.manager_display_name} />
+              </span>
             </Link>
           </li>
         ))}
@@ -172,7 +190,9 @@ export function AffiliatesTable({ rows, managerSortHref }: { rows: AffiliateRow[
               <dt>Contact</dt>
               <dd>{selected.primary_contact_name || '—'}</dd>
               <dt>Manager</dt>
-              <dd>{selected.manager_dba || '—'}</dd>
+              <dd>
+                <ManagerLines dba={selected.manager_dba} name={selected.manager_display_name} />
+              </dd>
               <dt>Address</dt>
               <dd>{selected.company_address || '—'}</dd>
               <dt>Created</dt>
