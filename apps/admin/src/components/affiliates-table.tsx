@@ -14,16 +14,16 @@ const STATUS_LABEL: Record<string, string> = {
   inactive: 'Inactive',
 };
 
-/** Company (DBA) on the first line, the person’s name underneath in smaller type. */
+/** Person’s name on the first line, company (DBA) underneath in smaller type. */
 function ManagerLines({ dba, name }: { dba: string | null; name: string | null }) {
   const company = dba?.trim() ?? '';
   const person = name?.trim() ?? '';
   if (!company && !person) return '—';
-  const showPerson = Boolean(person) && person.toLowerCase() !== company.toLowerCase();
+  const showCompany = Boolean(company) && company.toLowerCase() !== person.toLowerCase();
   return (
     <span className={styles.nameCell}>
-      <span>{company || person}</span>
-      {showPerson ? <span className={styles.sub}>{person}</span> : null}
+      <span>{person || company}</span>
+      {showCompany ? <span className={styles.sub}>{company}</span> : null}
     </span>
   );
 }
