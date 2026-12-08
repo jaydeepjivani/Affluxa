@@ -7,7 +7,10 @@ import {
   entityLabel,
   filterPerformanceGroups,
   indexEntities,
+  NO_FILTER_REASON,
+  reasonRows,
   rowMatchesPerformanceSelection,
+  sellRate,
   stripLandingUrl,
   type PerformanceClick,
   type PerformanceLead,
@@ -38,6 +41,7 @@ const lead = (over: Partial<PerformanceLead> = {}): PerformanceLead => ({
   lp_url: 'https://offer.example/lp?click=1&subid=fb',
   status: 'sold',
   payout: 12.5,
+  filter_reason: null,
   occurred_at: '2026-11-20T10:05:00.000Z',
   ...over,
 });
@@ -60,7 +64,7 @@ describe('performance breakdowns', () => {
     expect(dateTimeLocalInZone('2026-11-20T10:30:00.000Z', 'UTC')).toBe('2026-11-20T10:30');
   });
 
-  it('groups clicks, leads, accepted, failed, rejected and payout by campaign', () => {
+  it('groups visits, sent, accepted, filtered, sold and payout by campaign', () => {
     const report = aggregatePerformance({
       breakdown: 'campaign',
       names,
@@ -68,14 +72,33 @@ describe('performance breakdowns', () => {
       leads: [
         lead(),
         lead({ status: 'accepted', payout: null, click_id: 'clk-2' }),
-        lead({ status: 'filtered', payout: 0, click_id: null }),
+        lead({ status: 'filtered', payout: 0, click_id: null, filter_reason: 'region_blocked' }),
         lead({ status: 'rejected', payout: null, campaign_id: 'cmp-2', click_id: null }),
+        lead({ status: 'created', payout: null, campaign_id: 'cmp-2', click_id: null, filter_reason: '  ' }),
       ],
     });
     const solar = report.groups.find((group) => group.label === 'Solar NL (109284756)');
-    expect(solar?.metrics).toEqual({ clicks: 2, leads: 3, accepted: 2, failed: 1, rejected: 0, payout: 12.5 });
-    expect(report.groups.find((group) => group.key === 'cmp-2')?.metrics.rejected).toBe(1);
-    expect(report.totals).toEqual({ clicks: 2, leads: 4, accepted: 2, failed: 1, rejected: 1, payout: 12.5 });
+    expect(solar?.metrics).toEqual({
+      clicks: 2,
+      leads: 3,
+      accepted: 2,
+      filtered: 1,
+      sold: 1,
+      payout: 12.5,
+      reasons: { region_blocked: 1 },
+    });
+    expect(sellRate(solar!.metrics)).toBeCloseTo(1 / 3);
+    const other = report.groups.find((group) => group.key === 'cmp-2');
+    expect(other?.metrics.filtered).toBe(2);
+    expect(other?.metrics.sold).toBe(0);
+    expect(other?.metrics.reasons).toEqual({ [NO_FILTER_REASON]: 2 });
+    expect(report.totals).toMatchObject({ clicks: 2, leads: 5, accepted: 2, filtered: 3, sold: 1, payout: 12.5 });
+    expect(sellRate(report.totals)).toBeCloseTo(0.2);
+    expect(sellRate({ sold: 1, leads: 0 })).toBeNull();
+    expect(reasonRows(report.totals.reasons)).toEqual([
+      { reason: NO_FILTER_REASON, count: 2 },
+      { reason: 'region_blocked', count: 1 },
+    ]);
   });
 
   it('folds a public-code rotator and destination into the click row', () => {
@@ -124,7 +147,7 @@ describe('performance breakdowns', () => {
     });
     expect(report.groups).toHaveLength(1);
     expect(report.groups[0]?.label).toBe('Roof rotator (111111111)');
-    expect(report.groups[0]?.metrics).toMatchObject({ clicks: 2, leads: 2, accepted: 1, failed: 1, payout: 15.5 });
+    expect(report.groups[0]?.metrics).toMatchObject({ clicks: 2, leads: 2, accepted: 1, filtered: 1, sold: 1, payout: 15.5 });
     expect(report.groups[0]?.children.map((child) => child.label).sort()).toEqual(['Offer A (222222222)', 'dest-2']);
     expect(report.groups[0]?.children.find((child) => child.label === 'Offer A (222222222)')?.metrics.accepted).toBe(1);
   });
@@ -175,9 +198,9 @@ describe('performance breakdowns', () => {
     expect(month.days).toHaveLength(30);
     expect(month.days[0]).toMatchObject({ date: '2026-11-01', label: '1 Nov', metrics: { clicks: 0, leads: 0 } });
     expect(month.days[1]?.metrics).toMatchObject({ clicks: 1, leads: 1, accepted: 1, payout: 12.5 });
-    expect(month.days[19]?.metrics).toMatchObject({ clicks: 0, leads: 1, failed: 1 });
+    expect(month.days[19]?.metrics).toMatchObject({ clicks: 0, leads: 1, filtered: 1, sold: 0 });
     expect(month.days.find((day) => day.metrics.clicks === 1)?.date).toBe('2026-11-02');
-    expect(month.totals).toMatchObject({ clicks: 1, leads: 2, accepted: 1, failed: 1 });
+    expect(month.totals).toMatchObject({ clicks: 1, leads: 2, accepted: 1, filtered: 1, sold: 1 });
   });
 
   it('searches group and destination names', () => {

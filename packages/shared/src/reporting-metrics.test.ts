@@ -17,9 +17,11 @@ describe('M08.1 reporting metric catalog', () => {
 
   it('defines sell rate as sold/accepted with affiliate visibility', () => {
     const sell = getMetricDefinition('sell_rate');
+    expect(sell?.formula).toMatch(/sold \/ sent/i);
     expect(sell?.formula).toMatch(/sold \/ accepted/i);
     expect(sell?.affiliate_visible).toBe(true);
     expect(sell?.timezone_aware).toBe(true);
+    expect(getMetricDefinition('leads_filtered')?.formula).toMatch(/not accepted and not sold/i);
   });
 
   it('keeps rotator caps admin-only and accepted-based', () => {
