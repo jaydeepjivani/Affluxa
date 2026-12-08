@@ -115,6 +115,9 @@ describe('reports', () => {
     expect(html).toContain('Visits (clicks)');
     expect(html).toContain('Sell rate (%)');
     expect(html).toContain('No filtered leads in this range');
+    expect(html).toContain('does not match the buyer’s requirements');
+    expect(html).toContain('ping_response_condition');
+    expect(html).toContain('post_response_condition');
     expect(html).toContain('November 2026');
     expect(html).toContain('1 Nov');
     expect(html).toContain('30 Nov');

@@ -66,6 +66,11 @@ type ColumnKey = (typeof COLUMNS)[number][0];
 
 const REASON_COLORS = ['var(--p-bad)', 'var(--p-warn)', 'var(--p-acc)', '#0f766e', '#7c3aed', '#0369a1', '#c2410c', '#be185d', '#4d7c0f', '#475569'];
 
+const BUYER_MISMATCH_REASONS = [
+  "Error: ping_response_condition `key_equal_with` doesn't match!!",
+  "Error: post_response_condition `key_equal_with` doesn't match!!",
+] as const;
+
 export function PerformancePanel({
   report,
   params,
@@ -430,6 +435,16 @@ function FilteredReasonsCard({ metrics, truncated }: { metrics: PerformanceMetri
         Each lead is counted once, using the reason stored on the lead. A blank reason is shown as “No reason recorded”.
         {truncated ? ' This range was capped at 50,000 clicks or leads.' : ''}
       </p>
+      <div className={styles.reasonLegend}>
+        <p>These recorded reasons mean the lead does not match the buyer’s requirements.</p>
+        <ul>
+          {BUYER_MISMATCH_REASONS.map((reason) => (
+            <li key={reason}>
+              <code>{reason}</code>
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }
