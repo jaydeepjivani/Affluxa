@@ -221,7 +221,7 @@ export function AffiliatesListScreen({
             ) : (
               <div className={styles.empty}>
                 <b>No affiliates yet</b>
-                <p>Create an affiliate company to invite portal users.</p>
+                <p>Create an affiliate company and set a portal password.</p>
                 <Link href="/affiliates/new" className={styles.btnPrimary}>
                   + New affiliate
                 </Link>
@@ -250,8 +250,8 @@ export function AffiliatesListScreen({
           )}
         </section>
         <p className={styles.note}>
-          Suspend or deactivate locks linked portal users. Every create, update, status change, invite, password change and
-          password reset is written to the audit log.
+          Suspend or deactivate locks linked portal users. Every create, update, status change, password change and password
+          reset is written to the audit log.
         </p>
       </div>
     </ClearAdminShell>

@@ -14,7 +14,7 @@ type SearchParams = Promise<{ error?: string }>;
 const NEXT_STEPS = [
   {
     title: 'Open the portal login',
-    detail: 'A password on this form creates a sign-in with the company email. Extra users can still be invited from the affiliate page.',
+    detail: 'A password on this form creates a sign-in with the company email. You can replace that password later from the affiliate page.',
   },
   {
     title: 'Assign campaigns',
