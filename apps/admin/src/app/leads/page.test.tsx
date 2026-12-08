@@ -5,6 +5,7 @@ import type { LeadDetail } from '@affluxa/shared';
 import type { ClickAttribution } from '@/lib/leads/lead-attribution';
 import { LeadsListScreen } from './page';
 import { LeadDetailScreen } from './[id]/page';
+import { leadPrimeGap } from '@/lib/leads/lead-view';
 
 const user = { name: 'Ada Lovelace', detail: 'admin' };
 const lead: LeadDetail = {
@@ -190,5 +191,35 @@ describe('lead detail', () => {
 
   it('shows load errors', () => {
     expect(renderToStaticMarkup(createElement(LeadDetailScreen, { user, brand: 'AFFLUXA', timezone: 'UTC', result: { ok: false, error: 'Failed.' } }))).toContain('Unable to load lead');
+  });
+
+  it('shows the missing prime requirements and a way back to leads', () => {
+    const gap = leadPrimeGap({
+      id: '1ad0e37d-e4b8-4763-b2a2-defbf047bb1d',
+      external_lead_id: '4002-f070-fbd1-42bd',
+      status: 'rejected',
+      affiliate_id: null,
+      campaign_id: null,
+      tracking: { click_id: 'clk_short' },
+    });
+    const html = renderToStaticMarkup(
+      createElement(LeadDetailScreen, {
+        user,
+        brand: 'AFFLUXA',
+        timezone: 'UTC',
+        result: { ok: false, status: 422, error: 'These are the prime requirements which are missing.', gap },
+      }),
+    );
+    expect(html).toContain('These are the prime requirements which are missing');
+    expect(html).toContain('4002-f070-fbd1-42bd');
+    expect(html).toContain('1ad0e37d-e4b8-4763-b2a2-defbf047bb1d');
+    expect(html).toContain('Rejected');
+    expect(html).toContain('Partner');
+    expect(html).toContain('Campaign');
+    expect(html).toContain('Matching click');
+    expect(html).toContain('href="/leads"');
+    expect(html).toContain('Go back to leads');
+    expect(html).not.toContain('postcode');
+    expect(html).not.toContain('Unable to load lead');
   });
 });

@@ -1,13 +1,19 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   affiliateCanAccessLeads,
   roleHasPermission,
   parseLeadListFilters,
 } from '@affluxa/shared';
+import { affiliateIsHidden } from '@/lib/affiliates/partner-scope';
 import { resetRuntimeIntegrationStoreForTests } from '@/lib/integration/runtime-store';
 import { getRuntimeIntegrationStore } from '@/lib/integration/runtime-store';
 import { listLeads, getLeadDetail } from './lead-service';
 import { resetLeadRuntimeStoresForTests } from './lead-runtime-store';
+
+vi.mock('@/lib/affiliates/partner-scope', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/affiliates/partner-scope')>('@/lib/affiliates/partner-scope');
+  return { ...actual, affiliateIsHidden: vi.fn(actual.affiliateIsHidden) };
+});
 
 describe('M03 admin lead service', () => {
   it('requires leads.read and never grants affiliates', () => {
@@ -58,5 +64,52 @@ describe('M03 admin lead service', () => {
       expect(detail.value.fields.email).toBe('a@example.com');
       expect(detail.value.status_history).toEqual([]);
     }
+  });
+
+  it('returns the missing prime requirements when an employee opens an unassigned lead', async () => {
+    resetRuntimeIntegrationStoreForTests();
+    resetLeadRuntimeStoresForTests();
+    vi.mocked(affiliateIsHidden).mockResolvedValue(true);
+    const lead = {
+      id: '1ad0e37d-e4b8-4763-b2a2-defbf047bb1d',
+      integration_id: '22222222-2222-4222-8222-222222222222',
+      external_lead_id: '4002-f070-fbd1-42bd',
+      campaign_external_id: '1410',
+      affiliate_external_id: '1006',
+      campaign_id: null as string | null,
+      affiliate_id: null as string | null,
+      status: 'rejected' as const,
+      region: null,
+      country: null,
+      payout: null,
+      currency: null,
+      filter_reason: null,
+      tracking: { click_id: 'clk_short' },
+      fields: { email: 'hidden@example.com' },
+      metadata: {},
+      source_occurred_at: null,
+      accepted_at: null,
+      sold_at: null,
+      last_event_id: null,
+      last_event_occurred_at: null,
+      created_at: '2026-12-08T02:55:35.265Z',
+      updated_at: '2026-12-08T02:55:35.265Z',
+    };
+    getRuntimeIntegrationStore().leads.set(lead.id, lead);
+
+    const detail = await getLeadDetail(lead.id);
+    expect(detail.ok).toBe(false);
+    if (!detail.ok) {
+      expect(detail.status).toBe(422);
+      expect(detail.gap?.external_lead_id).toBe('4002-f070-fbd1-42bd');
+      expect(detail.gap?.missing.map((item) => item.label)).toEqual(['Partner', 'Campaign', 'Matching click']);
+      expect(JSON.stringify(detail.gap)).not.toContain('hidden@example.com');
+    }
+
+    lead.affiliate_id = '33333333-3333-4333-8333-333333333333';
+    const hidden = await getLeadDetail(lead.id);
+    expect(hidden.ok).toBe(false);
+    if (!hidden.ok) expect(hidden.status).toBe(404);
+    vi.mocked(affiliateIsHidden).mockReset();
   });
 });

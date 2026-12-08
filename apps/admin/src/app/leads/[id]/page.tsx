@@ -5,8 +5,8 @@ import { formatAffiliateDateTime, loadAdminLocale } from '@/lib/affiliates/affil
 import { requirePermission } from '@/lib/auth/authorize';
 import { EMPTY_ATTRIBUTION, loadClickAttributions, overlayStoredAttribution, type ClickAttribution } from '@/lib/leads/lead-attribution';
 import { loadRecordNames } from '@/lib/analytics/record-names';
-import { getLeadDetail, leadDynamicFieldsForUi } from '@/lib/leads/lead-service';
-import { LEAD_STATUS_TONE, leadPayoutLabel, leadPostbackAttempts, leadTimeline, regionLabel, trackingEntries, type LeadPostbackAttempt } from '@/lib/leads/lead-view';
+import { getLeadDetail, leadDynamicFieldsForUi, type LeadDetailResult } from '@/lib/leads/lead-service';
+import { LEAD_STATUS_TONE, leadPayoutLabel, leadPostbackAttempts, leadTimeline, regionLabel, trackingEntries, type LeadPostbackAttempt, type LeadPrimeGap } from '@/lib/leads/lead-view';
 import { OUTCOME_TONE, latencyLabel } from '@/lib/postbacks/postback-view';
 import { listPostbackConfigs, listPostbackLogs } from '@/lib/postbacks/postback-service';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
@@ -19,6 +19,48 @@ import styles from '../leads.module.css';
 type Params = Promise<{ id: string }>;
 
 const cap = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
+
+function MissingRequirements({ gap }: { gap: LeadPrimeGap }) {
+  return (
+    <div className={ui.page}>
+      <Link href="/leads" className={ui.back}>
+        ← Back to leads
+      </Link>
+      <header className={ui.headerText}>
+        <h1 className={ui.title}>
+          Lead <span className={ui.mono}>{gap.external_lead_id}</span>
+        </h1>
+        <p className={ui.lede}>This lead is saved. It stays closed until the items below are present.</p>
+      </header>
+      <section className={ui.card} aria-labelledby="lead-missing">
+        <div className={ui.cardHead}>
+          <h2 className={ui.cardTitle} id="lead-missing">
+            These are the prime requirements which are missing
+          </h2>
+        </div>
+        <dl className={ui.kv}>
+          <dt>CRM lead id</dt>
+          <dd className={ui.mono}>{gap.external_lead_id}</dd>
+          <dt>Affluxa lead</dt>
+          <dd className={ui.mono}>{gap.id}</dd>
+          <dt>Status</dt>
+          <dd>{cap(gap.status)}</dd>
+        </dl>
+        <ul className={styles.gapList}>
+          {gap.missing.map((item) => (
+            <li key={item.label}>
+              <b>{item.label}</b>
+              <span>{item.detail}</span>
+            </li>
+          ))}
+        </ul>
+        <Link href="/leads" className={`${ui.btnPrimary} ${styles.gapBack}`}>
+          Go back to leads
+        </Link>
+      </section>
+    </div>
+  );
+}
 
 export default async function LeadDetailPage({ params }: { params: Params }) {
   let actorId: string;
@@ -36,7 +78,7 @@ export default async function LeadDetailPage({ params }: { params: Params }) {
 
   const { id } = await params;
   const [result, locale] = await Promise.all([getLeadDetail(id, actorId), loadAdminLocale()]);
-  if (!result.ok && result.status === 404) notFound();
+  if (!result.ok && !result.gap && result.status === 404) notFound();
   const attributions = result.ok ? await loadClickAttributions([result.value.tracking.click_id]) : {};
   let attribution = result.ok ? attributionFor(result.value.tracking.click_id, attributions) : EMPTY_ATTRIBUTION;
   if (result.ok) {
@@ -84,11 +126,19 @@ export function LeadDetailScreen({
   user: { name: string; detail?: string; grants?: readonly string[] };
   brand: string;
   timezone: string;
-  result: { ok: true; value: LeadDetail } | { ok: false; error: string; status?: number };
+  result: LeadDetailResult;
   attribution?: ClickAttribution;
   postbacks?: LeadPostbackAttempt[];
 }) {
   const crumbs = [{ label: 'Traffic' }, { label: 'Leads', href: '/leads' }];
+
+  if (!result.ok && result.gap) {
+    return (
+      <ClearAdminShell brand={brand} activeHref="/leads" user={user} crumbs={[...crumbs, { label: result.gap.external_lead_id }]}>
+        <MissingRequirements gap={result.gap} />
+      </ClearAdminShell>
+    );
+  }
 
   if (!result.ok) {
     return (
