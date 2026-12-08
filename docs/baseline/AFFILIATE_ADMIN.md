@@ -7,7 +7,7 @@ Authorized admins (`affiliates.manage`) can:
 - Maintain **admin-only** internal notes (`affiliate_admin_notes`)
 - Invite portal users via Supabase Auth Admin API (service role, server-only)
 - Assign a portal password while creating the company (company email + password, 10–128 characters). The login is confirmed in Supabase Auth and is not stored in the audit log
-- Set a portal user's password from the affiliate page (`affiliate.password_set`)
+- Set or create the portal password from the affiliate page at any time (`affiliate.password_set`). With no portal user, the company email becomes the login
 - Trigger password reset emails for affiliate users
 
 ## Authorization

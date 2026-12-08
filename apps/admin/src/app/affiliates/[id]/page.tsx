@@ -19,7 +19,6 @@ import { ClearAdminShell } from '@/components/clear-admin-shell';
 import { DeleteRecordButton } from '@/components/delete-record-button';
 import styles from '../../clear-ui.module.css';
 import {
-  inviteAffiliateAction,
   resetAffiliatePasswordAction,
   setAffiliatePasswordAction,
   setAffiliateStatusAction,
@@ -31,7 +30,6 @@ type PageProps = {
   searchParams: Promise<{
     error?: string;
     saved?: string;
-    invited?: string;
     reset?: string;
     password?: string;
   }>;
@@ -160,9 +158,7 @@ export function AffiliateDetailScreen({
     ? { tone: 'bad' as const, title: 'Action failed', text: query.error }
     : query.saved
       ? { tone: 'ok' as const, title: 'Changes saved.', text: 'The change was written to the audit log.' }
-      : query.invited
-        ? { tone: 'ok' as const, title: 'Invitation sent.', text: 'The user receives an email to set up portal access.' }
-        : query.reset
+      : query.reset
           ? { tone: 'ok' as const, title: 'Password reset email requested.', text: 'The user receives a reset link by email.' }
           : query.password
             ? { tone: 'ok' as const, title: 'Password updated.', text: 'The affiliate can sign in with the new password.' }
@@ -288,7 +284,7 @@ export function AffiliateDetailScreen({
               {users.length === 0 ? (
                 <div className={styles.emptySm}>
                   <b>No users yet</b>
-                  <p>Invite an affiliate user to access the portal.</p>
+                  <p>Set a password below. The company email is the sign-in email.</p>
                 </div>
               ) : (
                 <ul className={styles.list} aria-label="Affiliate users">
@@ -329,82 +325,60 @@ export function AffiliateDetailScreen({
               <h2 className={styles.cardTitle} id="aff-password-title">
                 Change password
               </h2>
-              {users.length === 0 ? (
-                <p className={styles.note}>
-                  No portal login yet. Set a password when you create the affiliate, or invite a user and then set a password here.
-                </p>
-              ) : (
-                <>
-                  <form action={setAffiliatePasswordAction} className={styles.inviteForm}>
-                    <input type="hidden" name="id" value={affiliate.id} />
-                    <label className={styles.field} htmlFor="aff-pw-user">
-                      Portal user
-                      <select id="aff-pw-user" name="user_id" className={styles.input} required defaultValue={users[0]?.id}>
-                        {users.map((portalUser) => (
-                          <option key={portalUser.id} value={portalUser.id}>
-                            {portalUser.email ?? portalUser.display_name ?? portalUser.id}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className={styles.field} htmlFor="aff-pw-password">
-                      New password
-                      <input
-                        id="aff-pw-password"
-                        name="password"
-                        type="password"
-                        autoComplete="new-password"
-                        className={styles.input}
-                        required
-                        minLength={10}
-                        maxLength={128}
-                        placeholder="At least 10 characters"
-                      />
-                    </label>
-                    <label className={styles.field} htmlFor="aff-pw-confirm">
-                      Confirm password
-                      <input
-                        id="aff-pw-confirm"
-                        name="password_confirm"
-                        type="password"
-                        autoComplete="new-password"
-                        className={styles.input}
-                        required
-                        minLength={10}
-                        maxLength={128}
-                        placeholder="Repeat the password"
-                      />
-                    </label>
-                    <button type="submit" className={styles.btnInk}>
-                      Update password
-                    </button>
-                  </form>
-                  <p className={styles.note}>Use 10–128 characters. This replaces the portal password directly. No email is sent.</p>
-                </>
-              )}
-            </section>
-
-            <section className={styles.card} aria-labelledby="aff-invite-title">
-              <h2 className={styles.cardTitle} id="aff-invite-title">
-                Invite user
-              </h2>
-              <form action={inviteAffiliateAction} className={styles.inviteForm}>
+              <form action={setAffiliatePasswordAction} className={styles.inviteForm}>
                 <input type="hidden" name="id" value={affiliate.id} />
-                <label className={styles.field} htmlFor="aff-invite-email">
-                  Email *
-                  <input id="aff-invite-email" className={styles.input} name="email" type="email" required placeholder="name@company.com" />
+                {users.length > 1 ? (
+                  <label className={styles.field} htmlFor="aff-pw-user">
+                    Portal user
+                    <select id="aff-pw-user" name="user_id" className={styles.input} required defaultValue={users[0]?.id}>
+                      {users.map((portalUser) => (
+                        <option key={portalUser.id} value={portalUser.id}>
+                          {portalUser.email ?? portalUser.display_name ?? portalUser.id}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : users.length === 1 ? (
+                  <input type="hidden" name="user_id" value={users[0].id} />
+                ) : null}
+                <label className={styles.field} htmlFor="aff-pw-password">
+                  New password
+                  <input
+                    id="aff-pw-password"
+                    name="password"
+                    type="password"
+                    autoComplete="new-password"
+                    className={styles.input}
+                    required
+                    minLength={10}
+                    maxLength={128}
+                    placeholder="At least 10 characters"
+                  />
                 </label>
-                <label className={styles.field} htmlFor="aff-invite-name">
-                  Display name
-                  <input id="aff-invite-name" className={styles.input} name="display_name" placeholder="Optional" />
+                <label className={styles.field} htmlFor="aff-pw-confirm">
+                  Confirm password
+                  <input
+                    id="aff-pw-confirm"
+                    name="password_confirm"
+                    type="password"
+                    autoComplete="new-password"
+                    className={styles.input}
+                    required
+                    minLength={10}
+                    maxLength={128}
+                    placeholder="Repeat the password"
+                  />
                 </label>
                 <button type="submit" className={styles.btnInk}>
-                  Send invitation
+                  Update password
                 </button>
               </form>
               <p className={styles.note}>
-                Invitations require the server-only service role key and Supabase Auth email delivery. Invited users get the{' '}
-                <span className={styles.mono}>affiliate</span> role.
+                {users.length === 0
+                  ? affiliate.company_email
+                    ? `You can set this at any time. It opens the portal login for ${affiliate.company_email}. No email is sent.`
+                    : 'You can set this at any time. Save a company email first — that address is the sign-in email.'
+                  : `You can replace the portal password at any time. Sign-in email: ${users.length === 1 ? users[0].email ?? affiliate.company_email ?? '—' : 'choose the user above'}. No email is sent.`}
               </p>
             </section>
           </div>

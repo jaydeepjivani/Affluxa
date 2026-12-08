@@ -121,8 +121,8 @@ describe('affiliate detail', () => {
     expect(html).toContain('name="password_confirm"');
     expect(html).toContain('Update password');
     expect(html).toContain('name="user_id" value="u1"');
-    expect(html).toContain('name="display_name"');
-    expect(html).toContain('Send invitation');
+    expect(html).not.toContain('Send invitation');
+    expect(html).not.toContain('Invite user');
     expect(html).toContain('Solar NL');
     expect(html).toContain('affiliate.update');
     expect(html).toContain('aria-label="From"');
@@ -134,13 +134,14 @@ describe('affiliate detail', () => {
 
   it('shows banners and the unavailable state', () => {
     expect(detail({ error: 'Nope.' }, { ok: true, value: base })).toContain('Action failed');
-    expect(detail({ invited: '1' }, { ok: true, value: base })).toContain('Invitation sent.');
     expect(detail({ reset: '1' }, { ok: true, value: base })).toContain('Password reset email requested.');
     expect(detail({ password: '1' }, { ok: true, value: base })).toContain('Password updated.');
     expect(detail({}, { ok: false, error: 'Affiliate not found.' })).toContain('Affiliate unavailable');
     const noUsers = detail({}, { ok: true, value: { ...base, users: [] } });
-    expect(noUsers).toContain('No portal login yet.');
-    expect(noUsers).not.toContain('Update password');
+    expect(noUsers).toContain('No users yet');
+    expect(noUsers).toContain('Update password');
+    expect(noUsers).toContain('ops@northwind.example');
+    expect(noUsers).not.toContain('Invite user');
   });
 });
 

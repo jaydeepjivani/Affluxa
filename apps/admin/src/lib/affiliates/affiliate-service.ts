@@ -752,12 +752,46 @@ export async function setAffiliateUserPassword(
   const affiliate = await getAffiliate(affiliateId);
   if (!affiliate.ok) return affiliate;
 
-  const user = (affiliate.value.users ?? []).find((row) => row.id === userId);
-  if (!user) return { ok: false, error: 'Affiliate user not found.', status: 404 };
-
   const data = input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
   const parsed = validateAffiliateLoginPassword(data.password, data.password_confirm);
   if (!parsed.ok) return { ok: false, error: parsed.error, status: 400 };
+
+  const users = affiliate.value.users ?? [];
+  const requestedId = userId.trim();
+  const user =
+    users.find((row) => row.id === requestedId) ?? (users.length === 1 && !requestedId ? users[0] : undefined);
+
+  if (!user && users.length === 0) {
+    const email = affiliate.value.company_email;
+    if (!email) {
+      return { ok: false, error: 'company_email is required when setting a login password.', status: 400 };
+    }
+    const created = await createAffiliateLogin({
+      affiliateId,
+      email,
+      displayName: affiliate.value.primary_contact_name,
+      password: parsed.password,
+      isActive: affiliate.value.status === 'active',
+    });
+    if (!created.ok) return created;
+    const auditError = await writeAudit(
+      actorId,
+      'affiliate.password_set',
+      affiliateId,
+      auditChangeMetadata(null, {
+        user_id: created.value.user_id,
+        email,
+        password_changed: 'yes',
+        portal_login: 'created',
+      }),
+    );
+    if (auditError) {
+      return { ok: false, error: 'Password updated but audit log failed.', status: 500 };
+    }
+    return { ok: true, value: { user_id: created.value.user_id } };
+  }
+
+  if (!user) return { ok: false, error: 'Affiliate user not found.', status: 404 };
 
   let service;
   try {
@@ -770,7 +804,7 @@ export async function setAffiliateUserPassword(
     };
   }
 
-  const { error } = await service.auth.admin.updateUserById(userId, { password: parsed.password });
+  const { error } = await service.auth.admin.updateUserById(user.id, { password: parsed.password });
   if (error) return { ok: false, error: error.message, status: 400 };
 
   const auditError = await writeAudit(
@@ -778,7 +812,7 @@ export async function setAffiliateUserPassword(
     'affiliate.password_set',
     affiliateId,
     auditChangeMetadata(null, {
-      user_id: userId,
+      user_id: user.id,
       email: user.email,
       password_changed: 'yes',
     }),
@@ -787,5 +821,5 @@ export async function setAffiliateUserPassword(
     return { ok: false, error: 'Password updated but audit log failed.', status: 500 };
   }
 
-  return { ok: true, value: { user_id: userId } };
+  return { ok: true, value: { user_id: user.id } };
 }
