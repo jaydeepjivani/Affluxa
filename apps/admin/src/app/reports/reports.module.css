@@ -405,6 +405,32 @@
   font-size: 13px;
 }
 
+.reasonLegend {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--p-bg);
+  font-size: 13px;
+}
+
+.reasonLegend p {
+  margin: 0 0 8px;
+}
+
+.reasonLegend ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.reasonLegend code {
+  font-family: var(--font-mono-stack);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
 /* Name column keeps its own width so the first metric column starts after it. */
 .perfTable {
   table-layout: auto;
