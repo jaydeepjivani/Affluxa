@@ -25,10 +25,22 @@ import {
   listRuntimePayoutHistory,
   listRuntimeStatusHistory,
 } from './lead-runtime-store';
+import { leadPrimeGap, type LeadPrimeGap } from './lead-view';
 
 type ServiceResult<T> =
   | { ok: true; value: T }
   | { ok: false; error: string; status?: number };
+
+export type LeadDetailResult =
+  | { ok: true; value: LeadDetail }
+  | { ok: false; error: string; status?: number; gap?: LeadPrimeGap };
+
+const MISSING_PRIME_REQUIREMENTS = 'These are the prime requirements which are missing.';
+
+type DbDetail =
+  | { state: 'detail'; value: LeadDetail }
+  | { state: 'gap'; gap: LeadPrimeGap }
+  | { state: 'absent' };
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -156,8 +168,17 @@ async function listLeadsFromDb(
   }
 }
 
-async function getLeadDetailFromDb(id: string): Promise<LeadDetail | null> {
-  if (!hasServiceRoleConfigured()) return null;
+function missingRequirements(lead: LeadProjection): LeadDetailResult {
+  return {
+    ok: false,
+    status: 422,
+    error: MISSING_PRIME_REQUIREMENTS,
+    gap: leadPrimeGap(lead),
+  };
+}
+
+async function getLeadDetailFromDb(id: string): Promise<DbDetail> {
+  if (!hasServiceRoleConfigured()) return { state: 'absent' };
   try {
     const supabase = createServiceClient();
     const { data: leadRow, error } = await supabase
@@ -166,10 +187,14 @@ async function getLeadDetailFromDb(id: string): Promise<LeadDetail | null> {
       .eq('id', id)
       .is('deleted_at', null)
       .maybeSingle();
-    if (error || !leadRow) return null;
+    if (error || !leadRow) return { state: 'absent' };
 
     const lead = mapLeadRow(leadRow as Record<string, unknown>);
-    if (await affiliateIsHidden(lead.affiliate_id)) return null;
+    if (await affiliateIsHidden(lead.affiliate_id)) {
+      // Unassigned leads have no partner to scope. Another partner's lead stays hidden.
+      if (!lead.affiliate_id) return { state: 'gap', gap: leadPrimeGap(lead) };
+      return { state: 'absent' };
+    }
     const [statusRes, payoutRes, filterRes] = await Promise.all([
       supabase
         .from('lead_status_history')
@@ -227,13 +252,16 @@ async function getLeadDetailFromDb(id: string): Promise<LeadDetail | null> {
     }));
 
     return {
-      ...lead,
-      status_history,
-      payout_history,
-      filter_logs,
+      state: 'detail',
+      value: {
+        ...lead,
+        status_history,
+        payout_history,
+        filter_logs,
+      },
     };
   } catch {
-    return null;
+    return { state: 'absent' };
   }
 }
 
@@ -259,24 +287,31 @@ export async function listLeads(
 export async function getLeadDetail(
   id: string,
   actorId?: string,
-): Promise<ServiceResult<LeadDetail>> {
+): Promise<LeadDetailResult> {
   if (!isUuid(id)) {
     return { ok: false, error: 'Lead not found.', status: 404 };
   }
 
   const fromDb = await getLeadDetailFromDb(id);
-  if (fromDb) {
+  if (fromDb.state === 'gap') {
+    return { ok: false, status: 422, error: MISSING_PRIME_REQUIREMENTS, gap: fromDb.gap };
+  }
+  if (fromDb.state === 'detail') {
     if (actorId) {
       await writeAudit(actorId, 'lead.view', id, auditChangeMetadata(null, null, {
-        external_lead_id: fromDb.external_lead_id,
-        viewed_fields: Object.keys(fromDb.fields).join(', '),
+        external_lead_id: fromDb.value.external_lead_id,
+        viewed_fields: Object.keys(fromDb.value.fields).join(', '),
       }));
     }
-    return { ok: true, value: fromDb };
+    return { ok: true, value: fromDb.value };
   }
 
   const lead = getRuntimeLead(id);
-  if (!lead || (await affiliateIsHidden(lead.affiliate_id))) {
+  if (!lead) {
+    return { ok: false, error: 'Lead not found.', status: 404 };
+  }
+  if (await affiliateIsHidden(lead.affiliate_id)) {
+    if (!lead.affiliate_id) return missingRequirements(lead);
     return { ok: false, error: 'Lead not found.', status: 404 };
   }
 

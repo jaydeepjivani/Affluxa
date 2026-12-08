@@ -18,7 +18,12 @@ export async function GET(
     const result = await getLeadDetail(id, profile.id);
     if (!result.ok) {
       return NextResponse.json(
-        { error: result.error },
+        result.gap
+          ? {
+              error: result.error,
+              missing: result.gap.missing.map((item) => item.label),
+            }
+          : { error: result.error },
         { status: result.status ?? 500 },
       );
     }

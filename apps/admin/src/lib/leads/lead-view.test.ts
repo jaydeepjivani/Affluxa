@@ -1,7 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { leadPayoutLabel, leadPostbackAttempts, leadTimeline, regionLabel, trackingEntries } from './lead-view';
+import { leadPayoutLabel, leadPostbackAttempts, leadPrimeGap, leadTimeline, regionLabel, trackingEntries } from './lead-view';
 
 describe('lead view helpers', () => {
+  it('names the prime requirements a lead is missing', () => {
+    const gap = leadPrimeGap({
+      id: '11111111-1111-4111-8111-111111111111',
+      external_lead_id: '4002-f070-fbd1-42bd',
+      status: 'rejected',
+      affiliate_id: null,
+      campaign_id: null,
+      tracking: { click_id: 'clk_short' },
+    });
+    expect(gap.missing.map((item) => item.label)).toEqual(['Partner', 'Campaign', 'Matching click']);
+    expect(leadPrimeGap({
+      id: '11111111-1111-4111-8111-111111111111',
+      external_lead_id: 'LEAD-1',
+      status: 'accepted',
+      affiliate_id: null,
+      campaign_id: '22222222-2222-4222-8222-222222222222',
+      tracking: {},
+    }).missing.map((item) => item.label)).toEqual(['Partner', 'Click']);
+    expect(leadPrimeGap({
+      id: '11111111-1111-4111-8111-111111111111',
+      external_lead_id: 'LEAD-2',
+      status: 'sold',
+      affiliate_id: '33333333-3333-4333-8333-333333333333',
+      campaign_id: '22222222-2222-4222-8222-222222222222',
+      tracking: { click_id: 'clk_ok' },
+    }).missing).toEqual([]);
+  });
+
   it('formats payout, region and tracking', () => {
     expect(leadPayoutLabel({ payout: null, currency: 'EUR' })).toBe('—');
     expect(leadPayoutLabel({ payout: 12.5, currency: 'EUR' })).toBe('12.5 EUR');

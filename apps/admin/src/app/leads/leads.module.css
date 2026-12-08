@@ -376,6 +376,30 @@ a.attribName:hover {
   overflow-wrap: anywhere;
 }
 
+.gapList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gapList li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 0;
+  border-top: 1px solid var(--p-line);
+  font-size: 13.5px;
+}
+
+.gapList span {
+  color: var(--p-mute);
+  line-height: 1.45;
+}
+
+.gapBack {
+  align-self: flex-start;
+}
+
 .notFound {
   display: flex;
   flex-direction: column;

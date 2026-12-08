@@ -19,6 +19,65 @@ export function regionLabel(lead: Pick<LeadProjection, 'region' | 'country'>, se
   return [lead.region, lead.country].filter(Boolean).join(separator) || '—';
 }
 
+export type LeadPrimeRequirement = {
+  label: string;
+  detail: string;
+};
+
+/** Identity shown when a lead cannot be opened because attribution is incomplete. */
+export type LeadPrimeGap = {
+  id: string;
+  external_lead_id: string;
+  status: string;
+  missing: LeadPrimeRequirement[];
+};
+
+/**
+ * Partner, campaign, and a click that matches an Affluxa rotator click.
+ * A lead with none of these stays closed for an employee.
+ */
+export function missingPrimeRequirements(
+  lead: Pick<LeadProjection, 'affiliate_id' | 'campaign_id' | 'tracking'>,
+): LeadPrimeRequirement[] {
+  const missing: LeadPrimeRequirement[] = [];
+  if (!lead.affiliate_id) {
+    missing.push({
+      label: 'Partner',
+      detail: 'An Affluxa partner has to be stored on this lead.',
+    });
+  }
+  if (!lead.campaign_id) {
+    missing.push({
+      label: 'Campaign',
+      detail: 'An Affluxa campaign has to be stored on this lead.',
+    });
+  }
+  const clickId = String(lead.tracking?.click_id ?? '').trim();
+  if (!clickId) {
+    missing.push({
+      label: 'Click',
+      detail: 'A click id has to be stored on this lead.',
+    });
+  } else if (!lead.affiliate_id) {
+    missing.push({
+      label: 'Matching click',
+      detail: 'The click id has to match an Affluxa rotator click so the partner and campaign can be copied.',
+    });
+  }
+  return missing;
+}
+
+export function leadPrimeGap(
+  lead: Pick<LeadProjection, 'id' | 'external_lead_id' | 'status' | 'affiliate_id' | 'campaign_id' | 'tracking'>,
+): LeadPrimeGap {
+  return {
+    id: lead.id,
+    external_lead_id: lead.external_lead_id,
+    status: lead.status,
+    missing: missingPrimeRequirements(lead),
+  };
+}
+
 const TRACKING_KEYS: Array<[keyof LeadTracking, string]> = [
   ['click_id', 'click'],
   ['rotator_id', 'rotator'],
