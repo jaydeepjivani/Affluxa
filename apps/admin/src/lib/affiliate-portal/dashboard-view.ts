@@ -1,11 +1,14 @@
 import {
+  AFFILIATE_SUBID_FIELDS,
   computeSellRate,
   isAffiliateMetricPeriod,
+  isAffiliateSubidField,
   type AffiliateDashboardAggregates,
   type AffiliateInvoiceSummary,
   type AffiliateMetricBreakdown,
   type AffiliateMetricPeriod,
   type AffiliateOwnLinks,
+  type AffiliateSubidField,
   type PostbackConfig,
   type PostbackLog,
 } from '@affluxa/shared';
@@ -39,9 +42,20 @@ export function portalBreakdown(raw: string | null | undefined): BreakdownKind {
   return PORTAL_BREAKDOWNS.some((option) => option.value === raw) ? (raw as BreakdownKind) : 'campaign';
 }
 
-export function dashboardHref(period: AffiliateMetricPeriod, by: BreakdownKind): string {
+export const PORTAL_SUBIDS: ReadonlyArray<{ value: AffiliateSubidField; label: string }> = AFFILIATE_SUBID_FIELDS.map((value) => ({
+  value,
+  label: value,
+}));
+
+/** Missing or unknown values group by subid2. */
+export function portalSubid(raw: string | null | undefined): AffiliateSubidField {
+  return isAffiliateSubidField(raw) ? raw : 'subid2';
+}
+
+export function dashboardHref(period: AffiliateMetricPeriod, by: BreakdownKind, sub: AffiliateSubidField = 'subid2'): string {
   const params = new URLSearchParams({ period });
   if (by !== 'campaign') params.set('by', by);
+  if (by === 'sub_source' && sub !== 'subid2') params.set('sub', sub);
   return `/portal/dashboard?${params.toString()}`;
 }
 
@@ -91,11 +105,7 @@ export function breakdownRows(
         sub = shortId(row.key);
       }
     } else if (kind === 'landing_page') {
-      if (row.key === 'unknown') label = 'No landing page';
-      else {
-        label = 'Landing page';
-        sub = shortId(row.key);
-      }
+      label = !row.key || row.key === 'unknown' ? 'No landing page' : row.key;
     } else if (row.key === 'direct') {
       label = 'Direct';
       sub = 'No sub ID';

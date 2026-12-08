@@ -9,6 +9,7 @@ import {
   latestInvoice,
   portalBreakdown,
   portalPeriod,
+  portalSubid,
   postbackHealth,
 } from './dashboard-view';
 
@@ -43,8 +44,14 @@ describe('portal dashboard view', () => {
     expect(portalPeriod(undefined)).toBe('daily');
     expect(portalBreakdown('sub_source')).toBe('sub_source');
     expect(portalBreakdown('leads')).toBe('campaign');
+    expect(portalSubid(undefined)).toBe('subid2');
+    expect(portalSubid('subid')).toBe('subid2');
+    expect(portalSubid('subid3')).toBe('subid3');
     expect(dashboardHref('monthly', 'campaign')).toBe('/portal/dashboard?period=monthly');
     expect(dashboardHref('all_time', 'landing_page')).toBe('/portal/dashboard?period=all_time&by=landing_page');
+    expect(dashboardHref('weekly', 'sub_source')).toBe('/portal/dashboard?period=weekly&by=sub_source');
+    expect(dashboardHref('weekly', 'sub_source', 'subid1')).toBe('/portal/dashboard?period=weekly&by=sub_source&sub=subid1');
+    expect(dashboardHref('weekly', 'campaign', 'subid1')).toBe('/portal/dashboard?period=weekly');
   });
 
   it('detects an empty period', () => {
@@ -57,8 +64,13 @@ describe('portal dashboard view', () => {
     expect(campaigns[0]).toMatchObject({ label: 'Solar NL', sub: null, sellRate: 0.5 });
     expect(campaigns[1]).toMatchObject({ label: 'Unattributed', sellRate: null });
     expect(breakdownRows(aggregates(), 'campaign')[0]).toMatchObject({ label: 'Campaign', sub: '22222222…' });
-    const pages = breakdownRows(aggregates(), 'landing_page');
-    expect(pages.map((p) => p.label)).toEqual(['Landing page', 'No landing page']);
+    const pages = breakdownRows(
+      aggregates({
+        by_landing_page: [row('https://offer.example/lp?x=1'), row('unknown')],
+      }),
+      'landing_page',
+    );
+    expect(pages.map((p) => p.label)).toEqual(['https://offer.example/lp?x=1', 'No landing page']);
     const subs = breakdownRows(aggregates(), 'sub_source');
     expect(subs.map((p) => p.label)).toEqual(['fb', 'Direct']);
   });
