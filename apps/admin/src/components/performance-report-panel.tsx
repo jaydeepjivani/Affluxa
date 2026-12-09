@@ -306,7 +306,7 @@ export function PerformancePanel({
                 <caption className="afx-visually-hidden">Performance by {BREAKDOWN_LABEL[breakdown]}</caption>
                 <thead>
                   <tr>
-                    <th scope="col">{breakdown === 'subid' ? SUBID_LABEL[subField] : breakdown === 'lp_url' ? 'Landing page' : BREAKDOWN_LABEL[breakdown]}</th>
+                    <th scope="col">{breakdown === 'subid' ? SUBID_LABEL[subField] : BREAKDOWN_LABEL[breakdown]}</th>
                     {COLUMNS.map(([key, label]) => (
                       <th key={key} scope="col" className={ui.num}>
                         {label}
@@ -327,7 +327,7 @@ export function PerformancePanel({
           </>
         )}
         <p className={ui.note}>
-          Total accepted includes sold leads. Filtered counts every other lead. Sell rate is sold divided by total sent. A landing URL row uses the landing page name from the rotator click, or from the destination when the click has no page. When that name is missing, the cell shows the URL without its query string and keeps a /#/ path when the link has one.
+          Total accepted includes sold leads. Filtered counts every other lead. Sell rate is sold divided by total sent. Landing URLs omit the query string and keep a /#/ path when the link has one. The URL is the landing page on the rotator click, or the destination’s page when the click has no page.
           {breakdown === 'rotator' ? ' Page length counts rotators, and each destination stays on that row.' : ''}
           {report.ok && report.value.range === 'custom' ? ' From / to replaces the period above.' : ' Leave from / to empty to use the period above.'}
           {report.ok && report.value.truncated ? ' This range was capped at 50,000 clicks or leads.' : ''}

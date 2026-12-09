@@ -722,12 +722,11 @@ function catalogFrom(entities: {
   affiliates: CatalogEntity[];
   rotators: CatalogEntity[];
   destinations: CatalogEntity[];
-  /** Includes soft-deleted pages so older clicks still resolve a name. */
+  /** Includes soft-deleted pages so older clicks still resolve a URL. */
   landingPages: CatalogEntity[];
   /** Includes soft-deleted destinations so a click can still find its page. */
   destinationLinks: CatalogEntity[];
 }): PerformanceCatalog {
-  const landingNames = new Map(entities.landingPages.map((row) => [row.id, entityLabel(row.name, row.code)]));
   const names: PerformanceNames = {
     campaigns: new Map(entities.campaigns.map((row) => [row.id, entityLabel(row.name, row.code)])),
     affiliates: new Map(entities.affiliates.map((row) => [row.id, entityLabel(row.name, row.code)])),
@@ -741,7 +740,7 @@ function catalogFrom(entities: {
     destinations: indexEntities(entities.destinations),
     landingPages: indexEntities(entities.landingPages),
   };
-  const landing = landingLookup(entities.landingPages, entities.destinationLinks, landingNames);
+  const landing = landingLookup(entities.landingPages, entities.destinationLinks);
   return {
     names,
     indexes,
@@ -761,11 +760,7 @@ function catalogFrom(entities: {
   };
 }
 
-function landingLookup(
-  pages: readonly CatalogEntity[],
-  destinations: readonly CatalogEntity[],
-  names: ReadonlyMap<string, string>,
-): LandingLookup {
+function landingLookup(pages: readonly CatalogEntity[], destinations: readonly CatalogEntity[]): LandingLookup {
   const pageUrls = new Map<string, string>();
   const urlPages = new Map<string, string>();
   const remember = (pageId: string, rawUrl: string | null) => {
@@ -781,7 +776,7 @@ function landingLookup(
     destinationPages.set(destination.id, destination.landingPageId);
     remember(destination.landingPageId, destination.url);
   }
-  return { names, destinationPages, pageUrls, urlPages };
+  return { destinationPages, pageUrls, urlPages };
 }
 
 function memoryCatalogEntities(): {
