@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react';
 import {
   DEFAULT_BRANDING_THEME,
   SYSTEM_THEME_MODES,
@@ -41,6 +41,7 @@ import {
   type SystemTab,
 } from '@/lib/system/system-config-view';
 import { keepControlledValues } from '@/lib/forms/keep-controlled-values';
+import { confirmAction } from '@/components/sweet-alert';
 
 const SETTINGS_FORM_ID = 'afx-system-settings';
 const BRANDING_FORM_ID = 'afx-system-branding';
@@ -228,6 +229,7 @@ export function SystemConfigEditor({
   const [triedBranding, setTriedBranding] = useState(false);
   const [submitting, setSubmitting] = useState<'settings' | 'branding' | null>(null);
   const [dismissed, setDismissed] = useState(false);
+  const allowBrandReset = useRef(false);
 
   // A save redirects and remounts this page, so edits are stashed in sessionStorage
   // right before submitting. On return, restore what was not saved: everything after
@@ -316,19 +318,29 @@ export function SystemConfigEditor({
     setSubmitting('settings');
   }
 
-  function onBrandingSubmit(event: FormEvent<HTMLFormElement>) {
+  async function onBrandingSubmit(event: FormEvent<HTMLFormElement>) {
     const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
     const action = submitter?.value ?? 'save';
     if (brandingReadOnly) {
       event.preventDefault();
       return;
     }
-    if (action === 'reset') {
-      if (!window.confirm('Reset brand colors to the AFFLUXA defaults?')) {
-        event.preventDefault();
-        return;
-      }
-    } else if (invalidColor) {
+    if (action === 'reset' && !allowBrandReset.current) {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const confirmed = await confirmAction({
+        title: 'Reset brand colors?',
+        text: 'Reset brand colors to the AFFLUXA defaults?',
+        confirmText: 'Reset',
+        danger: true,
+      });
+      if (!confirmed) return;
+      allowBrandReset.current = true;
+      form.requestSubmit(submitter ?? undefined);
+      return;
+    }
+    allowBrandReset.current = false;
+    if (action !== 'reset' && invalidColor) {
       event.preventDefault();
       setTriedBranding(true);
       return;

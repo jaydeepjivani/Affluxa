@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import ui from '@/app/clear-ui.module.css';
+import { confirmAction, notifyError, notifySuccess } from '@/components/sweet-alert';
 
 /**
  * Confirms, deletes one record, tells the user, and relies on the API to
@@ -33,9 +34,12 @@ export function DeleteRecordButton({
       onClick={async (event) => {
         event.preventDefault();
         event.stopPropagation();
-        const confirmed = window.confirm(
-          `Delete this ${kind} “${label}”? It will be removed from the list. The deletion is written to the audit log.`,
-        );
+        const confirmed = await confirmAction({
+          title: `Delete this ${kind}?`,
+          text: `“${label}” will be removed from the list. The deletion is written to the audit log.`,
+          confirmText: 'Delete',
+          danger: true,
+        });
         if (!confirmed) return;
         setPending(true);
         try {
@@ -44,16 +48,16 @@ export function DeleteRecordButton({
           });
           const body = (await response.json().catch(() => ({}))) as { error?: string };
           if (!response.ok) {
-            window.alert(body.error || `Could not delete this ${kind}.`);
             setPending(false);
+            await notifyError('Could not delete', body.error || `Could not delete this ${kind}.`);
             return;
           }
-          window.alert(`${label} was deleted. The deletion was written to the audit log.`);
+          await notifySuccess('Deleted', `${label} was deleted. The deletion was written to the audit log.`);
           if (redirectTo) window.location.assign(redirectTo);
           else window.location.reload();
         } catch {
-          window.alert(`Could not delete this ${kind}.`);
           setPending(false);
+          await notifyError('Could not delete', `Could not delete this ${kind}.`);
         }
       }}
     >
