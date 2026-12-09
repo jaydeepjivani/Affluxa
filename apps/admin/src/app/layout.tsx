@@ -7,6 +7,7 @@ import { requestHostAssetUrl } from '@/lib/system/host-assets';
 import { resolveRequestHostBrand } from '@/lib/system/host-brands';
 import '@affluxa/ui/tokens.css';
 import '@affluxa/ui/styles.css';
+import 'sweetalert2/dist/sweetalert2.min.css';
 import './globals.css';
 
 const sans = Manrope({

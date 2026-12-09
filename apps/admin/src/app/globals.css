@@ -102,3 +102,13 @@ code,
 pre {
   font-family: var(--font-mono-stack);
 }
+
+/* SweetAlert2 replaces window.confirm and window.alert. Match the app type. */
+.swal2-popup {
+  border-radius: 18px !important;
+  font-family: var(--font-sans-stack), sans-serif !important;
+}
+
+.swal2-title {
+  font-family: var(--font-display-stack), serif !important;
+}
