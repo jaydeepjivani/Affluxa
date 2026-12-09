@@ -46,7 +46,22 @@ function themed(intent: 'danger' | 'accent' | 'ok') {
     cancelButtonColor: theme.muted,
     buttonsStyling: true,
     reverseButtons: true,
+    didOpen: applyAppFont,
   };
+}
+
+const DIALOG_TEXT = '.swal2-title, .swal2-html-container, button.swal2-styled';
+
+/** The popup is mounted on body, outside the page theme, so copy that theme's font. */
+function applyAppFont(popup: HTMLElement) {
+  if (typeof document === 'undefined') return;
+  const source = document.querySelector<HTMLElement>('[data-theme]') ?? document.body;
+  const family = getComputedStyle(source).fontFamily.trim();
+  if (!family) return;
+  popup.style.fontFamily = family;
+  popup.querySelectorAll<HTMLElement>(DIALOG_TEXT).forEach((node) => {
+    node.style.fontFamily = family;
+  });
 }
 
 /** Warning dialog with Cancel. Resolves true only when the confirm button is pressed. */
