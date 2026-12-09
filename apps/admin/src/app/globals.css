@@ -104,10 +104,9 @@ pre {
 }
 
 /*
- * SweetAlert2 mounts on document.body, outside the Clear+ theme. That theme
- * uses the app sans font for headings as well as body copy. Buttons do not
- * inherit a family from their parent, so set it on the title, message, and
- * actions explicitly.
+ * SweetAlert2 mounts on document.body. System screens use --font-mono-stack
+ * (JetBrains Mono). Buttons do not inherit a family, so set it on the title,
+ * message, and actions as well.
  */
 .swal2-popup {
   border-radius: 18px !important;
@@ -117,5 +116,5 @@ pre {
 .swal2-popup .swal2-title,
 .swal2-popup .swal2-html-container,
 .swal2-popup button.swal2-styled {
-  font-family: var(--font-sans-stack), system-ui, sans-serif;
+  font-family: var(--font-mono-stack) !important;
 }
