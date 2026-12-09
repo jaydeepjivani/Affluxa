@@ -53,6 +53,8 @@ export type PerformanceClick = {
   destination_id: string | null;
   /** Landing page recorded on the rotator click. */
   landing_page_id: string | null;
+  /** Redirect the click actually sent, query string included. */
+  redirect_url: string | null;
   subid1: string | null;
   subid2: string | null;
   subid3: string | null;
@@ -523,19 +525,29 @@ function mergeLanding(a: LandingHit, b: LandingHit): LandingHit {
   return { pageId: a.pageId || b.pageId, url: a.url || b.url };
 }
 
+/** A landing address. A page label such as "Roof page" is not an address. */
+function usableLandingUrl(raw: string | null | undefined): string {
+  const stripped = raw ? stripLandingUrl(raw) : '';
+  if (!stripped) return '';
+  if (/^https?:\/\//i.test(stripped) || stripped.startsWith('/') || stripped.includes('#/')) return stripped;
+  return '';
+}
+
 function clickLanding(click: PerformanceClick, landing: LandingLookup): LandingHit {
   const fromDestination = click.destination_id ? landing.destinationPages.get(click.destination_id) ?? '' : '';
   let pageId = (click.landing_page_id || fromDestination).trim();
-  let url = pageId ? landing.pageUrls.get(pageId) ?? '' : '';
+  const fromRedirect = usableLandingUrl(click.redirect_url);
+  const fromPage = pageId ? usableLandingUrl(landing.pageUrls.get(pageId)) : '';
+  const url = fromRedirect || fromPage;
   if (!pageId && url) pageId = landing.urlPages.get(url) ?? '';
   return { pageId, url };
 }
 
 function leadLanding(lead: PerformanceLead, landing: LandingLookup): LandingHit {
-  const fromField = lead.lp_url ? stripLandingUrl(lead.lp_url) : '';
+  const fromField = usableLandingUrl(lead.lp_url);
   let pageId = (lead.landing_page_id ?? '').trim();
   if (!pageId && fromField) pageId = landing.urlPages.get(fromField) ?? '';
-  const pageUrl = pageId ? landing.pageUrls.get(pageId) ?? '' : '';
+  const pageUrl = pageId ? usableLandingUrl(landing.pageUrls.get(pageId)) : '';
   return { pageId, url: pageUrl || fromField };
 }
 

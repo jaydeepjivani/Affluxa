@@ -327,7 +327,7 @@ export function PerformancePanel({
           </>
         )}
         <p className={ui.note}>
-          Total accepted includes sold leads. Filtered counts every other lead. Sell rate is sold divided by total sent. Landing URLs omit the query string and keep a /#/ path when the link has one. The URL is the landing page on the rotator click, or the destination’s page when the click has no page.
+          Total accepted includes sold leads. Filtered counts every other lead. Sell rate is sold divided by total sent. Landing URLs omit the query string and keep a /#/ path when the link has one. The address is the click redirect, then the landing page URL. A page label is not shown.
           {breakdown === 'rotator' ? ' Page length counts rotators, and each destination stays on that row.' : ''}
           {report.ok && report.value.range === 'custom' ? ' From / to replaces the period above.' : ' Leave from / to empty to use the period above.'}
           {report.ok && report.value.truncated ? ' This range was capped at 50,000 clicks or leads.' : ''}
