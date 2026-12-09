@@ -69,9 +69,9 @@ export function urlChecks(template: string): { valid: boolean; error: string | n
   const known = POSTBACK_MACROS as readonly string[];
   const macros = raw.match(/\{[a-z0-9_]+\}/gi) ?? [];
   const unknownMacros = [...new Set(macros.filter((macro) => !known.includes(macro)))];
-  const hostHasMacro = /^https:\/\/[^/?#]*\{[a-z0-9_]+\}/i.test(raw);
+  const hostHasMacro = /^https?:\/\/[^/?#]*\{[a-z0-9_]+\}/i.test(raw);
   const checks: UrlCheck[] = [
-    { ok: /^https:\/\//i.test(raw), text: 'Uses https' },
+    { ok: /^https?:\/\//i.test(raw), text: 'Uses http or https' },
     { ok: Boolean(raw) && !hostHasMacro, text: 'Hostname is fixed (no macros in host)' },
     {
       ok: result.ok || !/private|local/.test(result.error),

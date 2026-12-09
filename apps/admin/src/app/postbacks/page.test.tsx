@@ -79,7 +79,7 @@ describe('postbacks list', () => {
 describe('new postback', () => {
   it('renders the form with pickers and the error state', () => {
     const html = renderToStaticMarkup(
-      createElement(NewPostbackScreen, { user, brand: 'AFFLUXA', error: 'url_template must use https.', affiliates: [{ id: AFF, name: 'Northwind Media' }], campaigns: [], action }),
+      createElement(NewPostbackScreen, { user, brand: 'AFFLUXA', error: 'url_template must use http or https.', affiliates: [{ id: AFF, name: 'Northwind Media' }], campaigns: [], action }),
     );
     expect(html).toContain('Add new postback');
     expect(html).toContain('Could not save postback');

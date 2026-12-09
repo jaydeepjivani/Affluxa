@@ -172,7 +172,7 @@ export function PortalPostbackForm({
 
           <label className={`${ui.field} ${ui.span2}`} htmlFor="ppb-url">
             <span className={ui.fieldLabel}>
-              Endpoint URL (https) *<span className={ui.fieldHint}>{template.length} / 2048</span>
+              Endpoint URL (http or https) *<span className={ui.fieldHint}>{template.length} / 2048</span>
             </span>
             <textarea
               id="ppb-url"
@@ -367,7 +367,7 @@ export function PortalPostbackForm({
               {secretHeader.trim() ? <span className={`${ui.mono} ${ui.muted}`}>{secretHeader.trim()}: ••••••</span> : null}
             </>
           ) : (
-            <p className={ui.note}>A valid https URL shows the request here, filled with sample values.</p>
+            <p className={ui.note}>A valid http or https URL shows the request here, filled with sample values.</p>
           )}
         </section>
         {aside}

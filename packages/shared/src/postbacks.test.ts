@@ -16,7 +16,13 @@ describe('M03.6/M03.7 postback config and dispatch', () => {
       validatePostbackUrlTemplate('https://127.0.0.1/pb?click={click_id}').ok,
     ).toBe(false);
     expect(
-      validatePostbackUrlTemplate('http://evil.example/pb').ok,
+      validatePostbackUrlTemplate('http://tracker.example/pb?click={click_id}').ok,
+    ).toBe(true);
+    expect(
+      validatePostbackUrlTemplate('http://127.0.0.1/pb').ok,
+    ).toBe(false);
+    expect(
+      validatePostbackUrlTemplate('ftp://tracker.example/pb').ok,
     ).toBe(false);
     expect(
       validatePostbackUrlTemplate('https://{click_id}.example/pb').ok,

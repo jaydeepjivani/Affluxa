@@ -23,7 +23,9 @@ describe('postback view helpers', () => {
     );
     const bad = urlChecks('http://localhost/pb');
     expect(bad.valid).toBe(false);
-    expect(bad.checks.find((c) => c.text === 'Uses https')?.ok).toBe(false);
+    expect(bad.checks.find((c) => c.text === 'Uses http or https')?.ok).toBe(true);
+    expect(bad.checks.find((c) => c.text.startsWith('Public host'))?.ok).toBe(false);
+    expect(urlChecks('http://t.example/pb?x={click_id}').valid).toBe(true);
     expect(urlChecks('https://t.example/pb?x={nope}').unknownMacros).toEqual(['{nope}']);
     expect(previewUrl('https://t.example/pb?x={click_id}')).toContain('c_8f2a91');
     expect(previewUrl('ftp://x')).toBeNull();
