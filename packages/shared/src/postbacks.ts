@@ -120,11 +120,16 @@ function normalizeOptionalText(value: unknown): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
+/** Turn copied `%7Bsub1%7D` macros back into `{sub1}` so they still substitute. */
+function decodePercentEncodedMacros(template: string): string {
+  return template.replace(/%7B([a-z0-9_]+)%7D/gi, '{$1}');
+}
+
 /** Validate postback URL template: https, no private hosts, macros allowed as path/query tokens. */
 export function validatePostbackUrlTemplate(
   value: unknown,
 ): { ok: true; value: string } | { ok: false; error: string } {
-  const raw = String(value ?? '').trim();
+  const raw = decodePercentEncodedMacros(String(value ?? '').trim());
   if (!raw) return { ok: false, error: 'url_template is required.' };
   if (raw.length > 2048) {
     return { ok: false, error: 'url_template must be at most 2048 characters.' };
@@ -141,26 +146,14 @@ export function validatePostbackUrlTemplate(
     };
   }
 
-  // Reject credential-like query keys and macros in hostname (SSRF via macro expansion).
+  // Reject macros in the hostname (SSRF via macro expansion). Query names such as
+  // token are allowed: partner postbacks often carry a fixed token in the URL.
   const hostMatch = raw.match(/^https:\/\/([^/?#]+)/i);
   if (hostMatch && /\{[a-z0-9_]+\}/i.test(hostMatch[1])) {
     return {
       ok: false,
       error: 'url_template hostname must not contain macros.',
     };
-  }
-  try {
-    const url = new URL(substituted);
-    for (const key of url.searchParams.keys()) {
-      if (SECRET_PATTERNS.some((re) => re.test(key))) {
-        return {
-          ok: false,
-          error: 'url_template must not embed secret-like query parameter names.',
-        };
-      }
-    }
-  } catch {
-    return { ok: false, error: 'url_template must be a valid absolute URL.' };
   }
 
   return { ok: true, value: raw };
