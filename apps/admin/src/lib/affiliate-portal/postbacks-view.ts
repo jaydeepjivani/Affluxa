@@ -55,6 +55,10 @@ export const POSTBACKS_COPY = {
   description: 'Manage your own postback endpoints and review redacted delivery history.',
 } as const;
 
+/** Partner postbacks always fire on an accepted lead whose status is sold. */
+export const PORTAL_POSTBACK_EVENT = 'lead.accepted' as const satisfies PostbackEvent;
+export const PORTAL_POSTBACK_LEAD_STATUS = 'sold' as const satisfies LeadStatus;
+
 export const PORTAL_EVENTS: Array<{ event: PostbackEvent; label: string; detail: string }> = [
   { event: 'lead.accepted', label: 'Accepted', detail: 'Buyer accepted the lead' },
   { event: 'lead.sold', label: 'Sold', detail: 'Lead was sold — you earn' },
