@@ -188,12 +188,11 @@ describe('performance breakdowns', () => {
     expect(byUrl.groups.find((group) => group.label === '—')?.metrics.clicks).toBe(1);
   });
 
-  it('names a landing URL row from the landing page on the rotator click', () => {
+  it('shows the landing page URL without a query string and keeps a /#/ path', () => {
     const landing = {
-      names: new Map([['lp-1', 'Roof page (333333333)']]),
       destinationPages: new Map([['dest-1', 'lp-1']]),
-      pageUrls: new Map([['lp-1', 'https://offer.example/lp']]),
-      urlPages: new Map([['https://offer.example/lp', 'lp-1']]),
+      pageUrls: new Map([['lp-1', 'https://offer.example/app#/lp']]),
+      urlPages: new Map([['https://offer.example/app#/lp', 'lp-1']]),
     };
     const report = aggregatePerformance({
       breakdown: 'lp_url',
@@ -203,11 +202,18 @@ describe('performance breakdowns', () => {
         click({ click_id: 'clk-via-dest', landing_page_id: null, destination_id: 'dest-1' }),
         click({ click_id: 'clk-orphan', landing_page_id: null, destination_id: 'dest-missing' }),
       ],
-      leads: [lead({ lp_url: null, landing_page_id: null })],
+      leads: [lead({ lp_url: 'https://offer.example/app#/lp?utm=1', landing_page_id: null })],
     });
-    const page = report.groups.find((group) => group.label === 'Roof page (333333333)');
+    const page = report.groups.find((group) => group.label === 'https://offer.example/app#/lp');
     expect(page?.metrics).toMatchObject({ clicks: 2, leads: 1, sold: 1 });
     expect(report.groups.find((group) => group.label === '—')?.metrics.clicks).toBe(1);
+
+    const hashed = aggregatePerformance({
+      breakdown: 'lp_url',
+      clicks: [],
+      leads: [lead({ click_id: null, lp_url: 'https://offer.example/#/landing?x=1' })],
+    });
+    expect(hashed.groups[0]?.label).toBe('https://offer.example/#/landing');
 
     const fromCode = alignPerformanceRows(
       [click({ landing_page_id: null })],
@@ -221,8 +227,7 @@ describe('performance breakdowns', () => {
       },
     );
     const coded = aggregatePerformance({ breakdown: 'lp_url', landing, clicks: fromCode.clicks, leads: fromCode.leads });
-    expect(coded.groups.find((group) => group.key === 'page:lp-1')?.metrics).toMatchObject({ clicks: 1, leads: 1 });
-    expect(coded.groups.find((group) => group.key === 'page:lp-1')?.label).toBe('Roof page (333333333)');
+    expect(coded.groups.find((group) => group.label === 'https://offer.example/app#/lp')?.metrics).toMatchObject({ clicks: 1, leads: 1 });
   });
 
   it('lists every day of the current month and keeps a lead on its calendar day', () => {

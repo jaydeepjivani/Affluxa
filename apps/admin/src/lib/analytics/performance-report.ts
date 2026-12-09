@@ -165,10 +165,8 @@ export type PerformanceIndexes = {
   landingPages?: EntityIndex;
 };
 
-/** How a click or lead finds the landing page name shown on the Landing URL breakdown. */
+/** How a click or lead finds the landing page URL shown on the Landing URL breakdown. */
 export type LandingLookup = {
-  /** Landing page id -> display name. */
-  names: ReadonlyMap<string, string>;
   /** Destination id -> landing page id. */
   destinationPages: ReadonlyMap<string, string>;
   /** Landing page id -> destination URL with the query string removed. */
@@ -401,7 +399,7 @@ export function aggregatePerformance(input: {
   clicks: readonly PerformanceClick[];
   leads: readonly PerformanceLead[];
   names?: PerformanceNames;
-  /** Landing page names and the destination / URL links that find them. */
+  /** Landing page URLs and the destination links that find them. */
   landing?: LandingLookup;
   /** Which lead/click subid groups the Subid breakdown. Defaults to subid2. */
   subidField?: SubidField;
@@ -514,18 +512,12 @@ function addLead(
 }
 
 const EMPTY_LANDING: LandingLookup = {
-  names: new Map(),
   destinationPages: new Map(),
   pageUrls: new Map(),
   urlPages: new Map(),
 };
 
 type LandingHit = { pageId: string; url: string };
-
-function landingPageName(pageId: string, landing: LandingLookup): string {
-  if (!pageId) return '';
-  return landing.names.get(pageId)?.trim() ?? '';
-}
 
 function mergeLanding(a: LandingHit, b: LandingHit): LandingHit {
   return { pageId: a.pageId || b.pageId, url: a.url || b.url };
@@ -540,25 +532,22 @@ function clickLanding(click: PerformanceClick, landing: LandingLookup): LandingH
 }
 
 function leadLanding(lead: PerformanceLead, landing: LandingLookup): LandingHit {
-  const url = lead.lp_url ? stripLandingUrl(lead.lp_url) : '';
+  const fromField = lead.lp_url ? stripLandingUrl(lead.lp_url) : '';
   let pageId = (lead.landing_page_id ?? '').trim();
-  if (!pageId && url) pageId = landing.urlPages.get(url) ?? '';
-  if (pageId && !url) {
-    return { pageId, url: landing.pageUrls.get(pageId) ?? '' };
-  }
-  return { pageId, url };
+  if (!pageId && fromField) pageId = landing.urlPages.get(fromField) ?? '';
+  const pageUrl = pageId ? landing.pageUrls.get(pageId) ?? '' : '';
+  return { pageId, url: pageUrl || fromField };
 }
 
-/** Named pages group together. A URL is the group only when the page name is unknown. */
-function landingKey(hit: LandingHit, landing: LandingLookup): string {
-  if (hit.pageId && landingPageName(hit.pageId, landing)) return `page:${hit.pageId}`;
+/** Rows group by the stripped landing URL. The page id is only a fallback when that URL is unknown. */
+function landingKey(hit: LandingHit): string {
   if (hit.url) return `url:${hit.url}`;
   if (hit.pageId) return `page:${hit.pageId}`;
   return '';
 }
 
-function landingLabel(hit: LandingHit, landing: LandingLookup): string {
-  return landingPageName(hit.pageId, landing) || hit.url || '—';
+function landingLabel(hit: LandingHit): string {
+  return hit.url || '—';
 }
 
 function aggregateLanding(
@@ -578,8 +567,8 @@ function aggregateLanding(
     byClick.set(lead.click_id, mergeLanding(previous, leadLanding(lead, landing)));
   }
   const place = (hit: LandingHit) => {
-    const key = landingKey(hit, landing);
-    return bucket(groups, key, landingLabel(hit, landing));
+    const key = landingKey(hit);
+    return bucket(groups, key, landingLabel(hit));
   };
   for (const lead of leads) {
     const hit = lead.click_id ? byClick.get(lead.click_id) ?? leadLanding(lead, landing) : leadLanding(lead, landing);
