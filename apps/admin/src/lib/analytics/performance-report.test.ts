@@ -23,6 +23,7 @@ const click = (over: Partial<PerformanceClick> = {}): PerformanceClick => ({
   rotator_id: 'rot-1',
   destination_id: 'dest-1',
   landing_page_id: null,
+  redirect_url: null,
   subid1: 'one',
   subid2: 'fb',
   subid3: 'three',
@@ -228,6 +229,35 @@ describe('performance breakdowns', () => {
     );
     const coded = aggregatePerformance({ breakdown: 'lp_url', landing, clicks: fromCode.clicks, leads: fromCode.leads });
     expect(coded.groups.find((group) => group.label === 'https://offer.example/app#/lp')?.metrics).toMatchObject({ clicks: 1, leads: 1 });
+  });
+
+  it('uses the click redirect URL and ignores a landing page name', () => {
+    const landing = {
+      destinationPages: new Map([['dest-1', 'lp-1']]),
+      pageUrls: new Map([['lp-1', 'https://offer.example/plain']]),
+      urlPages: new Map([['https://offer.example/plain', 'lp-1']]),
+    };
+    const report = aggregatePerformance({
+      breakdown: 'lp_url',
+      landing,
+      clicks: [
+        click({
+          landing_page_id: 'lp-1',
+          redirect_url: 'https://offer.example/app#/lp?utm=1&click=9',
+        }),
+      ],
+      leads: [lead({ lp_url: 'Roof page (333333333)', landing_page_id: 'lp-1' })],
+    });
+    expect(report.groups).toHaveLength(1);
+    expect(report.groups[0]?.label).toBe('https://offer.example/app#/lp');
+    expect(report.groups[0]?.metrics).toMatchObject({ clicks: 1, leads: 1 });
+
+    const namedOnly = aggregatePerformance({
+      breakdown: 'lp_url',
+      clicks: [],
+      leads: [lead({ click_id: null, lp_url: 'Roof page' })],
+    });
+    expect(namedOnly.groups[0]?.label).toBe('—');
   });
 
   it('lists every day of the current month and keeps a lead on its calendar day', () => {

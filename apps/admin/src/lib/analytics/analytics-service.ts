@@ -553,7 +553,7 @@ async function loadPerformanceClicks(
     const supabase = createServiceClient();
     let query = supabase
       .from('rotator_clicks')
-      .select('click_id, campaign_id, affiliate_id, rotator_id, destination_id, landing_page_id, subid1, subid2, subid3, created_at')
+      .select('click_id, campaign_id, affiliate_id, rotator_id, destination_id, landing_page_id, redirect_url, subid1, subid2, subid3, created_at')
       .limit(PERFORMANCE_ROW_LIMIT);
     if (affiliateIds?.length) query = query.in('affiliate_id', affiliateIds);
     if (bounds.start) query = query.gte('created_at', bounds.start);
@@ -570,6 +570,7 @@ async function loadPerformanceClicks(
         rotator_id: row.rotator_id == null ? null : String(row.rotator_id),
         destination_id: row.destination_id == null ? null : String(row.destination_id),
         landing_page_id: row.landing_page_id == null ? null : String(row.landing_page_id),
+        redirect_url: row.redirect_url == null ? null : String(row.redirect_url),
         subid1: row.subid1 == null ? null : String(row.subid1),
         subid2: row.subid2 == null ? null : String(row.subid2),
         subid3: row.subid3 == null ? null : String(row.subid3),
@@ -590,6 +591,7 @@ function toPerformanceClick(click: {
   rotator_id: string | null;
   destination_id: string | null;
   landing_page_id?: string | null;
+  redirect_url?: string | null;
   subid1?: string | null;
   subid2?: string | null;
   subid3?: string | null;
@@ -602,6 +604,7 @@ function toPerformanceClick(click: {
     rotator_id: click.rotator_id,
     destination_id: click.destination_id,
     landing_page_id: click.landing_page_id ?? null,
+    redirect_url: click.redirect_url ?? null,
     subid1: click.subid1 ?? null,
     subid2: click.subid2 ?? null,
     subid3: click.subid3 ?? null,
