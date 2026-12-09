@@ -51,12 +51,14 @@ import {
   isSubidField,
   resolveEntityId,
   rotatorFilterOptions,
+  stripLandingUrl,
   rowMatchesPerformanceSelection,
   type PerformanceBreakdown,
   type PerformanceClick,
   type PerformanceFilterOptions,
   type PerformanceGroup,
   type PerformanceMonth,
+  type LandingLookup,
   type PerformanceIndexes,
   type PerformanceLead,
   type PerformanceMetrics,
@@ -492,6 +494,7 @@ export async function getPerformanceReport(options?: {
     clicks,
     leads,
     names: catalog.names,
+    landing: catalog.landing,
     subidField,
   });
   const monthSourceClicks = loadedMonthClicks ?? loadedClicks;
@@ -550,7 +553,7 @@ async function loadPerformanceClicks(
     const supabase = createServiceClient();
     let query = supabase
       .from('rotator_clicks')
-      .select('click_id, campaign_id, affiliate_id, rotator_id, destination_id, subid1, subid2, subid3, created_at')
+      .select('click_id, campaign_id, affiliate_id, rotator_id, destination_id, landing_page_id, subid1, subid2, subid3, created_at')
       .limit(PERFORMANCE_ROW_LIMIT);
     if (affiliateIds?.length) query = query.in('affiliate_id', affiliateIds);
     if (bounds.start) query = query.gte('created_at', bounds.start);
@@ -566,6 +569,7 @@ async function loadPerformanceClicks(
         affiliate_id: row.affiliate_id == null ? null : String(row.affiliate_id),
         rotator_id: row.rotator_id == null ? null : String(row.rotator_id),
         destination_id: row.destination_id == null ? null : String(row.destination_id),
+        landing_page_id: row.landing_page_id == null ? null : String(row.landing_page_id),
         subid1: row.subid1 == null ? null : String(row.subid1),
         subid2: row.subid2 == null ? null : String(row.subid2),
         subid3: row.subid3 == null ? null : String(row.subid3),
@@ -585,6 +589,7 @@ function toPerformanceClick(click: {
   affiliate_id: string | null;
   rotator_id: string | null;
   destination_id: string | null;
+  landing_page_id?: string | null;
   subid1?: string | null;
   subid2?: string | null;
   subid3?: string | null;
@@ -596,6 +601,7 @@ function toPerformanceClick(click: {
     affiliate_id: click.affiliate_id,
     rotator_id: click.rotator_id,
     destination_id: click.destination_id,
+    landing_page_id: click.landing_page_id ?? null,
     subid1: click.subid1 ?? null,
     subid2: click.subid2 ?? null,
     subid3: click.subid3 ?? null,
@@ -656,6 +662,7 @@ function toPerformanceLead(lead: {
   tracking?: {
     rotator_id?: string | null;
     destination_id?: string | null;
+    landing_page_id?: string | null;
     subid1?: string | null;
     subid2?: string | null;
     subid3?: string | null;
@@ -674,6 +681,7 @@ function toPerformanceLead(lead: {
     affiliate_id: lead.affiliate_id,
     rotator_id: tracking.rotator_id ?? null,
     destination_id: tracking.destination_id ?? null,
+    landing_page_id: tracking.landing_page_id ?? null,
     subid1: tracking.subid1 ?? null,
     subid2: tracking.subid2 ?? null,
     subid3: tracking.subid3 ?? null,
@@ -686,12 +694,21 @@ function toPerformanceLead(lead: {
   };
 }
 
-type CatalogEntity = { id: string; name: string; code: string | null; parentId: string | null };
+type CatalogEntity = {
+  id: string;
+  name: string;
+  code: string | null;
+  parentId: string | null;
+  landingPageId: string | null;
+  url: string | null;
+  deleted: boolean;
+};
 
 type PerformanceCatalog = {
   names: PerformanceNames;
   indexes: PerformanceIndexes;
   options: PerformanceFilterOptions;
+  landing: LandingLookup;
 };
 
 function labeled(rows: readonly CatalogEntity[]): Array<{ id: string; label: string }> {
@@ -705,7 +722,12 @@ function catalogFrom(entities: {
   affiliates: CatalogEntity[];
   rotators: CatalogEntity[];
   destinations: CatalogEntity[];
+  /** Includes soft-deleted pages so older clicks still resolve a name. */
+  landingPages: CatalogEntity[];
+  /** Includes soft-deleted destinations so a click can still find its page. */
+  destinationLinks: CatalogEntity[];
 }): PerformanceCatalog {
+  const landingNames = new Map(entities.landingPages.map((row) => [row.id, entityLabel(row.name, row.code)]));
   const names: PerformanceNames = {
     campaigns: new Map(entities.campaigns.map((row) => [row.id, entityLabel(row.name, row.code)])),
     affiliates: new Map(entities.affiliates.map((row) => [row.id, entityLabel(row.name, row.code)])),
@@ -717,7 +739,9 @@ function catalogFrom(entities: {
     affiliates: indexEntities(entities.affiliates),
     rotators: indexEntities(entities.rotators),
     destinations: indexEntities(entities.destinations),
+    landingPages: indexEntities(entities.landingPages),
   };
+  const landing = landingLookup(entities.landingPages, entities.destinationLinks, landingNames);
   return {
     names,
     indexes,
@@ -733,7 +757,31 @@ function catalogFrom(entities: {
         })),
       ),
     },
+    landing,
   };
+}
+
+function landingLookup(
+  pages: readonly CatalogEntity[],
+  destinations: readonly CatalogEntity[],
+  names: ReadonlyMap<string, string>,
+): LandingLookup {
+  const pageUrls = new Map<string, string>();
+  const urlPages = new Map<string, string>();
+  const remember = (pageId: string, rawUrl: string | null) => {
+    const url = rawUrl ? stripLandingUrl(rawUrl) : '';
+    if (!pageId || !url) return;
+    if (!pageUrls.has(pageId)) pageUrls.set(pageId, url);
+    if (!urlPages.has(url)) urlPages.set(url, pageId);
+  };
+  for (const page of pages) remember(page.id, page.url);
+  const destinationPages = new Map<string, string>();
+  for (const destination of destinations) {
+    if (!destination.landingPageId) continue;
+    destinationPages.set(destination.id, destination.landingPageId);
+    remember(destination.landingPageId, destination.url);
+  }
+  return { names, destinationPages, pageUrls, urlPages };
 }
 
 function memoryCatalogEntities(): {
@@ -741,8 +789,19 @@ function memoryCatalogEntities(): {
   affiliates: CatalogEntity[];
   rotators: CatalogEntity[];
   destinations: CatalogEntity[];
+  landingPages: CatalogEntity[];
+  destinationLinks: CatalogEntity[];
 } {
   const store = getRotatorMemoryStore();
+  const destinations = [...store.destinations.values()].map((destination) => ({
+    id: destination.id,
+    name: destination.label,
+    code: destination.short_code ?? null,
+    parentId: destination.rotator_id,
+    landingPageId: destination.landing_page_id,
+    url: destination.destination_url,
+    deleted: false,
+  }));
   return {
     campaigns: [],
     affiliates: [],
@@ -751,35 +810,39 @@ function memoryCatalogEntities(): {
       name: rotator.name,
       code: rotator.short_code ?? null,
       parentId: null,
+      landingPageId: null,
+      url: null,
+      deleted: false,
     })),
-    destinations: [...store.destinations.values()].map((destination) => ({
-      id: destination.id,
-      name: destination.label,
-      code: destination.short_code ?? null,
-      parentId: destination.rotator_id,
-    })),
+    destinations,
+    landingPages: [],
+    destinationLinks: destinations,
   };
 }
 
 async function fetchCatalogTable(
   supabase: ReturnType<typeof createServiceClient>,
-  table: 'campaigns' | 'affiliate_companies' | 'rotators' | 'rotator_destinations',
+  table: 'campaigns' | 'affiliate_companies' | 'rotators' | 'rotator_destinations' | 'landing_pages',
   labelColumn: 'name' | 'label',
   parentColumn?: 'rotator_id',
   ids?: string[],
+  extras?: { includeDeleted?: boolean; landingPage?: boolean; url?: boolean },
 ): Promise<CatalogEntity[]> {
   if (ids && ids.length === 0) return [];
   if (ids && ids.length > 500) {
     const rows: CatalogEntity[] = [];
     for (let index = 0; index < ids.length; index += 500) {
-      rows.push(...(await fetchCatalogTable(supabase, table, labelColumn, parentColumn, ids.slice(index, index + 500))));
+      rows.push(...(await fetchCatalogTable(supabase, table, labelColumn, parentColumn, ids.slice(index, index + 500), extras)));
     }
     return rows;
   }
-  const columns = ['id', labelColumn, 'short_code', parentColumn].filter(Boolean).join(', ');
+  const columns = ['id', labelColumn, 'short_code', 'deleted_at', parentColumn, extras?.landingPage ? 'landing_page_id' : '', extras?.url ? 'destination_url' : '']
+    .filter(Boolean)
+    .join(', ');
   const rows: CatalogEntity[] = [];
   for (let from = 0; from < 5000; from += 1000) {
-    let query = supabase.from(table).select(columns).is('deleted_at', null).range(from, from + 999);
+    let query = supabase.from(table).select(columns).range(from, from + 999);
+    if (!extras?.includeDeleted) query = query.is('deleted_at', null);
     if (ids) query = query.in('id', ids.slice(0, 500));
     const { data, error } = await query;
     if (error || !data?.length) break;
@@ -789,6 +852,9 @@ async function fetchCatalogTable(
         name: String(row[labelColumn] ?? ''),
         code: row.short_code == null ? null : String(row.short_code),
         parentId: parentColumn && row[parentColumn] != null ? String(row[parentColumn]) : null,
+        landingPageId: row.landing_page_id == null ? null : String(row.landing_page_id),
+        url: row.destination_url == null ? null : String(row.destination_url),
+        deleted: row.deleted_at != null,
       });
     }
     if (data.length < 1000) break;
@@ -802,22 +868,30 @@ async function loadPerformanceCatalog(scope: PartnerScope): Promise<PerformanceC
   try {
     const supabase = createServiceClient();
     const affiliateIds = scope.mode === 'assigned' ? scope.affiliateIds : undefined;
-    const [campaigns, affiliates, rotators, destinations] = await Promise.all([
+    const [campaigns, affiliates, rotators, destinationLinks, landingPages] = await Promise.all([
       fetchCatalogTable(supabase, 'campaigns', 'name'),
       fetchCatalogTable(supabase, 'affiliate_companies', 'name', undefined, affiliateIds),
       fetchCatalogTable(supabase, 'rotators', 'name'),
-      fetchCatalogTable(supabase, 'rotator_destinations', 'label', 'rotator_id'),
+      fetchCatalogTable(supabase, 'rotator_destinations', 'label', 'rotator_id', undefined, {
+        includeDeleted: true,
+        landingPage: true,
+        url: true,
+      }),
+      fetchCatalogTable(supabase, 'landing_pages', 'label', undefined, undefined, { includeDeleted: true, url: true }),
     ]);
     const merge = (base: CatalogEntity[], extra: CatalogEntity[]) => {
       const byId = new Map(base.map((row) => [row.id, row]));
       for (const row of extra) byId.set(row.id, row);
       return [...byId.values()];
     };
+    const links = merge(memory.destinationLinks, destinationLinks);
     return catalogFrom({
       campaigns: merge(memory.campaigns, campaigns),
       affiliates: merge(memory.affiliates, affiliates),
       rotators: merge(memory.rotators, rotators),
-      destinations: merge(memory.destinations, destinations),
+      destinations: links.filter((row) => !row.deleted),
+      landingPages: merge(memory.landingPages, landingPages),
+      destinationLinks: links,
     });
   } catch {
     return catalogFrom(memory);
