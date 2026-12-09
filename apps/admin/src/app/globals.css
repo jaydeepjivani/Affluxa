@@ -103,12 +103,19 @@ pre {
   font-family: var(--font-mono-stack);
 }
 
-/* SweetAlert2 replaces window.confirm and window.alert. Match the app type. */
+/*
+ * SweetAlert2 mounts on document.body, outside the Clear+ theme. That theme
+ * uses the app sans font for headings as well as body copy. Buttons do not
+ * inherit a family from their parent, so set it on the title, message, and
+ * actions explicitly.
+ */
 .swal2-popup {
   border-radius: 18px !important;
-  font-family: var(--font-sans-stack), sans-serif !important;
 }
 
-.swal2-title {
-  font-family: var(--font-display-stack), serif !important;
+.swal2-popup,
+.swal2-popup .swal2-title,
+.swal2-popup .swal2-html-container,
+.swal2-popup button.swal2-styled {
+  font-family: var(--font-sans-stack), system-ui, sans-serif;
 }
