@@ -11,7 +11,7 @@ import {
 const AFFILIATE = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
 describe('M03.6/M03.7 postback config and dispatch', () => {
-  it('rejects SSRF and secret-like query templates', () => {
+  it('rejects SSRF templates and allows partner token query params', () => {
     expect(
       validatePostbackUrlTemplate('https://127.0.0.1/pb?click={click_id}').ok,
     ).toBe(false);
@@ -19,13 +19,22 @@ describe('M03.6/M03.7 postback config and dispatch', () => {
       validatePostbackUrlTemplate('http://evil.example/pb').ok,
     ).toBe(false);
     expect(
+      validatePostbackUrlTemplate('https://{click_id}.example/pb').ok,
+    ).toBe(false);
+    expect(
       validatePostbackUrlTemplate(
         'https://tracker.example/pb?api_key=abc&click={click_id}',
       ).ok,
-    ).toBe(false);
-    expect(
-      validatePostbackUrlTemplate('https://{click_id}.example/pb').ok,
-    ).toBe(false);
+    ).toBe(true);
+    const partner = validatePostbackUrlTemplate(
+      'https://lma.clicks9.com/npb/?token=1322b2c641394ffe8269c64e9609c0ed&m=3229&clickid=%7Bsub1%7D&price=%7Bpayout%7D',
+    );
+    expect(partner.ok).toBe(true);
+    if (partner.ok) {
+      expect(partner.value).toContain('token=1322b2c641394ffe8269c64e9609c0ed');
+      expect(partner.value).toContain('clickid={sub1}');
+      expect(partner.value).toContain('price={payout}');
+    }
     expect(
       validatePostbackUrlTemplate(
         'https://tracker.example/pb?click={click_id}&payout={payout}',

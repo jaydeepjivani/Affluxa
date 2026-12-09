@@ -13,6 +13,14 @@ describe('postback view helpers', () => {
 
   it('checks URL safety with the server validator', () => {
     expect(urlChecks('https://t.example/pb?x={click_id}').valid).toBe(true);
+    expect(
+      urlChecks(
+        'https://lma.clicks9.com/npb/?token=1322b2c641394ffe8269c64e9609c0ed&m=3229&clickid={sub1}&price={payout}',
+      ).valid,
+    ).toBe(true);
+    expect(urlChecks('https://t.example/pb?token=abc').checks.map((check) => check.text)).not.toContain(
+      'No secret-like query parameter names',
+    );
     const bad = urlChecks('http://localhost/pb');
     expect(bad.valid).toBe(false);
     expect(bad.checks.find((c) => c.text === 'Uses https')?.ok).toBe(false);

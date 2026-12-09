@@ -77,10 +77,6 @@ export function urlChecks(template: string): { valid: boolean; error: string | n
       ok: result.ok || !/private|local/.test(result.error),
       text: 'Public host (no private or local addresses)',
     },
-    {
-      ok: result.ok || !/secret-like/.test(result.error),
-      text: 'No secret-like query parameter names',
-    },
     { ok: unknownMacros.length === 0, text: unknownMacros.length ? `Unknown macros: ${unknownMacros.join(', ')}` : 'Only allowed macros' },
   ];
   return { valid: result.ok, error: result.ok ? null : result.error, checks, unknownMacros };
