@@ -16,6 +16,7 @@ import {
   listAffiliateOwnLinks,
   listAffiliatePostbacks,
   updateAffiliateNotificationSettings,
+  updateAffiliatePostback,
   updateAffiliateProfile,
   uploadAffiliateInvoiceDocument,
 } from './portal-service';
@@ -222,7 +223,38 @@ describe('affiliate portal service', () => {
     expect(created.ok).toBe(true);
     if (!created.ok) return;
     expect(created.value.affiliate_id).toBe(AFFILIATE);
+    expect(created.value.fire_on).toEqual(['lead.accepted']);
+    expect(created.value.fire_on_status).toEqual(['sold']);
     expect(created.value).not.toHaveProperty('secret_value');
+
+    const edited = await updateAffiliatePostback(AFFILIATE, USER, created.value.id, {
+      name: 'Sold PB',
+      status: 'active',
+      url_template: 'https://hooks.example.com/pb?click={click_id}',
+      fire_on: ['lead.rejected'],
+      fire_on_status: ['rejected'],
+      http_method: 'GET',
+      campaign_id: CAMPAIGN,
+    });
+    expect(edited.ok).toBe(true);
+    if (!edited.ok) return;
+    expect(edited.value.fire_on).toEqual(['lead.accepted']);
+    expect(edited.value.fire_on_status).toEqual(['sold']);
+
+    const legacy = getPostbackConfigStore().get(created.value.id);
+    if (legacy) {
+      getPostbackConfigStore().set(created.value.id, {
+        ...legacy,
+        fire_on: ['lead.sold'],
+        fire_on_status: ['rejected'],
+      });
+    }
+    const paused = await updateAffiliatePostback(AFFILIATE, USER, created.value.id, { status: 'disabled' });
+    expect(paused.ok).toBe(true);
+    if (!paused.ok) return;
+    expect(paused.value.status).toBe('disabled');
+    expect(paused.value.fire_on).toEqual(['lead.sold']);
+    expect(paused.value.fire_on_status).toEqual(['rejected']);
 
     const foreignCampaign = await createAffiliatePostback(AFFILIATE, USER, {
       name: 'Bad PB',

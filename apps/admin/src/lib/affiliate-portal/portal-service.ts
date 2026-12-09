@@ -27,6 +27,10 @@ import {
   type PostbackConfig,
   type PostbackLog,
 } from '@affluxa/shared';
+import {
+  PORTAL_POSTBACK_EVENT,
+  PORTAL_POSTBACK_LEAD_STATUS,
+} from '@/lib/affiliate-portal/postbacks-view';
 import { activeTrackingHostsByCampaign } from '@/lib/tracking-domains/domain-service';
 import { applyCampaignTrackingHosts, assembleAffiliateOwnLinks, resolveAffiliateLinkOrigin, shouldLoadLiveAffiliateLinks } from './own-links';
 import {
@@ -290,6 +294,22 @@ export async function listAffiliatePostbacks(
   };
 }
 
+/**
+ * Partner creates and edits always store lead.accepted + sold.
+ * A pause/resume patch sends only status, and leaves the saved event alone.
+ */
+function lockPortalPostbackEvents(input: object, options?: { keepStatusOnly?: boolean }): object {
+  if (options?.keepStatusOnly) {
+    const keys = Object.keys(input).filter((key) => key !== 'affiliate_id');
+    if (keys.length === 1 && keys[0] === 'status') return input;
+  }
+  return {
+    ...input,
+    fire_on: [PORTAL_POSTBACK_EVENT],
+    fire_on_status: [PORTAL_POSTBACK_LEAD_STATUS],
+  };
+}
+
 export async function createAffiliatePostback(
   sessionAffiliateId: string,
   actorId: string,
@@ -299,7 +319,7 @@ export async function createAffiliatePostback(
     return { ok: false, error: 'Payload must be an object.', status: 400 };
   }
   const data = {
-    ...(input as object),
+    ...lockPortalPostbackEvents(input as object),
     affiliate_id: sessionAffiliateId,
   };
   const parsed = validatePostbackConfigWrite(data);
@@ -358,7 +378,7 @@ export async function updateAffiliatePostback(
   const updated = await updatePostbackConfig(
     postbackId,
     {
-      ...(input as object),
+      ...lockPortalPostbackEvents(input as object, { keepStatusOnly: true }),
       affiliate_id: sessionAffiliateId,
     },
     actorId,

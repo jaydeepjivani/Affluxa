@@ -33,9 +33,13 @@ describe('PortalPostbackConfigureScreen', () => {
     expect(html).not.toContain('name="affiliate_id"');
     expect(html).toContain('value="lead.accepted"');
     expect(html).toContain('value="sold"');
+    expect(html).toContain('Buyer accepted the lead');
+    expect(html).toContain('Fires only when the lead status is sold.');
+    expect(html).not.toContain('Buyer rejected after review');
+    expect(html).not.toContain('Payout changed');
+    expect(html).not.toContain('Status changed');
     expect(html).toContain('Only campaigns you’re actively assigned to');
     expect(html).toContain('Macros · click to add');
-    expect(html).toContain('Buyer rejected after review');
     expect(html).toContain('URL safety');
     expect(html).toContain('Enter an endpoint URL to check it.');
     expect(html).toContain('Example · a sold lead from your click');
@@ -49,7 +53,10 @@ describe('PortalPostbackConfigureScreen', () => {
     const html = render({ editId: config.id, logs: { ok: true, value: logs } });
     expect(html).toContain('Edit “Voluum · Sold”');
     expect(html).toContain(`name="id" value="${config.id}"`);
-    expect(html).toContain('value="lead.sold,lead.payout_updated"');
+    expect(html).toContain('value="lead.accepted"');
+    expect(html).toContain('value="sold"');
+    expect(html).not.toContain('value="lead.sold,lead.payout_updated"');
+    expect(html).not.toContain('Payout changed');
     expect(html).toContain('Secret set · leave blank to keep');
     expect(html).toContain('Save changes');
     expect(html).toContain('Changes apply to new events');

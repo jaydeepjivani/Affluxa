@@ -379,6 +379,22 @@
   color: var(--p-acc);
 }
 
+.lockedChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lockedToggle {
+  cursor: default;
+  border-color: var(--p-acc);
+  background: var(--p-soft);
+}
+
+.lockedToggle b {
+  color: var(--p-acc);
+}
+
 .optionsRow {
   display: grid;
   /* Two per row (Method + Status, then the secret pair): four don't fit the form column. */

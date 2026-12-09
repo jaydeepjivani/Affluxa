@@ -22,7 +22,9 @@ describe('/portal/help', () => {
     expect(html).toContain('click_id');
     expect(html).toContain('sub1 / sub2 / sub3 / sub4 / sub5');
     expect(html).toContain('{payout}');
-    expect(html).toContain('lead.sold');
+    expect(html).toContain('lead.accepted');
+    expect(html).toContain('lead status <code>sold</code>');
+    expect(html).not.toContain('lead.sold');
     expect(html).toContain('PDF, PNG or JPEG only, up to 10 MB');
     expect(html).toContain('Upload needed');
     expect(html).toContain('Needs changes');

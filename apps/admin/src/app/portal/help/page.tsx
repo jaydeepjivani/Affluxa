@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { POSTBACK_EVENTS, POSTBACK_MACROS, TRACKING_MACRO_GUIDANCE } from '@affluxa/shared';
+import { POSTBACK_MACROS, TRACKING_MACRO_GUIDANCE } from '@affluxa/shared';
 import { requirePortalPage } from '@/lib/affiliate-portal/portal-page';
 import { PORTAL_INVOICE_STATUS_LABEL } from '@/lib/affiliate-portal/invoices-view';
 import { resolveRequestHostBrand } from '@/lib/system/host-brands';
@@ -105,16 +105,8 @@ export function PortalHelpScreen({ shell, timezone, contact }: { shell: PortalSh
                 <p>Use sub IDs for your own placements or creatives; they come back to you in postbacks.</p>
               </Faq>
               <Faq id="postbacks" question="What are postbacks and which macros can I use?">
-                <p>A postback is a server-to-server call from {product} to your own tracker when something happens to one of your leads. Add a URL on the Postbacks page and choose the events it fires for:</p>
-                <div className={ui.chips}>
-                  {POSTBACK_EVENTS.map((event) => (
-                    <span key={event} className={ui.chip}>
-                      <code>{event}</code>
-                    </span>
-                  ))}
-                </div>
                 <p>
-                  You can also limit a postback to specific lead statuses (sold, rejected, and the rest). Leave that empty to fire for every status of the selected events. Status changed is the event that can carry more than one status.
+                  A postback is a server-to-server call from {product} to your own tracker when one of your leads is accepted and its status is sold. Add a URL on the Postbacks page. Partner postbacks always fire on <code>lead.accepted</code> for lead status <code>sold</code>.
                 </p>
                 <p>Put macros in the URL; {product} replaces them (URL-encoded) when it sends the call:</p>
                 <div className={ui.chips}>
