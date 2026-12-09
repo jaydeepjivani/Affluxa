@@ -22,6 +22,7 @@ const click = (over: Partial<PerformanceClick> = {}): PerformanceClick => ({
   affiliate_id: 'aff-1',
   rotator_id: 'rot-1',
   destination_id: 'dest-1',
+  landing_page_id: null,
   subid1: 'one',
   subid2: 'fb',
   subid3: 'three',
@@ -38,6 +39,7 @@ const lead = (over: Partial<PerformanceLead> = {}): PerformanceLead => ({
   subid2: 'fb',
   subid3: 'three',
   click_id: 'clk-1',
+  landing_page_id: null,
   lp_url: 'https://offer.example/lp?click=1&subid=fb',
   status: 'sold',
   payout: 12.5,
@@ -184,6 +186,43 @@ describe('performance breakdowns', () => {
     expect(page?.metrics.leads).toBe(2);
     expect(page?.metrics.clicks).toBe(1);
     expect(byUrl.groups.find((group) => group.label === '—')?.metrics.clicks).toBe(1);
+  });
+
+  it('names a landing URL row from the landing page on the rotator click', () => {
+    const landing = {
+      names: new Map([['lp-1', 'Roof page (333333333)']]),
+      destinationPages: new Map([['dest-1', 'lp-1']]),
+      pageUrls: new Map([['lp-1', 'https://offer.example/lp']]),
+      urlPages: new Map([['https://offer.example/lp', 'lp-1']]),
+    };
+    const report = aggregatePerformance({
+      breakdown: 'lp_url',
+      landing,
+      clicks: [
+        click({ landing_page_id: 'lp-1' }),
+        click({ click_id: 'clk-via-dest', landing_page_id: null, destination_id: 'dest-1' }),
+        click({ click_id: 'clk-orphan', landing_page_id: null, destination_id: 'dest-missing' }),
+      ],
+      leads: [lead({ lp_url: null, landing_page_id: null })],
+    });
+    const page = report.groups.find((group) => group.label === 'Roof page (333333333)');
+    expect(page?.metrics).toMatchObject({ clicks: 2, leads: 1, sold: 1 });
+    expect(report.groups.find((group) => group.label === '—')?.metrics.clicks).toBe(1);
+
+    const fromCode = alignPerformanceRows(
+      [click({ landing_page_id: null })],
+      [lead({ click_id: null, lp_url: null, landing_page_id: '333333333' })],
+      {
+        campaigns: indexEntities([]),
+        affiliates: indexEntities([]),
+        rotators: indexEntities([]),
+        destinations: indexEntities([]),
+        landingPages: indexEntities([{ id: 'lp-1', code: '333333333' }]),
+      },
+    );
+    const coded = aggregatePerformance({ breakdown: 'lp_url', landing, clicks: fromCode.clicks, leads: fromCode.leads });
+    expect(coded.groups.find((group) => group.key === 'page:lp-1')?.metrics).toMatchObject({ clicks: 1, leads: 1 });
+    expect(coded.groups.find((group) => group.key === 'page:lp-1')?.label).toBe('Roof page (333333333)');
   });
 
   it('lists every day of the current month and keeps a lead on its calendar day', () => {

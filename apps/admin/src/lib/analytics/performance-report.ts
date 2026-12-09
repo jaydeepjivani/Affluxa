@@ -51,6 +51,8 @@ export type PerformanceClick = {
   affiliate_id: string | null;
   rotator_id: string | null;
   destination_id: string | null;
+  /** Landing page recorded on the rotator click. */
+  landing_page_id: string | null;
   subid1: string | null;
   subid2: string | null;
   subid3: string | null;
@@ -66,6 +68,8 @@ export type PerformanceLead = {
   subid2: string | null;
   subid3: string | null;
   click_id: string | null;
+  /** Tracking `landing_page_id`, a uuid or the page's public code. */
+  landing_page_id: string | null;
   /** Raw lead field `lp_url`, query string included. */
   lp_url: string | null;
   status: string;
@@ -157,6 +161,20 @@ export type PerformanceIndexes = {
   affiliates: EntityIndex;
   rotators: EntityIndex;
   destinations: EntityIndex;
+  /** Present when the catalog loaded landing pages. Codes on leads resolve to those ids. */
+  landingPages?: EntityIndex;
+};
+
+/** How a click or lead finds the landing page name shown on the Landing URL breakdown. */
+export type LandingLookup = {
+  /** Landing page id -> display name. */
+  names: ReadonlyMap<string, string>;
+  /** Destination id -> landing page id. */
+  destinationPages: ReadonlyMap<string, string>;
+  /** Landing page id -> destination URL with the query string removed. */
+  pageUrls: ReadonlyMap<string, string>;
+  /** That same URL -> landing page id. */
+  urlPages: ReadonlyMap<string, string>;
 };
 
 /**
@@ -174,6 +192,7 @@ export function alignPerformanceRows(
     affiliate_id: resolveEntityId(click.affiliate_id, indexes.affiliates),
     rotator_id: resolveEntityId(click.rotator_id, indexes.rotators),
     destination_id: resolveEntityId(click.destination_id, indexes.destinations),
+    landing_page_id: resolveEntityId(click.landing_page_id, indexes.landingPages),
   }));
   const byClick = new Map(alignedClicks.map((click) => [click.click_id, click]));
   const alignedLeads = leads.map((lead) => {
@@ -184,6 +203,7 @@ export function alignPerformanceRows(
       affiliate_id: resolveEntityId(lead.affiliate_id ?? click?.affiliate_id ?? null, indexes.affiliates),
       rotator_id: click?.rotator_id ? click.rotator_id : resolveEntityId(lead.rotator_id, indexes.rotators),
       destination_id: click?.destination_id ? click.destination_id : resolveEntityId(lead.destination_id, indexes.destinations),
+      landing_page_id: click?.landing_page_id ? click.landing_page_id : resolveEntityId(lead.landing_page_id, indexes.landingPages),
       subid1: lead.subid1 ?? click?.subid1 ?? null,
       subid2: lead.subid2 ?? click?.subid2 ?? null,
       subid3: lead.subid3 ?? click?.subid3 ?? null,
@@ -381,6 +401,8 @@ export function aggregatePerformance(input: {
   clicks: readonly PerformanceClick[];
   leads: readonly PerformanceLead[];
   names?: PerformanceNames;
+  /** Landing page names and the destination / URL links that find them. */
+  landing?: LandingLookup;
   /** Which lead/click subid groups the Subid breakdown. Defaults to subid2. */
   subidField?: SubidField;
 }): { groups: PerformanceGroup[]; totals: PerformanceMetrics } {
@@ -389,7 +411,7 @@ export function aggregatePerformance(input: {
   const groups = new Map<string, GroupBucket>();
 
   if (input.breakdown === 'lp_url') {
-    aggregateLanding(groups, input.clicks, input.leads);
+    aggregateLanding(groups, input.clicks, input.leads, input.landing ?? EMPTY_LANDING);
   } else {
     for (const click of input.clicks) addClick(groups, input.breakdown, click, names, subidField);
     for (const lead of input.leads) addLead(groups, input.breakdown, lead, names, subidField);
@@ -491,17 +513,81 @@ function addLead(
   applyLead(bucket(groups, placed.key, placed.label).metrics, lead);
 }
 
-function aggregateLanding(groups: Map<string, GroupBucket>, clicks: readonly PerformanceClick[], leads: readonly PerformanceLead[]): void {
-  const urlByClick = new Map<string, string>();
+const EMPTY_LANDING: LandingLookup = {
+  names: new Map(),
+  destinationPages: new Map(),
+  pageUrls: new Map(),
+  urlPages: new Map(),
+};
+
+type LandingHit = { pageId: string; url: string };
+
+function landingPageName(pageId: string, landing: LandingLookup): string {
+  if (!pageId) return '';
+  return landing.names.get(pageId)?.trim() ?? '';
+}
+
+function mergeLanding(a: LandingHit, b: LandingHit): LandingHit {
+  return { pageId: a.pageId || b.pageId, url: a.url || b.url };
+}
+
+function clickLanding(click: PerformanceClick, landing: LandingLookup): LandingHit {
+  const fromDestination = click.destination_id ? landing.destinationPages.get(click.destination_id) ?? '' : '';
+  let pageId = (click.landing_page_id || fromDestination).trim();
+  let url = pageId ? landing.pageUrls.get(pageId) ?? '' : '';
+  if (!pageId && url) pageId = landing.urlPages.get(url) ?? '';
+  return { pageId, url };
+}
+
+function leadLanding(lead: PerformanceLead, landing: LandingLookup): LandingHit {
+  const url = lead.lp_url ? stripLandingUrl(lead.lp_url) : '';
+  let pageId = (lead.landing_page_id ?? '').trim();
+  if (!pageId && url) pageId = landing.urlPages.get(url) ?? '';
+  if (pageId && !url) {
+    return { pageId, url: landing.pageUrls.get(pageId) ?? '' };
+  }
+  return { pageId, url };
+}
+
+/** Named pages group together. A URL is the group only when the page name is unknown. */
+function landingKey(hit: LandingHit, landing: LandingLookup): string {
+  if (hit.pageId && landingPageName(hit.pageId, landing)) return `page:${hit.pageId}`;
+  if (hit.url) return `url:${hit.url}`;
+  if (hit.pageId) return `page:${hit.pageId}`;
+  return '';
+}
+
+function landingLabel(hit: LandingHit, landing: LandingLookup): string {
+  return landingPageName(hit.pageId, landing) || hit.url || '—';
+}
+
+function aggregateLanding(
+  groups: Map<string, GroupBucket>,
+  clicks: readonly PerformanceClick[],
+  leads: readonly PerformanceLead[],
+  landing: LandingLookup,
+): void {
+  const byClick = new Map<string, LandingHit>();
+  for (const click of clicks) {
+    if (!click.click_id) continue;
+    byClick.set(click.click_id, clickLanding(click, landing));
+  }
   for (const lead of leads) {
-    const key = lead.lp_url ? stripLandingUrl(lead.lp_url) : '';
-    const group = bucket(groups, key, key || '—');
-    applyLead(group.metrics, lead);
-    if (lead.click_id && key && !urlByClick.has(lead.click_id)) urlByClick.set(lead.click_id, key);
+    if (!lead.click_id) continue;
+    const previous = byClick.get(lead.click_id) ?? { pageId: '', url: '' };
+    byClick.set(lead.click_id, mergeLanding(previous, leadLanding(lead, landing)));
+  }
+  const place = (hit: LandingHit) => {
+    const key = landingKey(hit, landing);
+    return bucket(groups, key, landingLabel(hit, landing));
+  };
+  for (const lead of leads) {
+    const hit = lead.click_id ? byClick.get(lead.click_id) ?? leadLanding(lead, landing) : leadLanding(lead, landing);
+    applyLead(place(hit).metrics, lead);
   }
   for (const click of clicks) {
-    const key = urlByClick.get(click.click_id) ?? '';
-    bucket(groups, key, key || '—').metrics.clicks += 1;
+    const hit = (click.click_id ? byClick.get(click.click_id) : undefined) ?? clickLanding(click, landing);
+    place(hit).metrics.clicks += 1;
   }
 }
 
