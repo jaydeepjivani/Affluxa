@@ -83,9 +83,10 @@ function isPrivateOrLocalHostname(hostname: string): boolean {
   return false;
 }
 
-/** Validate destination URLs used for redirects/assignments (https-only, no SSRF targets). */
+/** Validate destination URLs used for redirects/assignments (https-only, no SSRF targets). Postbacks pass allowHttp. */
 export function validateDestinationUrl(
   value: unknown,
+  options?: { allowHttp?: boolean },
 ): { ok: true; value: string } | { ok: false; error: string } {
   const raw = String(value ?? '').trim();
   if (!raw) return { ok: false, error: 'destination_url is required.' };
@@ -100,8 +101,12 @@ export function validateDestinationUrl(
     return { ok: false, error: 'destination_url must be a valid absolute URL.' };
   }
 
-  if (url.protocol !== 'https:') {
-    return { ok: false, error: 'destination_url must use https.' };
+  const allowHttp = options?.allowHttp === true;
+  if (url.protocol !== 'https:' && !(allowHttp && url.protocol === 'http:')) {
+    return {
+      ok: false,
+      error: allowHttp ? 'destination_url must use http or https.' : 'destination_url must use https.',
+    };
   }
   if (url.username || url.password) {
     return { ok: false, error: 'destination_url must not include credentials.' };

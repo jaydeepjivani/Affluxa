@@ -125,7 +125,7 @@ function decodePercentEncodedMacros(template: string): string {
   return template.replace(/%7B([a-z0-9_]+)%7D/gi, '{$1}');
 }
 
-/** Validate postback URL template: https, no private hosts, macros allowed as path/query tokens. */
+/** Validate postback URL template: http or https, no private hosts, macros allowed as path/query tokens. */
 export function validatePostbackUrlTemplate(
   value: unknown,
 ): { ok: true; value: string } | { ok: false; error: string } {
@@ -138,7 +138,7 @@ export function validatePostbackUrlTemplate(
   // Replace macros with placeholder tokens so URL() can parse.
   const placeholder = 'macro';
   const substituted = raw.replace(/\{[a-z0-9_]+\}/gi, placeholder);
-  const validated = validateDestinationUrl(substituted);
+  const validated = validateDestinationUrl(substituted, { allowHttp: true });
   if (!validated.ok) {
     return {
       ok: false,
@@ -148,7 +148,7 @@ export function validatePostbackUrlTemplate(
 
   // Reject macros in the hostname (SSRF via macro expansion). Query names such as
   // token are allowed: partner postbacks often carry a fixed token in the URL.
-  const hostMatch = raw.match(/^https:\/\/([^/?#]+)/i);
+  const hostMatch = raw.match(/^https?:\/\/([^/?#]+)/i);
   if (hostMatch && /\{[a-z0-9_]+\}/i.test(hostMatch[1])) {
     return {
       ok: false,
@@ -163,7 +163,7 @@ export function validatePostbackUrlTemplate(
 export function assertSafePostbackRequestUrl(
   value: unknown,
 ): { ok: true; value: string } | { ok: false; error: string } {
-  const validated = validateDestinationUrl(value);
+  const validated = validateDestinationUrl(value, { allowHttp: true });
   if (!validated.ok) {
     return {
       ok: false,

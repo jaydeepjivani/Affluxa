@@ -183,7 +183,7 @@ export function PostbackForm({
         </div>
         <label className={ui.field} htmlFor="pb-url">
           <span className={ui.fieldLabel}>
-            URL template (https) *<span className={ui.fieldHint}>{template.length} / 2048</span>
+            URL template (http or https) *<span className={ui.fieldHint}>{template.length} / 2048</span>
           </span>
           <input
             id="pb-url"
@@ -376,7 +376,7 @@ export function PostbackForm({
               </p>
             </>
           ) : (
-            <p className={ui.note}>A valid https URL template shows the request here, filled with sample values.</p>
+            <p className={ui.note}>A valid http or https URL template shows the request here, filled with sample values.</p>
           )}
           {secretHeader ? <span className={ui.mono}>{secretHeader}: ••••••</span> : null}
         </section>

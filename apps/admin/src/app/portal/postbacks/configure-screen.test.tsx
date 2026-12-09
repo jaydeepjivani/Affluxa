@@ -62,7 +62,7 @@ describe('PortalPostbackConfigureScreen', () => {
     expect(html).toContain('Changes apply to new events');
     expect(html).toMatch(/name="secret_value"[^>]*value=""/);
     // Live checks + preview for the stored template.
-    expect(html).toContain('Uses https');
+    expect(html).toContain('Uses http or https');
     expect(html).toContain('GET</span>https://track.example.com/pb?cid=');
     expect(html).toContain('X-NW-Signature: ••••••');
     // Recent attempts for this endpoint only (log-3 belongs to the paused one).
