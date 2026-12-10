@@ -48,6 +48,7 @@ describe('tracking links list', () => {
     expect(html).toContain('Last 7 days');
     for (const name of ['q', 'affiliate_id', 'campaign_id', 'pageSize']) expect(html).toContain(`name="${name}"`);
     expect(html).toContain('href="/tracking-links/new"');
+    expect(html).toContain('href="/tracking-links/test"');
   });
 
   it('searches by name and filters by affiliate / campaign', () => {
