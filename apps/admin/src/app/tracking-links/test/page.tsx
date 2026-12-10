@@ -18,9 +18,9 @@ export default async function PartnerLinkTestPage() {
   return (
     <ClearAdminShell
       brand={locale.brand}
-      activeHref="/tracking-links"
+      activeHref="/tracking-links/test"
       user={{ name: profile.display_name || profile.email || profile.id, detail: profile.role, grants: profile.grants }}
-      crumbs={[{ label: 'Traffic' }, { label: 'Tracking Links', href: '/tracking-links' }, { label: 'Test partner link' }]}
+      crumbs={[{ label: 'Traffic' }, { label: 'Test partner link' }]}
     >
       <PartnerLinkTest run={runPartnerLinkTest} fire={firePartnerLinkPostback} />
     </ClearAdminShell>

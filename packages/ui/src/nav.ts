@@ -10,6 +10,7 @@ export const ADMIN_NAV = [
   { href: '/leads', label: 'Leads' },
   { href: '/rotators', label: 'Link Rotators' },
   { href: '/tracking-links', label: 'Tracking Links' },
+  { href: '/tracking-links/test', label: 'Test partner link' },
   { href: '/tracking-domains', label: 'Tracking Domains' },
   { href: '/postbacks', label: 'Postbacks' },
   { href: '/whatsapp', label: 'WhatsApp Notifications' },
@@ -64,7 +65,7 @@ export const ADMIN_NAV_GROUPS: readonly NavGroup[] = [
   { id: 'overview', label: 'Overview', items: pick('/dashboard', '/reports') },
   { id: 'partners', label: 'Partners', items: pick('/affiliates', '/employees', '/assignments') },
   { id: 'campaigns', label: 'Campaigns', items: pick('/campaigns', '/landing-pages', '/campaign-parameters') },
-  { id: 'traffic', label: 'Traffic', items: pick('/leads', '/rotators', '/tracking-links', '/tracking-domains', '/postbacks') },
+  { id: 'traffic', label: 'Traffic', items: pick('/leads', '/rotators', '/tracking-links', '/tracking-links/test', '/tracking-domains', '/postbacks') },
   { id: 'messaging', label: 'Messaging', items: pick('/whatsapp', '/notification-logs') },
   { id: 'finance', label: 'Finance', items: pick('/invoices', '/payments') },
   {
@@ -91,6 +92,19 @@ export function activeNavGroup(activeHref?: string | null): NavGroup | null {
 export function isNavItemActive(href: string, activeHref?: string | null): boolean {
   if (!activeHref) return false;
   return activeHref === href || activeHref.startsWith(`${href}/`);
+}
+
+/**
+ * The nav href that should show as the current page. A longer match wins, so
+ * /tracking-links/test highlights Test partner link and not Tracking Links.
+ */
+export function activeNavHref(hrefs: readonly string[], activeHref?: string | null): string | null {
+  let best: string | null = null;
+  for (const href of hrefs) {
+    if (!isNavItemActive(href, activeHref)) continue;
+    if (!best || href.length > best.length) best = href;
+  }
+  return best;
 }
 
 export const AFFILIATE_NAV = [
