@@ -1,0 +1,45 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.url {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--p-line);
+  border-radius: 12px;
+  background: var(--p-soft);
+  word-break: break-all;
+  font-family: var(--font-mono-stack, ui-monospace, monospace);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.hops {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hop {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.step {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: var(--p-soft);
+  color: var(--p-acc);
+  font-size: 12px;
+  font-weight: 700;
+}

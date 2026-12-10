@@ -159,6 +159,9 @@ export function TrackingLinksListScreen({
             <p className={ui.lede}>Generate campaign/affiliate links with locked attribution and click IDs.</p>
           </div>
           <div className={ui.headerActions}>
+            <Link href="/tracking-links/test" className={ui.btn}>
+              Test partner link
+            </Link>
             <Link href="/rotators" className={ui.btn}>
               Link rotators
             </Link>

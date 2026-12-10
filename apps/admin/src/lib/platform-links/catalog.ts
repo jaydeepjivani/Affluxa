@@ -94,6 +94,7 @@ export const NEW_PLATFORM_PATHS = [
   '/postbacks/dispatch',
   '/postbacks/logs',
   '/tracking-links/new',
+  '/tracking-links/test',
   '/integrations/request-logs',
   '/integrations/webhook',
 ] as const;
@@ -327,6 +328,7 @@ function nameForPath(path: string): string {
   if (path === '/postbacks/dispatch') return 'Manual dispatch (admin test)';
   if (path === '/postbacks/logs') return 'Dispatch logs';
   if (path === '/tracking-links/new') return 'Create tracking link';
+  if (path === '/tracking-links/test') return 'Test partner link';
   if (path === '/tracking-domains/new') return 'Add tracking domain';
   if (path === '/integrations/request-logs') return 'Recent request logs';
   if (path === '/integrations/webhook') return 'CI4 webhook API';

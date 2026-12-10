@@ -168,6 +168,7 @@ describe('platform link catalog', () => {
       '/postbacks/dispatch',
       '/postbacks/logs',
       '/tracking-links/new',
+      '/tracking-links/test',
       '/integrations/request-logs',
     ];
     for (const path of expected) {
@@ -191,6 +192,9 @@ describe('platform link catalog', () => {
     );
     expect(links.find((item) => item.path === '/tracking-links/new')?.name).toBe(
       'Create tracking link',
+    );
+    expect(links.find((item) => item.path === '/tracking-links/test')?.name).toBe(
+      'Test partner link',
     );
     expect(
       links.find((item) => item.path === '/integrations/request-logs')?.name,

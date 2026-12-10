@@ -506,7 +506,12 @@ export const GUIDES: readonly Guide[] = [
       {
         title: 'Share with the partner',
         detail:
-          'Copy the URL or let the affiliate pull assigned links from the portal Links screen.',
+          'Copy the URL or let the affiliate pull assigned links from the portal Links screen. They place that URL in their own tracker, with their click-id macro on the parameter you will post back.',
+      },
+      {
+        title: 'Test their link',
+        detail:
+          'Tracking Links → Test partner link. Paste the URL from their dashboard, not the Affluxa assignment link. The test follows their redirect, shows the click id they appended, and can fire their postback with that id.',
       },
     ],
     howItWorks: [
