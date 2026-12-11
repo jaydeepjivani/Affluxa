@@ -158,6 +158,26 @@ export function entityLookupKeys(ids: readonly string[], index: EntityIndex): st
   return [...keys];
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Ids that can go in a `uuid` column filter.
+ * `entityLookupKeys` also returns 9-digit public codes. Those codes match rows held in memory,
+ * but `leads.affiliate_id` and `rotator_clicks.affiliate_id` are uuid columns. One code in the
+ * list makes Postgres reject the whole query, and the report then comes back empty.
+ */
+export function databaseEntityIds(ids: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const id of ids) {
+    const value = id.trim();
+    if (!UUID_RE.test(value) || seen.has(value)) continue;
+    seen.add(value);
+    out.push(value);
+  }
+  return out;
+}
+
 export type PerformanceIndexes = {
   campaigns: EntityIndex;
   affiliates: EntityIndex;
