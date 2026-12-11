@@ -349,7 +349,7 @@ function DashboardBody({
                     </caption>
                     <thead>
                       <tr>
-                        <th scope="col" className={styles.nameCol}>
+                        <th scope="col" className={by === 'landing_page' ? styles.urlCol : styles.nameCol}>
                           {column}
                         </th>
                         <th scope="col" className={ui.num}>
@@ -377,8 +377,8 @@ function DashboardBody({
                       {rows.map((row) => (
                         <tr key={row.key}>
                           <td>
-                            <b className={ui.ellipsis}>{row.label}</b>
-                            {row.sub ? <span className={`${ui.sub} ${ui.mono} ${ui.ellipsis}`}>{row.sub}</span> : null}
+                            <b className={by === 'landing_page' ? styles.urlLabel : ui.ellipsis}>{row.label}</b>
+                            {row.sub ? <span className={`${ui.sub} ${ui.mono} ${by === 'landing_page' ? styles.urlLabel : ui.ellipsis}`}>{row.sub}</span> : null}
                           </td>
                           <td className={ui.num}>{formatCount(row.clicks)}</td>
                           <td className={ui.num}>{formatCount(row.sent)}</td>
@@ -401,7 +401,7 @@ function DashboardBody({
                     <li key={row.key} className={ui.mCard}>
                       <div className={ui.mCardTop}>
                         <span className={styles.cellStack}>
-                          <b className={ui.ellipsis}>{row.label}</b>
+                          <b className={by === 'landing_page' ? styles.urlLabel : ui.ellipsis}>{row.label}</b>
                           {row.sub ? <span className={`${ui.sub} ${ui.mono}`}>{row.sub}</span> : null}
                         </span>
                         <span className={styles.mPayout}>{money(row.payout)}</span>

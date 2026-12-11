@@ -72,13 +72,23 @@ describe('portal dashboard', () => {
         ok: true,
         value: aggregates({
           by_landing_page: [
-            { key: 'https://offer.example/roof', label: 'https://offer.example/roof', clicks: 90, sent: 80, accepted: 40, sold: 20, filtered: 10, payout: 700 },
+            {
+              key: 'https://www.americahomequotes.com/v3-windows-quote',
+              label: 'https://www.americahomequotes.com/v3-windows-quote',
+              clicks: 90,
+              sent: 80,
+              accepted: 40,
+              sold: 20,
+              filtered: 10,
+              payout: 700,
+            },
             { key: 'unknown', label: 'unknown', clicks: 50, sent: 20, accepted: 20, sold: 10, filtered: 10, payout: 350 },
           ],
         }),
       },
     });
-    expect(landing).toContain('https://offer.example/roof');
+    expect(landing).toContain('https://www.americahomequotes.com/v3-windows-quote');
+    expect(landing).not.toContain('v3-win...');
     expect(landing).toContain('No landing page');
     expect(landing).not.toContain('Group by sub ID');
 
