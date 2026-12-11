@@ -170,6 +170,21 @@ export function destinationParamRows(urlString: string): Array<{ key: string; va
   return rows;
 }
 
+async function missingRedirect(response: Response, url: string): Promise<string> {
+  let snippet = '';
+  try {
+    snippet = (await response.text()).replace(/\s+/g, ' ').slice(0, 180);
+  } catch {
+    snippet = '';
+  }
+  const flagged = /fraud|disabled|blocked/i.test(snippet);
+  const where = `Last response was HTTP ${response.status} from ${url}.`;
+  if (flagged) {
+    return `Their tracker flagged the server request and did not send the Affluxa URL. Run the test in your browser so their click is recorded there. ${where}`;
+  }
+  return `Their link did not redirect to an Affluxa tracking URL. Paste the link from their dashboard, the one their platform uses to send the click. ${where}`;
+}
+
 function safeUrl(value: string): { ok: true; value: URL } | { ok: false; error: string } {
   const validated = validateDestinationUrl(value, { allowHttp: true });
   if (!validated.ok) return { ok: false, error: validated.error.replace(/^destination_url/, 'partner link') };
@@ -215,7 +230,10 @@ export async function followPartnerLink(
       response = await fetchImpl(key, {
         method: 'GET',
         redirect: 'manual',
-        headers: { accept: '*/*', 'user-agent': 'AffluxaLinkTest/1.0' },
+        headers: {
+          accept: 'text/html,application/xhtml+xml',
+          'user-agent': 'Mozilla/5.0 (compatible; AffluxaLinkTest/1.0)',
+        },
         signal: AbortSignal.timeout(8000),
       });
     } catch (error) {
@@ -227,10 +245,7 @@ export async function followPartnerLink(
     const redirected = response.status >= 300 && response.status < 400;
     if (!redirected || !location) {
       hops.push({ url: key, status: response.status, note: 'Answered without a redirect.' });
-      return {
-        ok: false,
-        error: 'Their link did not redirect to an Affluxa tracking URL. Paste the link from their dashboard, the one their platform uses to send the click.',
-      };
+      return { ok: false, error: await missingRedirect(response, key) };
     }
 
     let next: URL;

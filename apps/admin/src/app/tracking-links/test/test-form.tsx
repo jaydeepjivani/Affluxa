@@ -1,9 +1,10 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { useActionState, useRef, useState } from 'react';
 import { useFormStatus } from 'react-dom';
-import { renderPostbackUrl } from '@affluxa/shared';
+import { renderPostbackUrl, TRACKING_PROBE_SLUG } from '@affluxa/shared';
 import ui from '@/app/clear-ui.module.css';
+import { LINK_TEST_MESSAGE } from '@/lib/link-test/browser-capture';
 import {
   destinationParamRows,
   postbackContextFromInbound,
@@ -15,11 +16,12 @@ import styles from './test.module.css';
 const EMPTY_RUN: RunTestState = { url: '', error: null, preview: null };
 const EMPTY_FIRE: FireTestState = { ok: false, error: null };
 
-function RunButton() {
+function RunButton({ busy, onClick }: { busy: boolean; onClick: () => void }) {
   const { pending } = useFormStatus();
+  const waiting = pending || busy;
   return (
-    <button type="submit" className={ui.btnPrimary} disabled={pending}>
-      {pending ? 'Following their link…' : 'Run test'}
+    <button type="button" className={ui.btnPrimary} disabled={waiting} onClick={onClick}>
+      {waiting ? 'Following their link…' : 'Run test'}
     </button>
   );
 }
@@ -283,23 +285,115 @@ function Preview({
   );
 }
 
+function armTargets(hosts: readonly string[]): string[] {
+  const names = hosts.map((host) => host.trim().toLowerCase()).filter(Boolean);
+  const current = typeof window !== 'undefined' ? window.location.hostname.toLowerCase() : '';
+  const ordered = current ? [current, ...names.filter((host) => host !== current)] : names;
+  return [...new Set(ordered)];
+}
+
+function armUrl(host: string, token: string): string {
+  const local = host === 'localhost' || host.startsWith('127.');
+  const protocol = local ? window.location.protocol : 'https:';
+  return `${protocol}//${host}/r/${TRACKING_PROBE_SLUG}?arm=1&token=${encodeURIComponent(token)}`;
+}
+
 export function PartnerLinkTest({
+  hosts = [],
+  token = '',
   run,
   fire,
 }: {
+  hosts?: readonly string[];
+  token?: string;
   run: (state: RunTestState, formData: FormData) => Promise<RunTestState>;
   fire: (state: FireTestState, formData: FormData) => Promise<FireTestState>;
 }) {
+  const formRef = useRef<HTMLFormElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [localError, setLocalError] = useState<string | null>(null);
   const [state, action] = useActionState(run, EMPTY_RUN);
+
+  function followInBrowser() {
+    const form = formRef.current;
+    if (!form) return;
+    const formEl: HTMLFormElement = form;
+    const partner = String(new FormData(formEl).get('partner_url') ?? '').trim();
+    if (!partner) {
+      setLocalError('Paste the tracking link from the partner’s dashboard.');
+      return;
+    }
+    if (!token) {
+      setLocalError('Reload this page, then run the test again.');
+      return;
+    }
+    const targets = armTargets(hosts);
+    const opened = window.open(armUrl(targets[0] ?? window.location.hostname, token), 'affluxa-link-test', 'width=520,height=720');
+    if (!opened) {
+      setLocalError('Allow pop-ups for Affluxa, then run the test again. Their tracker records the click only in a real browser.');
+      return;
+    }
+    const testWindow: Window = opened;
+    setBusy(true);
+    setLocalError(null);
+    const captured = formEl.querySelector<HTMLInputElement>('input[name="captured_url"]');
+    if (captured) captured.value = '';
+    let index = 0;
+    const timer = window.setTimeout(() => {
+      cleanup();
+      setBusy(false);
+      setLocalError('Their window did not reach an Affluxa tracking link. If that window shows a fraud or disabled page, their tracker blocked this browser.');
+    }, 25000);
+
+    function cleanup() {
+      window.clearTimeout(timer);
+      window.removeEventListener('message', onMessage);
+    }
+
+    function onMessage(event: MessageEvent) {
+      const data = event.data as { source?: string; kind?: string; url?: string } | null;
+      if (!data || data.source !== LINK_TEST_MESSAGE) return;
+      let originHost = '';
+      try {
+        originHost = new URL(event.origin).hostname.toLowerCase();
+      } catch {
+        return;
+      }
+      if (!targets.includes(originHost) && originHost !== window.location.hostname.toLowerCase()) return;
+      if (data.kind === 'armed') {
+        if (originHost !== targets[index]) return;
+        index += 1;
+        try {
+          testWindow.location.href = index < targets.length ? armUrl(targets[index] ?? '', token) : partner;
+        } catch {
+          cleanup();
+          setBusy(false);
+          setLocalError('The test window was closed before their tracker reached Affluxa.');
+        }
+        return;
+      }
+      if (data.kind === 'captured' && typeof data.url === 'string' && data.url.includes('/r/')) {
+        cleanup();
+        if (captured) captured.value = data.url;
+        setBusy(false);
+        testWindow.close();
+        formEl.requestSubmit();
+      }
+    }
+
+    window.addEventListener('message', onMessage);
+  }
+
+  const error = localError || state.error;
   return (
     <div className={ui.page}>
       <header className={ui.headerText}>
         <h1 className={ui.title}>Test partner link</h1>
         <p className={ui.lede}>
-          Paste the tracking link from the partner’s own dashboard. Their platform records the click first, and the id they append is what the postback sends back.
+          Paste the tracking link from the partner’s own dashboard. Run test opens it in a browser window so their platform records the click, then shows the id they appended and the postback that sends it back.
         </p>
       </header>
-      <form action={action} className={ui.card}>
+      <form ref={formRef} action={action} className={ui.card}>
         <label className={ui.field} htmlFor="partner-url">
           Partner tracking link
           <textarea
@@ -313,15 +407,16 @@ export function PartnerLinkTest({
             spellCheck={false}
           />
         </label>
+        <input type="hidden" name="captured_url" defaultValue="" />
         <p className={ui.note}>
-          In their tracker, the offer URL should be your Affluxa link with their click-id macro on the parameter you will post back, for example sub1={'{click_id}'}.
+          In their tracker, the offer URL should be your Affluxa link with their click-id macro on the parameter you will post back, for example sub1={'{click_id}'}. Allow the pop-up so their click id is the one their platform will accept.
         </p>
-        <RunButton />
+        <RunButton busy={busy} onClick={followInBrowser} />
       </form>
-      {state.error ? (
+      {error ? (
         <p className={`${ui.banner} ${ui.bannerBad}`} role="alert">
           <b>Test did not finish</b>
-          <span>{state.error}</span>
+          <span>{error}</span>
         </p>
       ) : null}
       {state.preview ? <Preview preview={state.preview} fire={fire} /> : null}

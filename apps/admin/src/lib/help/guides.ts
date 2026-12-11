@@ -511,7 +511,7 @@ export const GUIDES: readonly Guide[] = [
       {
         title: 'Test their link',
         detail:
-          'Traffic → Test partner link. Paste the URL from their dashboard, not the Affluxa assignment link. The test follows their redirect, shows the click id they appended, and can fire their postback with that id.',
+          'Traffic → Test partner link. Paste the URL from their dashboard, not the Affluxa assignment link. Allow the pop-up. The test opens their link in your browser, shows the click id they appended, and can fire their postback with that id.',
       },
     ],
     howItWorks: [
@@ -544,7 +544,7 @@ export const GUIDES: readonly Guide[] = [
     title: 'Test partner link',
     eyebrow: 'Traffic',
     summary:
-      'Follow the tracking link from a partner’s own dashboard, see the click id they appended, and fire their postback with that id.',
+      'Open the tracking link from a partner’s own dashboard in your browser, see the click id they appended, and fire their postback with that id.',
     menuPath: 'Traffic → Test partner link',
     openHref: '/tracking-links/test',
     group: 'traffic',
@@ -564,7 +564,7 @@ export const GUIDES: readonly Guide[] = [
       {
         title: 'Their click is the one that counts for them',
         detail:
-          'The test follows their redirects until Affluxa and does not open that Affluxa URL, so no Affluxa click is counted. Fire postback sends the id they just recorded.',
+          'Run test opens their link in your browser so their tracker records the click. The Affluxa page answers with the landing URL and does not count a click. Fire postback sends the id they just recorded.',
       },
     ],
     linked: [
