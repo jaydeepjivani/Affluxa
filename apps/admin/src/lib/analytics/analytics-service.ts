@@ -35,6 +35,7 @@ import {
   type WhatsAppReportSummary,
 } from '@affluxa/shared';
 import { affiliateIsHidden, resolvePartnerScope, retainAffiliateRows, type PartnerScope } from '@/lib/affiliates/partner-scope';
+import { resolveCampaignHostScope, type CampaignHostScope } from '@/lib/campaigns/campaign-host-scope';
 import { listRuntimeLeads, getPostbackLogs } from '@/lib/leads/lead-runtime-store';
 import { dbCountPostbackOutcomes } from '@/lib/postbacks/supabase-postback-repository';
 import { zonedInputToUtcMs } from '@/lib/activity/activity-log';
@@ -49,6 +50,7 @@ import {
   entityLookupKeys,
   indexEntities,
   isPerformanceBreakdown,
+  performanceRowsOnHost,
   isSubidField,
   resolveEntityId,
   rotatorFilterOptions,
@@ -452,7 +454,9 @@ export async function getPerformanceReport(options?: {
   const nowDate = options?.now ? new Date(options.now) : new Date();
   const now = Number.isNaN(nowDate.getTime()) ? new Date() : nowDate;
   const monthBounds = periodBounds('monthly', timezone, now);
-  const catalog = await loadPerformanceCatalog(scope);
+  const host = await resolveCampaignHostScope();
+  const catalog = await loadPerformanceCatalog(scope, host);
+  const hostCampaignIds = host.mode === 'all' ? null : catalog.indexes.campaigns.ids;
   const breakdown = isPerformanceBreakdown(options?.breakdown) ? options.breakdown : 'campaign';
   const subidField: SubidField = isSubidField(options?.subid) ? options.subid : 'subid2';
   const assignedIds = scope.mode === 'assigned' ? scope.affiliateIds : undefined;
@@ -488,8 +492,14 @@ export async function getPerformanceReport(options?: {
     destinationId: resolveEntityId(options?.destinationId, catalog.indexes.destinations),
     allowedAffiliateIds: allowed,
   };
-  const clicks = aligned.clicks.filter((row) => rowMatchesPerformanceSelection(row, selection));
-  const leads = aligned.leads.filter((row) => rowMatchesPerformanceSelection(row, selection));
+  const clicks = performanceRowsOnHost(
+    aligned.clicks.filter((row) => rowMatchesPerformanceSelection(row, selection)),
+    hostCampaignIds,
+  );
+  const leads = performanceRowsOnHost(
+    aligned.leads.filter((row) => rowMatchesPerformanceSelection(row, selection)),
+    hostCampaignIds,
+  );
   const aggregated = aggregatePerformance({
     breakdown,
     clicks,
@@ -502,8 +512,14 @@ export async function getPerformanceReport(options?: {
   const monthSourceLeads = loadedMonthLeads ?? loadedLeads;
   const monthAligned = sameWindow ? aligned : alignPerformanceRows(monthSourceClicks.rows, monthSourceLeads.rows, catalog.indexes);
   const month = aggregatePerformanceByDate({
-    clicks: monthAligned.clicks.filter((row) => rowMatchesPerformanceSelection(row, selection)),
-    leads: monthAligned.leads.filter((row) => rowMatchesPerformanceSelection(row, selection)),
+    clicks: performanceRowsOnHost(
+      monthAligned.clicks.filter((row) => rowMatchesPerformanceSelection(row, selection)),
+      hostCampaignIds,
+    ),
+    leads: performanceRowsOnHost(
+      monthAligned.leads.filter((row) => rowMatchesPerformanceSelection(row, selection)),
+      hostCampaignIds,
+    ),
     now,
     timeZone: timezone,
     truncated: monthSourceClicks.truncated || monthSourceLeads.truncated,
@@ -829,7 +845,7 @@ async function fetchCatalogTable(
   labelColumn: 'name' | 'label',
   parentColumn?: 'rotator_id',
   ids?: string[],
-  extras?: { includeDeleted?: boolean; landingPage?: boolean; url?: boolean },
+  extras?: { includeDeleted?: boolean; landingPage?: boolean; url?: boolean; hostname?: string },
 ): Promise<CatalogEntity[]> {
   if (ids && ids.length === 0) return [];
   if (ids && ids.length > 500) {
@@ -846,6 +862,7 @@ async function fetchCatalogTable(
   for (let from = 0; from < 5000; from += 1000) {
     let query = supabase.from(table).select(columns).range(from, from + 999);
     if (!extras?.includeDeleted) query = query.is('deleted_at', null);
+    if (extras?.hostname) query = query.eq('hostname', extras.hostname);
     if (ids) query = query.in('id', ids.slice(0, 500));
     const { data, error } = await query;
     if (error || !data?.length) break;
@@ -865,14 +882,16 @@ async function fetchCatalogTable(
   return rows;
 }
 
-async function loadPerformanceCatalog(scope: PartnerScope): Promise<PerformanceCatalog> {
+async function loadPerformanceCatalog(scope: PartnerScope, host: CampaignHostScope): Promise<PerformanceCatalog> {
   const memory = memoryCatalogEntities();
   if (!hasServiceRoleConfigured()) return catalogFrom(memory);
   try {
     const supabase = createServiceClient();
     const affiliateIds = scope.mode === 'assigned' ? scope.affiliateIds : undefined;
     const [campaigns, affiliates, rotators, destinationLinks, landingPages] = await Promise.all([
-      fetchCatalogTable(supabase, 'campaigns', 'name'),
+      host.mode === 'none'
+        ? Promise.resolve([])
+        : fetchCatalogTable(supabase, 'campaigns', 'name', undefined, undefined, host.mode === 'host' ? { hostname: host.hostname } : undefined),
       fetchCatalogTable(supabase, 'affiliate_companies', 'name', undefined, affiliateIds),
       fetchCatalogTable(supabase, 'rotators', 'name'),
       fetchCatalogTable(supabase, 'rotator_destinations', 'label', 'rotator_id', undefined, {

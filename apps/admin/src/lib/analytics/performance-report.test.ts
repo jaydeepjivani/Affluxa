@@ -10,6 +10,7 @@ import {
   filterPerformanceGroups,
   indexEntities,
   NO_FILTER_REASON,
+  performanceRowsOnHost,
   reasonRows,
   rowMatchesPerformanceSelection,
   sellRate,
@@ -141,6 +142,13 @@ describe('performance breakdowns', () => {
     expect(rowMatchesPerformanceSelection(lead({ affiliate_id: 'aff-2' }), { allowedAffiliateIds: allowed })).toBe(false);
     expect(rowMatchesPerformanceSelection(click(), { destinationId: 'dest-1', campaignId: 'cmp-1' })).toBe(true);
     expect(rowMatchesPerformanceSelection(click(), { destinationId: 'dest-9' })).toBe(false);
+  });
+
+  it('limits an employee report to campaigns on the host they opened', () => {
+    const onHost = new Set(['cmp-1']);
+    expect(performanceRowsOnHost([click(), click({ click_id: 'clk-2', campaign_id: 'cmp-2' }), click({ click_id: 'clk-3', campaign_id: null })], onHost).map((row) => row.click_id)).toEqual(['clk-1', 'clk-3']);
+    expect(performanceRowsOnHost([lead({ campaign_id: 'cmp-2' })], onHost)).toEqual([]);
+    expect(performanceRowsOnHost([click({ campaign_id: 'cmp-2' })], null)).toHaveLength(1);
   });
 
   it('drops public codes before a uuid affiliate filter', () => {
