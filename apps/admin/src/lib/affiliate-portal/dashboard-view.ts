@@ -59,8 +59,17 @@ export function dashboardHref(period: AffiliateMetricPeriod, by: BreakdownKind, 
   return `/portal/dashboard?${params.toString()}`;
 }
 
-export function isEmptyDashboard(aggregates: Pick<AffiliateDashboardAggregates, 'sent' | 'accepted' | 'sold' | 'filtered' | 'payout'>): boolean {
-  return aggregates.sent === 0 && aggregates.accepted === 0 && aggregates.sold === 0 && aggregates.filtered === 0 && aggregates.payout === 0;
+export function isEmptyDashboard(
+  aggregates: Pick<AffiliateDashboardAggregates, 'sent' | 'accepted' | 'sold' | 'filtered' | 'payout'> & { clicks?: number },
+): boolean {
+  return (
+    (aggregates.clicks ?? 0) === 0 &&
+    aggregates.sent === 0 &&
+    aggregates.accepted === 0 &&
+    aggregates.sold === 0 &&
+    aggregates.filtered === 0 &&
+    aggregates.payout === 0
+  );
 }
 
 const shortId = (value: string) => (value.length > 12 ? `${value.slice(0, 8)}…` : value);
@@ -70,6 +79,7 @@ export type BreakdownRow = {
   label: string;
   /** Secondary line, e.g. a short id when no name is known. */
   sub: string | null;
+  clicks: number;
   sent: number;
   accepted: number;
   sold: number;
@@ -114,6 +124,7 @@ export function breakdownRows(
       key: row.key,
       label,
       sub,
+      clicks: row.clicks ?? 0,
       sent: row.sent,
       accepted: row.accepted,
       sold: row.sold,

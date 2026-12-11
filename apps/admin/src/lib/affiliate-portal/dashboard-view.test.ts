@@ -16,7 +16,7 @@ import {
 const CMP = '22222222-2222-4222-8222-222222222222';
 const LP = '33333333-3333-4333-8333-333333333333';
 
-const row = (key: string, over = {}) => ({ key, label: key, sent: 10, accepted: 4, sold: 2, filtered: 3, payout: 70, ...over });
+const row = (key: string, over = {}) => ({ key, label: key, clicks: 3, sent: 10, accepted: 4, sold: 2, filtered: 3, payout: 70, ...over });
 
 const aggregates = (over: Partial<AffiliateDashboardAggregates> = {}): AffiliateDashboardAggregates => ({
   affiliate_id: 'aff',
@@ -28,6 +28,7 @@ const aggregates = (over: Partial<AffiliateDashboardAggregates> = {}): Affiliate
   accepted: 4,
   sold: 2,
   filtered: 3,
+  clicks: 6,
   payout: 70,
   currency: 'EUR',
   sell_rate: 0.5,
@@ -57,6 +58,7 @@ describe('portal dashboard view', () => {
   it('detects an empty period', () => {
     expect(isEmptyDashboard(aggregates())).toBe(false);
     expect(isEmptyDashboard({ sent: 0, accepted: 0, sold: 0, filtered: 0, payout: 0 })).toBe(true);
+    expect(isEmptyDashboard({ clicks: 2, sent: 0, accepted: 0, sold: 0, filtered: 0, payout: 0 })).toBe(false);
   });
 
   it('labels breakdown rows and computes a zero-safe sell rate', () => {

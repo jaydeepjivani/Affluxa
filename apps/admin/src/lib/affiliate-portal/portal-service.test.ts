@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { getRotatorMemoryStore, type RotatorClickRecord } from '@affluxa/shared';
 import {
   getPostbackConfigStore,
   getTrackingLinkStore,
@@ -184,6 +185,42 @@ describe('affiliate portal service', () => {
     expect(result.value).not.toHaveProperty('fields');
     expect(JSON.stringify(result.value)).not.toContain('SECRET');
     expect(JSON.stringify(result.value)).not.toContain('secret@example.com');
+  });
+
+  it('counts visits for this affiliate and leaves another affiliate out', async () => {
+    const rotator = getRotatorMemoryStore();
+    const previous = rotator.clicks;
+    const click = (affiliateId: string): RotatorClickRecord => ({
+      id: `click-${affiliateId}`,
+      click_id: `clk-${affiliateId}`,
+      rotator_id: '44444444-4444-4444-8444-444444444444',
+      destination_id: '55555555-5555-4555-8555-555555555555',
+      landing_page_id: '66666666-6666-4666-8666-666666666666',
+      campaign_id: CAMPAIGN,
+      affiliate_id: affiliateId,
+      is_fallback: false,
+      redirect_url: 'https://offer.example/roof',
+      business_date: '2026-11-17',
+      subid: null,
+      subid1: 'one',
+      subid2: null,
+      subid3: null,
+      source: null,
+      user_agent: null,
+      created_at: '2026-11-17T09:00:00.000Z',
+    });
+    rotator.clicks = [click(AFFILIATE), click(AFFILIATE), click(OTHER)];
+    try {
+      const result = await getAffiliateDashboard(AFFILIATE, 'all_time', 'subid1');
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.value.clicks).toBe(2);
+      expect(result.value.by_campaign[0]?.clicks).toBe(2);
+      expect(JSON.stringify(result.value)).not.toContain(OTHER);
+      expect(JSON.stringify(result.value)).not.toContain('clk-');
+    } finally {
+      rotator.clicks = previous;
+    }
   });
 
   it('lists only assigned campaign/rotator links without rotator admin config', async () => {
