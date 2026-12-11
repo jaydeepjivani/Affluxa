@@ -44,6 +44,7 @@ import {
   alignPerformanceRows,
   emptyMetrics,
   emptyMonthPerformance,
+  databaseEntityIds,
   entityLabel,
   entityLookupKeys,
   indexEntities,
@@ -549,13 +550,15 @@ async function loadPerformanceClicks(
     .map(toPerformanceClick);
   if (!hasServiceRoleConfigured()) return { rows: memory, truncated: false };
   if (affiliateIds && affiliateIds.length === 0) return { rows: [], truncated: false };
+  const databaseIds = affiliateIds ? databaseEntityIds(affiliateIds) : undefined;
+  if (affiliateIds?.length && !databaseIds?.length) return { rows: memory, truncated: false };
   try {
     const supabase = createServiceClient();
     let query = supabase
       .from('rotator_clicks')
       .select('click_id, campaign_id, affiliate_id, rotator_id, destination_id, landing_page_id, redirect_url, subid1, subid2, subid3, created_at')
       .limit(PERFORMANCE_ROW_LIMIT);
-    if (affiliateIds?.length) query = query.in('affiliate_id', affiliateIds);
+    if (databaseIds?.length) query = query.in('affiliate_id', databaseIds);
     if (bounds.start) query = query.gte('created_at', bounds.start);
     if (bounds.end) query = query.lt('created_at', bounds.end);
     const { data, error } = await query;
@@ -626,10 +629,12 @@ async function loadPerformanceLeads(
     .filter((lead) => inBounds(lead.row.occurred_at, bounds.start, bounds.end));
   if (!hasServiceRoleConfigured()) return { rows: memory.map((lead) => lead.row), truncated: false };
   if (affiliateIds && affiliateIds.length === 0) return { rows: [], truncated: false };
+  const databaseIds = affiliateIds ? databaseEntityIds(affiliateIds) : undefined;
+  if (affiliateIds?.length && !databaseIds?.length) return { rows: memory.map((lead) => lead.row), truncated: false };
   try {
     const supabase = createServiceClient();
     let query = supabase.from('leads').select(PERFORMANCE_LEAD_COLUMNS).is('deleted_at', null).limit(PERFORMANCE_ROW_LIMIT);
-    if (affiliateIds?.length) query = query.in('affiliate_id', affiliateIds);
+    if (databaseIds?.length) query = query.in('affiliate_id', databaseIds);
     if (bounds.start) {
       const start = quotedInstant(bounds.start);
       query = query.or(

@@ -3,8 +3,10 @@ import {
   aggregatePerformance,
   aggregatePerformanceByDate,
   alignPerformanceRows,
+  databaseEntityIds,
   dateTimeLocalInZone,
   entityLabel,
+  entityLookupKeys,
   filterPerformanceGroups,
   indexEntities,
   NO_FILTER_REASON,
@@ -139,6 +141,15 @@ describe('performance breakdowns', () => {
     expect(rowMatchesPerformanceSelection(lead({ affiliate_id: 'aff-2' }), { allowedAffiliateIds: allowed })).toBe(false);
     expect(rowMatchesPerformanceSelection(click(), { destinationId: 'dest-1', campaignId: 'cmp-1' })).toBe(true);
     expect(rowMatchesPerformanceSelection(click(), { destinationId: 'dest-9' })).toBe(false);
+  });
+
+  it('drops public codes before a uuid affiliate filter', () => {
+    const affiliateId = '11111111-1111-4111-8111-111111111111';
+    const index = indexEntities([{ id: affiliateId, code: '482910337' }]);
+    const keys = entityLookupKeys([affiliateId], index);
+    expect(keys).toEqual(expect.arrayContaining([affiliateId, '482910337']));
+    expect(databaseEntityIds(keys)).toEqual([affiliateId]);
+    expect(databaseEntityIds(['482910337'])).toEqual([]);
   });
 
   it('nests destination rows under the rotator and names both', () => {
