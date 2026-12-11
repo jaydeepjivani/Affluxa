@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  affiliateIdsForCompany,
   aggregatePerformance,
+  companyFilterOptions,
   aggregatePerformanceByDate,
   alignPerformanceRows,
   databaseEntityIds,
@@ -15,6 +17,7 @@ import {
   rowMatchesPerformanceSelection,
   sellRate,
   stripLandingUrl,
+  withAffiliateCompanies,
   type PerformanceClick,
   type PerformanceLead,
 } from './performance-report';
@@ -309,5 +312,39 @@ describe('performance breakdowns', () => {
     expect(byDestination[0]?.metrics.clicks).toBe(1);
     expect(filterPerformanceGroups(report.groups, 'roof')[0]?.children).toHaveLength(2);
     expect(filterPerformanceGroups(report.groups, 'missing')).toEqual([]);
+  });
+
+  it('keeps one company of affiliates and names that company under the row', () => {
+    const companies = new Map([
+      ['aff-1', 'North Desk'],
+      ['aff-2', 'North Desk'],
+      ['aff-3', 'South Desk'],
+    ]);
+    expect(companyFilterOptions(companies)).toEqual(['North Desk', 'South Desk']);
+    const north = affiliateIdsForCompany('North Desk', companies);
+    expect(north).toEqual(new Set(['aff-1', 'aff-2']));
+    expect(affiliateIdsForCompany('  ', companies)).toBeNull();
+    expect(affiliateIdsForCompany('Missing Desk', companies)).toEqual(new Set());
+    expect(rowMatchesPerformanceSelection(lead(), { allowedAffiliateIds: north })).toBe(true);
+    expect(rowMatchesPerformanceSelection(lead({ affiliate_id: 'aff-3' }), { allowedAffiliateIds: north })).toBe(false);
+    expect(rowMatchesPerformanceSelection(lead({ affiliate_id: null }), { allowedAffiliateIds: north })).toBe(false);
+
+    const report = aggregatePerformance({
+      breakdown: 'affiliate',
+      names: {
+        ...names,
+        affiliates: new Map([
+          ['aff-1', 'Northwind (482910337)'],
+          ['aff-3', 'Southwind'],
+        ]),
+      },
+      clicks: [click(), click({ click_id: 'clk-2', affiliate_id: 'aff-3' })],
+      leads: [lead(), lead({ affiliate_id: null, click_id: null })],
+    });
+    const labeled = withAffiliateCompanies(report.groups, companies);
+    expect(labeled.find((group) => group.key === 'aff-1')).toMatchObject({ label: 'Northwind (482910337)', detail: 'North Desk' });
+    expect(labeled.find((group) => group.key === 'aff-3')?.detail).toBe('South Desk');
+    expect(labeled.find((group) => group.key === '')?.detail).toBeUndefined();
+    expect(filterPerformanceGroups(labeled, 'south desk').map((group) => group.key)).toEqual(['aff-3']);
   });
 });

@@ -333,6 +333,18 @@
   font-weight: 500;
 }
 
+.entityName,
+.entityMeta {
+  display: block;
+}
+
+.entityMeta {
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--p-mute);
+}
+
 .destName {
   display: inline-flex;
   align-items: center;

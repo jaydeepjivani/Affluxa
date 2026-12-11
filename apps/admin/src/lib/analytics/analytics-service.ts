@@ -40,9 +40,11 @@ import { listRuntimeLeads, getPostbackLogs } from '@/lib/leads/lead-runtime-stor
 import { dbCountPostbackOutcomes } from '@/lib/postbacks/supabase-postback-repository';
 import { zonedInputToUtcMs } from '@/lib/activity/activity-log';
 import {
+  affiliateIdsForCompany,
   aggregatePerformance,
   aggregatePerformanceByDate,
   alignPerformanceRows,
+  companyFilterOptions,
   emptyMetrics,
   emptyMonthPerformance,
   databaseEntityIds,
@@ -56,6 +58,7 @@ import {
   rotatorFilterOptions,
   stripLandingUrl,
   rowMatchesPerformanceSelection,
+  withAffiliateCompanies,
   type PerformanceBreakdown,
   type PerformanceClick,
   type PerformanceFilterOptions,
@@ -442,6 +445,10 @@ export async function getPerformanceReport(options?: {
   campaignId?: string | null;
   affiliateId?: string | null;
   destinationId?: string | null;
+  /** Manager company name. Applied only when `includeCompanies` is set. */
+  company?: string | null;
+  /** Admin and super admin. Loads manager company names and honors `company`. */
+  includeCompanies?: boolean;
   /** Instant used to choose the current month. Defaults to now. */
   now?: string | null;
 }): Promise<ServiceResult<PerformanceReport>> {
@@ -455,11 +462,19 @@ export async function getPerformanceReport(options?: {
   const now = Number.isNaN(nowDate.getTime()) ? new Date() : nowDate;
   const monthBounds = periodBounds('monthly', timezone, now);
   const host = await resolveCampaignHostScope();
-  const catalog = await loadPerformanceCatalog(scope, host);
+  const includeCompanies = options?.includeCompanies === true;
+  const catalog = await loadPerformanceCatalog(scope, host, includeCompanies);
   const hostCampaignIds = host.mode === 'all' ? null : catalog.indexes.campaigns.ids;
   const breakdown = isPerformanceBreakdown(options?.breakdown) ? options.breakdown : 'campaign';
   const subidField: SubidField = isSubidField(options?.subid) ? options.subid : 'subid2';
   const assignedIds = scope.mode === 'assigned' ? scope.affiliateIds : undefined;
+  const companyIds = includeCompanies ? affiliateIdsForCompany(options?.company, catalog.affiliateCompanies) : null;
+  const idScope = scopeAffiliateIds(assignedIds, companyIds, catalog.indexes.affiliates);
+  const filters = {
+    ...catalog.options,
+    companies: includeCompanies ? catalog.options.companies : [],
+    affiliates: companyIds ? catalog.options.affiliates.filter((row) => companyIds.has(row.id)) : catalog.options.affiliates,
+  };
   const blank = {
     timezone,
     currency: portal.currency || 'USD',
@@ -470,11 +485,11 @@ export async function getPerformanceReport(options?: {
     totals: emptyMetrics(),
     groups: [] as PerformanceGroup[],
     truncated: false,
-    filters: catalog.options,
+    filters,
     month: emptyMonthPerformance(now, timezone),
   };
-  if (assignedIds && assignedIds.length === 0) return { ok: true, value: blank };
-  const lookupIds = assignedIds ? entityLookupKeys(assignedIds, catalog.indexes.affiliates) : undefined;
+  if (idScope && idScope.length === 0) return { ok: true, value: blank };
+  const lookupIds = idScope ? entityLookupKeys(idScope, catalog.indexes.affiliates) : undefined;
   const sameWindow = bounds.start === monthBounds.start && bounds.end === monthBounds.end;
   const [loadedClicks, loadedLeads, loadedMonthClicks, loadedMonthLeads] = await Promise.all([
     loadPerformanceClicks(bounds, lookupIds),
@@ -483,8 +498,8 @@ export async function getPerformanceReport(options?: {
     sameWindow ? Promise.resolve(null) : loadPerformanceLeads(monthBounds, lookupIds),
   ]);
   const aligned = alignPerformanceRows(loadedClicks.rows, loadedLeads.rows, catalog.indexes);
-  const allowed = assignedIds
-    ? new Set(assignedIds.map((id) => resolveEntityId(id, catalog.indexes.affiliates) ?? id))
+  const allowed = idScope
+    ? new Set(idScope.map((id) => resolveEntityId(id, catalog.indexes.affiliates) ?? id))
     : null;
   const selection = {
     campaignId: resolveEntityId(options?.campaignId, catalog.indexes.campaigns),
@@ -529,7 +544,10 @@ export async function getPerformanceReport(options?: {
     value: {
       ...blank,
       totals: aggregated.totals,
-      groups: aggregated.groups,
+      groups:
+        includeCompanies && breakdown === 'affiliate'
+          ? withAffiliateCompanies(aggregated.groups, catalog.affiliateCompanies)
+          : aggregated.groups,
       truncated: loadedClicks.truncated || loadedLeads.truncated,
       month,
     },
@@ -733,7 +751,22 @@ type PerformanceCatalog = {
   indexes: PerformanceIndexes;
   options: PerformanceFilterOptions;
   landing: LandingLookup;
+  /** Affiliate id to manager company name. Empty unless the viewer is an admin. */
+  affiliateCompanies: Map<string, string>;
 };
+
+function scopeAffiliateIds(
+  assignedIds: string[] | undefined,
+  companyIds: ReadonlySet<string> | null,
+  affiliates: PerformanceIndexes['affiliates'],
+): string[] | undefined {
+  if (!companyIds) return assignedIds;
+  const source = assignedIds ?? [...companyIds];
+  return source.filter((id) => {
+    const resolved = resolveEntityId(id, affiliates) ?? id;
+    return companyIds.has(resolved) || companyIds.has(id);
+  });
+}
 
 function labeled(rows: readonly CatalogEntity[]): Array<{ id: string; label: string }> {
   return rows
@@ -771,6 +804,7 @@ function catalogFrom(entities: {
     options: {
       campaigns: labeled(entities.campaigns),
       affiliates: labeled(entities.affiliates),
+      companies: [],
       rotators: rotatorFilterOptions(
         labeled(entities.rotators),
         entities.destinations.map((row) => ({
@@ -781,6 +815,7 @@ function catalogFrom(entities: {
       ),
     },
     landing,
+    affiliateCompanies: new Map(),
   };
 }
 
@@ -882,7 +917,7 @@ async function fetchCatalogTable(
   return rows;
 }
 
-async function loadPerformanceCatalog(scope: PartnerScope, host: CampaignHostScope): Promise<PerformanceCatalog> {
+async function loadPerformanceCatalog(scope: PartnerScope, host: CampaignHostScope, includeCompanies: boolean): Promise<PerformanceCatalog> {
   const memory = memoryCatalogEntities();
   if (!hasServiceRoleConfigured()) return catalogFrom(memory);
   try {
@@ -907,17 +942,68 @@ async function loadPerformanceCatalog(scope: PartnerScope, host: CampaignHostSco
       return [...byId.values()];
     };
     const links = merge(memory.destinationLinks, destinationLinks);
-    return catalogFrom({
+    const mergedAffiliates = merge(memory.affiliates, affiliates);
+    const catalog = catalogFrom({
       campaigns: merge(memory.campaigns, campaigns),
-      affiliates: merge(memory.affiliates, affiliates),
+      affiliates: mergedAffiliates,
       rotators: merge(memory.rotators, rotators),
       destinations: links.filter((row) => !row.deleted),
       landingPages: merge(memory.landingPages, landingPages),
       destinationLinks: links,
     });
+    if (!includeCompanies) return catalog;
+    catalog.affiliateCompanies = await loadAffiliateCompanyNames(supabase, mergedAffiliates.map((row) => row.id));
+    catalog.options = { ...catalog.options, companies: companyFilterOptions(catalog.affiliateCompanies) };
+    return catalog;
   } catch {
     return catalogFrom(memory);
   }
+}
+
+/** Affiliate id to the manager's company name. Empty when the lookup fails. */
+async function loadAffiliateCompanyNames(
+  supabase: ReturnType<typeof createServiceClient>,
+  affiliateIds: string[],
+): Promise<Map<string, string>> {
+  const companies = new Map<string, string>();
+  const unique = [...new Set(affiliateIds.filter(Boolean))];
+  if (unique.length === 0) return companies;
+  const managerByAffiliate = new Map<string, string>();
+  for (let index = 0; index < unique.length; index += 500) {
+    const { data, error } = await supabase
+      .from('affiliate_companies')
+      .select('id, manager_id')
+      .in('id', unique.slice(index, index + 500))
+      .is('deleted_at', null);
+    if (error || !data) {
+      console.error('loadAffiliateCompanyNames', error?.code, error?.message);
+      return new Map();
+    }
+    for (const row of data) {
+      if (row.manager_id) managerByAffiliate.set(String(row.id), String(row.manager_id));
+    }
+  }
+  const managerIds = [...new Set(managerByAffiliate.values())];
+  const names = new Map<string, string>();
+  for (let index = 0; index < managerIds.length; index += 500) {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('id, company_name')
+      .in('id', managerIds.slice(index, index + 500));
+    if (error || !data) {
+      console.error('loadAffiliateCompanyNames', error?.code, error?.message);
+      return new Map();
+    }
+    for (const row of data) {
+      const name = String(row.company_name ?? '').trim();
+      if (name) names.set(String(row.id), name);
+    }
+  }
+  for (const [affiliateId, managerId] of managerByAffiliate) {
+    const name = names.get(managerId);
+    if (name) companies.set(affiliateId, name);
+  }
+  return companies;
 }
 
 export async function getWhatsAppAnalyticsReport(options?: {

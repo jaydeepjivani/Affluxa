@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { buildTableHref } from '@affluxa/ui';
+import { isAdminRole } from '@affluxa/shared';
 import { requirePermission } from '@/lib/auth/authorize';
 import { getFinanceAnalyticsReport, getPerformanceReport, getTrackingAnalyticsReport, getWhatsAppAnalyticsReport, listMetricCatalog } from '@/lib/analytics/analytics-service';
 import { emptyMetrics, emptyMonthPerformance } from '@/lib/analytics/performance-report';
@@ -26,6 +27,7 @@ type Params = {
   campaign_id?: string;
   affiliate_id?: string;
   destination_id?: string;
+  company?: string;
 };
 type SearchParams = Promise<Params>;
 type Catalog = ReturnType<typeof listMetricCatalog>['value'];
@@ -46,7 +48,7 @@ const EMPTY_PERFORMANCE: Performance = {
     totals: emptyMetrics(),
     groups: [],
     truncated: false,
-    filters: { campaigns: [], affiliates: [], rotators: [] },
+    filters: { campaigns: [], affiliates: [], rotators: [], companies: [] },
     month: emptyMonthPerformance(new Date('2026-11-20T10:00:00.000Z'), 'UTC'),
   },
 };
@@ -81,6 +83,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
   }
 
   const params = await searchParams;
+  const showCompany = isAdminRole(profile.role);
   // Optional period (additive): without it the services use their default, as before.
   const period = params.period;
   const nowIso = new Date().toISOString();
@@ -99,6 +102,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
       campaignId: params.campaign_id,
       affiliateId: params.affiliate_id,
       destinationId: params.destination_id,
+      company: showCompany ? params.company : undefined,
+      includeCompanies: showCompany,
       now: nowIso,
     }),
   ]);
@@ -115,6 +120,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
       whatsapp={whatsapp}
       finance={finance}
       performance={performance}
+      showCompany={showCompany}
     />
   );
 }
@@ -130,6 +136,7 @@ export function ReportsScreen({
   whatsapp,
   finance,
   performance = EMPTY_PERFORMANCE,
+  showCompany = false,
 }: {
   user: { name: string; detail?: string; grants?: readonly string[] };
   brand: string;
@@ -141,12 +148,13 @@ export function ReportsScreen({
   whatsapp: WhatsApp;
   finance: Finance;
   performance?: Performance;
+  showCompany?: boolean;
 }) {
   const active = PERIODS.find((p) => p.value === params.period)?.value ?? 'daily';
   const periodLabel = PERIODS.find((p) => p.value === active)?.label ?? 'Today';
   const exportHref = (type: string) => `/api/analytics/export?report_type=${type}${params.period ? `&period=${encodeURIComponent(params.period)}` : ''}`;
   const periodHref = (period: string) =>
-    buildTableHref('/reports', { tab: params.tab, breakdown: params.breakdown, sub: params.sub, q: params.q, from: params.from, to: params.to, pageSize: params.pageSize, campaign_id: params.campaign_id, affiliate_id: params.affiliate_id, destination_id: params.destination_id }, { period });
+    buildTableHref('/reports', { tab: params.tab, breakdown: params.breakdown, sub: params.sub, q: params.q, from: params.from, to: params.to, pageSize: params.pageSize, campaign_id: params.campaign_id, affiliate_id: params.affiliate_id, destination_id: params.destination_id, company: showCompany ? params.company : undefined }, { period });
 
   const trackingPanel = !tracking.ok ? (
     <div className={ui.errorBox} role="alert">
@@ -452,7 +460,7 @@ export function ReportsScreen({
               id: 'performance',
               label: 'Performance',
               sub: 'Campaigns · affiliates · rotators',
-              content: <PerformancePanel report={performance} params={params} timezone={timezone} now={now} />,
+              content: <PerformancePanel report={performance} params={params} timezone={timezone} now={now} showCompany={showCompany} />,
             },
             { id: 'tracking', label: 'Tracking', sub: 'Postbacks · rotators', content: trackingPanel },
             { id: 'whatsapp', label: 'WhatsApp', sub: 'Notification outcomes', content: whatsappPanel },
