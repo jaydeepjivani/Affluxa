@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const sql = fs.readFileSync(
-  path.join(__dirname, '../../supabase/migrations/20261205120000_partner_manager.sql'),
+  path.join(__dirname, '../../supabase/migrations/20261205120100_partner_manager.sql'),
   'utf8',
 );
 

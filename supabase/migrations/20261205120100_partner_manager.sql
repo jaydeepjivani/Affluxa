@@ -1,6 +1,10 @@
 -- Assign one employee as the manager of a partner.
 -- Admin and super admin keep every partner. An employee sees only partners
 -- whose manager_id is their profile. Affiliate portal access is unchanged.
+-- This file used to share version 20261205120000 with host_brands. Supabase
+-- records that version once, so this file never ran and affiliate_companies
+-- had no manager_id. Lists that select manager_id then fail. The statements
+-- below are idempotent, so a database that already applied them can run again.
 -- Rollback: drop the policies this file creates, restore the previous is_admin()
 -- policies from earlier migrations, drop staff_sees_affiliate / current_user_is_privileged,
 -- drop trg_affiliate_companies_manager, drop affiliate_companies.manager_id.

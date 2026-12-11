@@ -32,6 +32,7 @@ type Params = {
   campaign_id?: string;
   affiliate_id?: string;
   destination_id?: string;
+  company?: string;
 };
 
 type ReportResult = { ok: true; value: PerformanceReport } | { ok: false; error: string };
@@ -76,11 +77,14 @@ export function PerformancePanel({
   params,
   timezone,
   now,
+  showCompany = false,
 }: {
   report: ReportResult;
   params: Params;
   timezone: string;
   now: string;
+  /** Admin and super admin see the manager company under each affiliate. */
+  showCompany?: boolean;
 }) {
   const breakdown = report.ok ? report.value.breakdown : params.breakdown && (PERFORMANCE_BREAKDOWNS as readonly string[]).includes(params.breakdown) ? (params.breakdown as PerformanceBreakdown) : 'campaign';
   const subField: SubidField = isSubidField(params.sub) ? params.sub : 'subid2';
@@ -96,12 +100,15 @@ export function PerformancePanel({
     campaign_id: params.campaign_id,
     affiliate_id: params.affiliate_id,
     destination_id: params.destination_id,
+    company: showCompany ? params.company : undefined,
   };
   const { from: _from, to: _to, ...withoutRange } = query;
   void _from;
   void _to;
-  const filters = report.ok && report.value.filters ? report.value.filters : { campaigns: [], affiliates: [], rotators: [] };
-  const hasFilters = Boolean(params.q?.trim() || params.from || params.to || params.campaign_id || params.affiliate_id || params.destination_id);
+  const filters = report.ok && report.value.filters ? report.value.filters : { campaigns: [], affiliates: [], rotators: [], companies: [] };
+  const company = showCompany ? params.company?.trim() ?? '' : '';
+  const companyOptions = !company || filters.companies.includes(company) ? filters.companies : [...filters.companies, company].sort((a, b) => a.localeCompare(b));
+  const hasFilters = Boolean(params.q?.trim() || params.from || params.to || params.campaign_id || params.affiliate_id || params.destination_id || company);
   const filtered = report.ok ? filterPerformanceGroups(report.value.groups, params.q) : [];
   const totals = sumMetrics(filtered.map((group) => group.metrics));
   const page = paginateRows(filtered, { page: params.page, pageSize: params.pageSize });
@@ -200,6 +207,7 @@ export function PerformancePanel({
           <input type="hidden" name="breakdown" value={breakdown} />
           {breakdown === 'subid' ? <input type="hidden" name="sub" value={subField} /> : null}
           {params.period ? <input type="hidden" name="period" value={params.period} /> : null}
+          {company && breakdown !== 'affiliate' ? <input type="hidden" name="company" value={company} /> : null}
           <label className={styles.box}>
             <span>Search</span>
             <input type="search" name="q" defaultValue={params.q ?? ''} placeholder="Name, subid or URL" />
@@ -215,6 +223,19 @@ export function PerformancePanel({
               ))}
             </SearchSelect>
           </label>
+          {showCompany && breakdown === 'affiliate' ? (
+            <label className={styles.box}>
+              <span>Company</span>
+              <SearchSelect name="company" defaultValue={company} aria-label="Company">
+                <option value="">All</option>
+                {companyOptions.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </SearchSelect>
+            </label>
+          ) : null}
           <label className={styles.box}>
             <span>Affiliate</span>
             <SearchSelect name="affiliate_id" defaultValue={params.affiliate_id ?? ''} aria-label="Affiliate">
@@ -316,7 +337,12 @@ export function PerformancePanel({
                 </thead>
                 <tbody>
                   {page.items.map((group) => (
-                    <GroupRows key={group.key || 'unassigned'} group={group} currency={currency} nested={breakdown === 'rotator'} />
+                    <GroupRows
+                      key={group.key || 'unassigned'}
+                      group={{ ...group, detail: showCompany && breakdown === 'affiliate' ? group.detail : undefined }}
+                      currency={currency}
+                      nested={breakdown === 'rotator'}
+                    />
                   ))}
                 </tbody>
               </table>
@@ -342,14 +368,23 @@ function GroupRows({
   currency,
   nested,
 }: {
-  group: { key: string; label: string; metrics: ReturnType<typeof sumMetrics>; children: Array<{ key: string; label: string; metrics: ReturnType<typeof sumMetrics> }> };
+  group: { key: string; label: string; detail?: string; metrics: ReturnType<typeof sumMetrics>; children: Array<{ key: string; label: string; metrics: ReturnType<typeof sumMetrics> }> };
   currency: string;
   nested: boolean;
 }) {
   return (
     <>
       <tr>
-        <th scope="row">{group.label}</th>
+        <th scope="row">
+          {group.detail ? (
+            <span className={styles.entityName}>
+              {group.label}
+              <span className={styles.entityMeta}>{group.detail}</span>
+            </span>
+          ) : (
+            group.label
+          )}
+        </th>
         <MetricCells metrics={group.metrics} currency={currency} />
       </tr>
       {nested

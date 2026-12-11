@@ -38,6 +38,8 @@ export type PerformanceChild = {
 export type PerformanceGroup = {
   key: string;
   label: string;
+  /** Manager company, shown under the affiliate name for an admin. */
+  detail?: string;
   metrics: PerformanceMetrics;
   children: PerformanceChild[];
 };
@@ -274,7 +276,40 @@ export type PerformanceFilterOptions = {
   campaigns: Array<{ id: string; label: string }>;
   affiliates: Array<{ id: string; label: string }>;
   rotators: Array<{ id: string; label: string; destinations: Array<{ id: string; label: string }> }>;
+  /** Distinct manager company names. Empty unless the viewer is an admin. */
+  companies: string[];
 };
+
+/** Affiliate ids whose manager company equals `company`. Null when no company was requested. */
+export function affiliateIdsForCompany(
+  company: string | null | undefined,
+  companies: ReadonlyMap<string, string>,
+): Set<string> | null {
+  const name = company?.trim() ?? '';
+  if (!name) return null;
+  const ids = new Set<string>();
+  for (const [id, label] of companies) {
+    if (label.trim() === name) ids.add(id);
+  }
+  return ids;
+}
+
+/** Sorted company names for the admin filter. */
+export function companyFilterOptions(companies: ReadonlyMap<string, string>): string[] {
+  return [...new Set([...companies.values()].map((name) => name.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+}
+
+/** Attach the manager company under each affiliate row. Other breakdowns are unchanged. */
+export function withAffiliateCompanies(
+  groups: readonly PerformanceGroup[],
+  companies: ReadonlyMap<string, string>,
+): PerformanceGroup[] {
+  return groups.map((group) => {
+    const detail = companies.get(group.key)?.trim() ?? '';
+    if (!detail) return group;
+    return { ...group, detail };
+  });
+}
 
 export function rotatorFilterOptions(
   rotators: readonly { id: string; label: string }[],
@@ -477,7 +512,7 @@ export function filterPerformanceGroups(groups: readonly PerformanceGroup[], q: 
   if (!needle) return [...groups];
   const matched: PerformanceGroup[] = [];
   for (const group of groups) {
-    if (group.label.toLowerCase().includes(needle)) {
+    if (group.label.toLowerCase().includes(needle) || (group.detail ?? '').toLowerCase().includes(needle)) {
       matched.push(group);
       continue;
     }
