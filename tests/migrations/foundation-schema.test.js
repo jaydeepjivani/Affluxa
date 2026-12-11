@@ -30,6 +30,8 @@ describe('M01.2 foundation migrations', () => {
     for (const file of files) {
       assert.match(file, /^\d{14}_.+\.sql$/);
     }
+    const versions = files.map((file) => file.slice(0, 14));
+    assert.equal(new Set(versions).size, versions.length, 'each migration version must be unique');
   });
 
   it('defines core identity schema, UUID defaults and role constraints', () => {

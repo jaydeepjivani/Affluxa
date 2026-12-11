@@ -380,6 +380,7 @@ export async function listAffiliates(options?: {
 
   const { data, error } = await query;
   if (error) {
+    console.error('listAffiliates', error.code, error.message);
     return { ok: false, error: 'Failed to list affiliates.', status: 500 };
   }
 
