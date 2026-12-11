@@ -71,6 +71,20 @@ describe('preview a partner link without counting an Affluxa click', () => {
     expect(preview.value.postbacks[0]?.warnings).toEqual([]);
     expect(store.clicks).toHaveLength(0);
     expect(store.destinations.get(dest.value.id)?.current_weight).toBe(weight);
+
+    const captured = await previewPartnerLink(landed, {
+      hosts: HOSTS,
+      store,
+      fromPartnerBrowser: true,
+      listPostbacks: async () => [],
+      namesFor: async () => ({ affiliate: 'Northwind Media', campaign: 'Roofing' }),
+    });
+    expect(captured.ok).toBe(true);
+    if (!captured.ok) return;
+    expect(captured.value.direct).toBe(false);
+    expect(captured.value.warnings.join(' ')).not.toContain('assignment link');
+    expect(captured.value.hops[0]?.note).toContain('recorded the click');
+    expect(store.clicks).toHaveLength(0);
   });
 });
 

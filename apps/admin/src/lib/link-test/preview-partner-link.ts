@@ -72,6 +72,8 @@ type PreviewDeps = {
     affiliateId: string | null,
     campaignId: string | null,
   ) => Promise<{ affiliate: string | null; campaign: string | null }>;
+  /** The Affluxa URL was captured after their tracker redirected this browser. */
+  fromPartnerBrowser?: boolean;
 };
 
 const UUID_RE =
@@ -321,7 +323,14 @@ export async function previewPartnerLink(
   campaignId = destination.campaignId;
 
   const warnings: string[] = [];
-  if (followed.direct) {
+  const hops = deps.fromPartnerBrowser && followed.direct
+    ? [{
+        url: followed.inbound.href,
+        status: null,
+        note: 'Captured after their tracker redirected this browser. Their platform recorded the click. Affluxa did not count one.',
+      }]
+    : followed.hops;
+  if (followed.direct && !deps.fromPartnerBrowser) {
     warnings.push('Their dashboard link is the one to test. An Affluxa assignment link does not create a click on their platform, so they will reject the postback.');
   }
   if (!affiliateId) warnings.push('affiliate_id on the arrived link did not match a partner, so no postback can be fired.');
@@ -363,8 +372,8 @@ export async function previewPartnerLink(
   return {
     ok: true,
     value: {
-      direct: followed.direct,
-      hops: followed.hops,
+      direct: followed.direct && !deps.fromPartnerBrowser,
+      hops,
       inbound: followed.inbound,
       affluxaClickId: destination.clickId,
       redirectUrl: destination.redirectUrl,

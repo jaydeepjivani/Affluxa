@@ -57,8 +57,11 @@ describe('follow a partner tracking link', () => {
     expect(blocked.error).toContain('blocked');
 
     const html = await followPartnerLink('https://track.partner.example/click', HOSTS, (() =>
-      Promise.resolve(new Response('ok', { status: 200 }))) as typeof fetch);
+      Promise.resolve(new Response('flagged by fraud monitoring', { status: 200 }))) as typeof fetch);
     expect(html.ok).toBe(false);
+    if (html.ok) return;
+    expect(html.error).toContain('https://track.partner.example/click');
+    expect(html.error).toContain('flagged');
   });
 
   it('fills postback macros from the live click mapping', () => {

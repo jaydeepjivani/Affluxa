@@ -33,17 +33,19 @@ function denied(error: unknown): string | null {
 }
 
 export async function runPartnerLinkTest(_prev: RunTestState, formData: FormData): Promise<RunTestState> {
-  const url = String(formData.get('partner_url') ?? '').trim();
+  const pasted = String(formData.get('partner_url') ?? '').trim();
+  const captured = String(formData.get('captured_url') ?? '').trim();
+  const url = captured || pasted;
   try {
     await requirePermission('leads.manage');
   } catch (error) {
-    return { url, error: denied(error) ?? 'Sign in to test a partner link.', preview: null };
+    return { url: pasted || url, error: denied(error) ?? 'Sign in to test a partner link.', preview: null };
   }
-  if (!url) return { url, error: 'Paste the tracking link from the partner’s dashboard.', preview: null };
+  if (!url) return { url: pasted, error: 'Paste the tracking link from the partner’s dashboard.', preview: null };
   const hosts = await trackingHosts();
-  const preview = await previewPartnerLink(url, { hosts });
-  if (!preview.ok) return { url, error: preview.error, preview: null };
-  return { url, error: null, preview: preview.value };
+  const preview = await previewPartnerLink(url, { hosts, fromPartnerBrowser: captured.length > 0 });
+  if (!preview.ok) return { url: pasted || url, error: preview.error, preview: null };
+  return { url: pasted || url, error: null, preview: preview.value };
 }
 
 function optional(formData: FormData, key: string): string | null {
