@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AFFILIATE_EMAIL_EXISTS,
+  affiliateEmailExistsInCompany,
+  affiliateScopedAuthEmail,
   managerOptionLabel,
+  AFFILIATE_SIGN_IN_WRONG_SITE,
+  companyHostLabel,
+  resolveSignInAccount,
   sanitizeAffiliateSearch,
   toAffiliateSafeCompany,
   readOptionalAffiliatePassword,
   validateAffiliateInvite,
   validateAffiliateLoginPassword,
   validateAffiliateWrite,
+  type AffiliateEmailOwner,
+  type SignInAccount,
 } from './affiliates';
 
 describe('affiliate validation', () => {
@@ -88,5 +96,74 @@ describe('affiliate validation', () => {
   it('sanitizes PostgREST filter metacharacters from search input', () => {
     expect(sanitizeAffiliateSearch('acme%,other')).toBe('acme other');
     expect(sanitizeAffiliateSearch('  (x)._  ')).toBe('x');
+  });
+
+  it('treats an email as taken only on the same company site', () => {
+    const owners: AffiliateEmailOwner[] = [
+      { email: 'aa@example.com', hostname: 'leads.adafftech.com', affiliateId: 'company-a', kind: 'company' },
+      { email: 'aa@example.com', hostname: 'leads.adafftech.com', affiliateId: 'company-a', kind: 'profile' },
+      { email: 'aa@example.com', hostname: null, affiliateId: null, kind: 'profile' },
+    ];
+    expect(affiliateEmailExistsInCompany('AA@example.com', 'leads.adafftech.com', owners, { mode: 'company' })).toBe(true);
+    expect(affiliateEmailExistsInCompany('aa@example.com', 'crm.adtekneka.com', owners, { mode: 'company' })).toBe(false);
+    expect(
+      affiliateEmailExistsInCompany('aa@example.com', 'leads.adafftech.com', owners, {
+        mode: 'company',
+        affiliateId: 'company-a',
+      }),
+    ).toBe(false);
+    expect(
+      affiliateEmailExistsInCompany('aa@example.com', 'LEADS.ADAFFTECH.COM:443', owners, {
+        mode: 'user',
+        affiliateId: 'company-a',
+      }),
+    ).toBe(true);
+    expect(companyHostLabel('leads.adafftech.com')).toBe('Adafftech');
+    expect(companyHostLabel('crm.adtekneka.com')).toBe('Adtekneka');
+    expect(AFFILIATE_EMAIL_EXISTS).toMatch(/this company/i);
+  });
+
+  it('signs the affiliate in for the site they opened', () => {
+    const affiliateId = '11111111-1111-4111-8111-111111111111';
+    const scoped = affiliateScopedAuthEmail('AA@Example.com', affiliateId);
+    expect(scoped).toBe('aa+aff11111111111141118111111111111111@example.com');
+
+    const accounts: SignInAccount[] = [
+      {
+        id: 'user-a',
+        authEmail: 'aa@example.com',
+        companyName: 'Adafftech partner',
+        hostname: 'leads.adafftech.com',
+        kind: 'affiliate',
+      },
+      {
+        id: 'user-b',
+        authEmail: scoped,
+        companyName: 'Adtekneka partner',
+        hostname: 'crm.adtekneka.com',
+        kind: 'affiliate',
+      },
+    ];
+    expect(resolveSignInAccount(accounts, 'aa@example.com', 'leads.adafftech.com')).toEqual({
+      status: 'signin',
+      authEmail: 'aa@example.com',
+    });
+    expect(resolveSignInAccount(accounts, 'aa@example.com', 'CRM.adtekneka.com:443')).toEqual({
+      status: 'signin',
+      authEmail: scoped,
+    });
+    expect(resolveSignInAccount(accounts, 'aa@example.com', 'future.example.com').status).toBe('denied');
+    expect(resolveSignInAccount(accounts, 'aa@example.com', '')).toEqual({
+      status: 'denied',
+      error: expect.stringMatching(/company site/),
+    });
+    expect(resolveSignInAccount([], 'aa@example.com', 'leads.adafftech.com')).toEqual({
+      status: 'signin',
+      authEmail: 'aa@example.com',
+    });
+    expect(resolveSignInAccount([accounts[1]], 'aa@example.com', 'leads.adafftech.com')).toEqual({
+      status: 'denied',
+      error: AFFILIATE_SIGN_IN_WRONG_SITE,
+    });
   });
 });

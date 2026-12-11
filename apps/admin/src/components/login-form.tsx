@@ -8,6 +8,8 @@ import styles from '@/app/auth.module.css';
 const ERROR_HINTS: Record<string, string> = {
   'Email and password are required.': 'Enter both fields to continue.',
   'Invalid email or password.': 'Check your details and try again.',
+  'No account for this email on this site.': 'Open the company site this affiliate belongs to, then sign in there.',
+  'Sign in on your company site to open the right account.': 'Use leads.adafftech.com or crm.adtekneka.com, or the site for that company.',
 };
 
 /** The page the user asked for (if any); signIn honours it only inside the user's own area. */
