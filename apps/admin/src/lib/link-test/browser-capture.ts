@@ -3,6 +3,31 @@
 export const LINK_TEST_COOKIE = 'affluxa_link_test';
 export const LINK_TEST_MESSAGE = 'affluxa-link-test';
 
+/** A hostname the browser can open. Placeholders such as your_vercel_domain are dropped. */
+export function linkTestHostName(value: string | null | undefined): string {
+  const host = String(value ?? '')
+    .split(',')[0]
+    ?.trim()
+    .toLowerCase()
+    .replace(/\.$/, '')
+    .replace(/:\d+$/, '') ?? '';
+  if (host === 'localhost' || host === '127.0.0.1') return host;
+  if (!host.includes('.') || host.includes('_') || !/^[a-z0-9.-]+$/.test(host)) return '';
+  return host;
+}
+
+/** Current website first, then other real tracking hosts. */
+export function linkTestArmHosts(configured: readonly string[], current: string): string[] {
+  const names: string[] = [];
+  const add = (value: string) => {
+    const host = linkTestHostName(value);
+    if (host && !names.includes(host)) names.push(host);
+  };
+  add(current);
+  for (const host of configured) add(host);
+  return names;
+}
+
 export function linkTestCookieValue(cookieHeader: string | null): string | null {
   if (!cookieHeader) return null;
   for (const part of cookieHeader.split(';')) {

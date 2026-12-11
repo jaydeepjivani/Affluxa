@@ -1,10 +1,9 @@
 'use server';
 
 import { requirePermission } from '@/lib/auth/authorize';
-import { appHostsFromEnv } from '@affluxa/shared';
-import { listTrackingDomains } from '@/lib/tracking-domains/domain-service';
 import { fireCapturedPostback, type CapturedFireResult } from '@/lib/link-test/fire-partner-postback';
 import { previewPartnerLink, type PartnerLinkPreview } from '@/lib/link-test/preview-partner-link';
+import { linkTestTrackingHosts } from '@/lib/link-test/test-hosts';
 
 export type RunTestState = {
   url: string;
@@ -13,17 +12,6 @@ export type RunTestState = {
 };
 
 export type FireTestState = CapturedFireResult | { ok: false; error: null };
-
-async function trackingHosts(): Promise<string[]> {
-  const hosts = new Set(appHostsFromEnv(process.env));
-  const domains = await listTrackingDomains().catch(() => null);
-  if (domains && domains.ok) {
-    for (const domain of domains.value) {
-      if (!domain.deleted_at && domain.status !== 'disabled') hosts.add(domain.hostname);
-    }
-  }
-  return [...hosts];
-}
 
 function denied(error: unknown): string | null {
   const message = error instanceof Error ? error.message : 'UNAUTHENTICATED';
@@ -42,7 +30,7 @@ export async function runPartnerLinkTest(_prev: RunTestState, formData: FormData
     return { url: pasted || url, error: denied(error) ?? 'Sign in to test a partner link.', preview: null };
   }
   if (!url) return { url: pasted, error: 'Paste the tracking link from the partner’s dashboard.', preview: null };
-  const hosts = await trackingHosts();
+  const hosts = await linkTestTrackingHosts();
   const preview = await previewPartnerLink(url, { hosts, fromPartnerBrowser: captured.length > 0 });
   if (!preview.ok) return { url: pasted || url, error: preview.error, preview: null };
   return { url: pasted || url, error: null, preview: preview.value };

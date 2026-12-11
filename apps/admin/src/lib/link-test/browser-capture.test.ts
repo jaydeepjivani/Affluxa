@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  linkTestArmHosts,
   linkTestArmHtml,
   linkTestCaptureHtml,
   linkTestClearCookie,
   linkTestCookieValue,
+  linkTestHostName,
   linkTestSetCookie,
   LINK_TEST_COOKIE,
   LINK_TEST_MESSAGE,
@@ -32,6 +34,16 @@ describe('browser link-test capture', () => {
     expect(html).toContain('https://go.example/r/roof?sub1=nw_clk');
     expect(html).toContain('https://admin.example');
     expect(html).not.toContain('resolvePublicRedirect');
+  });
+
+  it('opens the current website and skips placeholder hosts', () => {
+    expect(linkTestHostName('your_vercel_domain')).toBe('');
+    expect(linkTestHostName('https://your_vercel_domain')).toBe('');
+    expect(linkTestHostName('leads.adafftech.com')).toBe('leads.adafftech.com');
+    expect(linkTestArmHosts(['your_vercel_domain', 'go.brand.com', 'leads.adafftech.com'], 'leads.adafftech.com')).toEqual([
+      'leads.adafftech.com',
+      'go.brand.com',
+    ]);
   });
 
   it('rejects a token that was not issued for this test', () => {

@@ -1,10 +1,9 @@
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { appHostsFromEnv } from '@affluxa/shared';
 import { requirePermission } from '@/lib/auth/authorize';
 import { loadAdminLocale } from '@/lib/affiliates/affiliate-view';
 import { issueLinkTestToken } from '@/lib/link-test/link-test-token';
-import { listTrackingDomains } from '@/lib/tracking-domains/domain-service';
+import { linkTestTrackingHosts } from '@/lib/link-test/test-hosts';
 import { ClearAdminShell } from '@/components/clear-admin-shell';
 import { firePartnerLinkPostback, runPartnerLinkTest } from './actions';
 import { PartnerLinkTest } from './test-form';
@@ -17,17 +16,6 @@ async function adminOrigin(): Promise<string> {
   return `${proto}://${host}`;
 }
 
-async function testHosts(): Promise<string[]> {
-  const hosts = new Set(appHostsFromEnv(process.env));
-  const domains = await listTrackingDomains().catch(() => null);
-  if (domains && domains.ok) {
-    for (const domain of domains.value) {
-      if (!domain.deleted_at && domain.status !== 'disabled') hosts.add(domain.hostname);
-    }
-  }
-  return [...hosts];
-}
-
 export default async function PartnerLinkTestPage() {
   let profile;
   try {
@@ -38,7 +26,7 @@ export default async function PartnerLinkTestPage() {
     redirect('/login?error=forbidden');
   }
   const locale = await loadAdminLocale();
-  const hosts = await testHosts();
+  const hosts = await linkTestTrackingHosts();
   const token = issueLinkTestToken(await adminOrigin());
   return (
     <ClearAdminShell
