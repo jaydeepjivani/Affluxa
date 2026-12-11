@@ -4,7 +4,7 @@ import { useActionState, useRef, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { renderPostbackUrl, TRACKING_PROBE_SLUG } from '@affluxa/shared';
 import ui from '@/app/clear-ui.module.css';
-import { LINK_TEST_MESSAGE } from '@/lib/link-test/browser-capture';
+import { LINK_TEST_MESSAGE, linkTestArmHosts } from '@/lib/link-test/browser-capture';
 import {
   destinationParamRows,
   postbackContextFromInbound,
@@ -286,10 +286,8 @@ function Preview({
 }
 
 function armTargets(hosts: readonly string[]): string[] {
-  const names = hosts.map((host) => host.trim().toLowerCase()).filter(Boolean);
-  const current = typeof window !== 'undefined' ? window.location.hostname.toLowerCase() : '';
-  const ordered = current ? [current, ...names.filter((host) => host !== current)] : names;
-  return [...new Set(ordered)];
+  const current = typeof window !== 'undefined' ? window.location.hostname : '';
+  return linkTestArmHosts(hosts, current);
 }
 
 function armUrl(host: string, token: string): string {
