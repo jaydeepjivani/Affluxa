@@ -161,6 +161,22 @@ export function entityLookupKeys(ids: readonly string[], index: EntityIndex): st
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
+ * Rows an employee may see for the host they signed in on.
+ * `allowedCampaignIds` is null for admin and super admin. A row with no campaign stays,
+ * because it is not a campaign from another host. A row whose campaign is outside the set is left out.
+ */
+export function performanceRowsOnHost<T extends { campaign_id: string | null }>(
+  rows: readonly T[],
+  allowedCampaignIds: ReadonlySet<string> | null,
+): T[] {
+  if (!allowedCampaignIds) return [...rows];
+  return rows.filter((row) => {
+    const campaignId = row.campaign_id?.trim() ?? '';
+    return !campaignId || allowedCampaignIds.has(campaignId);
+  });
+}
+
+/**
  * Ids that can go in a `uuid` column filter.
  * `entityLookupKeys` also returns 9-digit public codes. Those codes match rows held in memory,
  * but `leads.affiliate_id` and `rotator_clicks.affiliate_id` are uuid columns. One code in the
