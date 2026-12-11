@@ -511,7 +511,7 @@ export const GUIDES: readonly Guide[] = [
       {
         title: 'Test their link',
         detail:
-          'Tracking Links → Test partner link. Paste the URL from their dashboard, not the Affluxa assignment link. The test follows their redirect, shows the click id they appended, and can fire their postback with that id.',
+          'Traffic → Test partner link. Paste the URL from their dashboard, not the Affluxa assignment link. The test follows their redirect, shows the click id they appended, and can fire their postback with that id.',
       },
     ],
     howItWorks: [
@@ -533,9 +533,46 @@ export const GUIDES: readonly Guide[] = [
       { slug: 'rotators', label: 'Rotators', why: 'Alternative multi-destination links' },
       { slug: 'leads', label: 'Leads', why: 'Attributed results' },
       { slug: 'affiliate-portal', label: 'Affiliate portal', why: 'Partners copy own links' },
+      { slug: 'partner-link-test', label: 'Test partner link', why: 'Follow their tracker URL' },
     ],
     tips: [
       'Use rotators when one campaign needs weighted or capped destinations instead of a single landing URL.',
+    ],
+  },
+  {
+    slug: 'partner-link-test',
+    title: 'Test partner link',
+    eyebrow: 'Traffic',
+    summary:
+      'Follow the tracking link from a partner’s own dashboard, see the click id they appended, and fire their postback with that id.',
+    menuPath: 'Traffic → Test partner link',
+    openHref: '/tracking-links/test',
+    group: 'traffic',
+    setup: [
+      {
+        title: 'Partner saves your offer URL',
+        detail:
+          'They put the Affluxa tracking link in their tracker, with their click-id macro on the parameter the postback will send back, usually sub1.',
+      },
+      {
+        title: 'Paste their link',
+        detail:
+          'Traffic → Test partner link. Use the URL on their domain, not the Affluxa assignment link.',
+      },
+    ],
+    howItWorks: [
+      {
+        title: 'Their click is the one that counts for them',
+        detail:
+          'The test follows their redirects until Affluxa and does not open that Affluxa URL, so no Affluxa click is counted. Fire postback sends the id they just recorded.',
+      },
+    ],
+    linked: [
+      { slug: 'tracking-links', label: 'Tracking links', why: 'The offer URL they embed' },
+      { slug: 'postbacks', label: 'Postbacks', why: 'Template that receives the click id' },
+    ],
+    tips: [
+      '{click_id} is Affluxa’s id. Their platform accepts the id that arrived on the link, often {sub1}.',
     ],
   },
   {

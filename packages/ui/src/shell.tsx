@@ -4,6 +4,7 @@ import {
   ADMIN_NAV_GROUPS,
   AFFILIATE_NAV,
   NAV_ICONS,
+  activeNavHref,
   isNavItemActive,
   type NavGroup,
   type NavIconName,
@@ -100,10 +101,11 @@ export function AdminShell({
   const showTopbar = Boolean(topbar || topbarActions);
   const groups = navGroups ?? ADMIN_NAV_GROUPS;
   const visibleHrefs = new Set(groups.flatMap((group) => group.items.map((item) => item.href)));
+  const currentHref = activeNavHref([...visibleHrefs], activeHref);
   const tabs = ADMIN_MOBILE_TABS.filter((tab) => visibleHrefs.has(tab.href));
-  const openGroup = groups.find((group) => group.items.some((item) => isNavItemActive(item.href, activeHref))) ?? null;
+  const openGroup = groups.find((group) => group.items.some((item) => item.href === currentHref)) ?? null;
   const helpActive = helpHref ? isNavItemActive(helpHref, activeHref) : false;
-  const onTab = tabs.some((tab) => isNavItemActive(tab.href, activeHref));
+  const onTab = tabs.some((tab) => tab.href === currentHref);
   const homeHref = visibleHrefs.has('/dashboard') ? '/dashboard' : (accountHref ?? '/account');
   return (
     <div className="afx-admin">
@@ -121,7 +123,7 @@ export function AdminShell({
                 </summary>
                 <ul>
                   {group.items.map((item) => {
-                    const active = isNavItemActive(item.href, activeHref);
+                    const active = item.href === currentHref;
                     return (
                       <li key={item.href}>
                         <a
@@ -181,7 +183,7 @@ export function AdminShell({
       </div>
       <nav className="afx-tabbar" aria-label="Admin navigation (mobile)">
         {tabs.map((tab) => {
-          const active = isNavItemActive(tab.href, activeHref);
+          const active = tab.href === currentHref;
           return (
             <a key={tab.href} href={tab.href} className="afx-tabbar-link" aria-current={active ? 'page' : undefined}>
               <NavIcon name={tab.icon} />
@@ -204,7 +206,7 @@ export function AdminShell({
                     {group.label}
                   </span>
                   {group.items.map((item) => {
-                    const active = isNavItemActive(item.href, activeHref);
+                    const active = item.href === currentHref;
                     return (
                       <a key={item.href} href={item.href} aria-current={active ? 'page' : undefined}>
                         {item.label}

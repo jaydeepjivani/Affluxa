@@ -25,6 +25,9 @@ describe('grouped admin navigation', () => {
     expect(isNavItemActive('/campaigns', '/campaigns/abc')).toBe(true);
     expect(isNavItemActive('/campaigns', '/campaign-parameters')).toBe(false);
     expect(isNavItemActive('/dashboard', undefined)).toBe(false);
+    const { activeNavHref } = await import('./nav');
+    expect(activeNavHref(['/tracking-links', '/tracking-links/test'], '/tracking-links/test')).toBe('/tracking-links/test');
+    expect(activeNavHref(['/tracking-links', '/tracking-links/test'], '/tracking-links/new')).toBe('/tracking-links');
   });
 });
 
