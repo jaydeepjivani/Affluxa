@@ -30,7 +30,7 @@ export async function runPartnerLinkTest(_prev: RunTestState, formData: FormData
     return { url: pasted || url, error: denied(error) ?? 'Sign in to test a partner link.', preview: null };
   }
   if (!url) return { url: pasted, error: 'Paste the tracking link from the partner’s dashboard.', preview: null };
-  const hosts = await linkTestTrackingHosts();
+  const hosts = await linkTestTrackingHosts(captured);
   const preview = await previewPartnerLink(url, { hosts, fromPartnerBrowser: captured.length > 0 });
   if (!preview.ok) return { url: pasted || url, error: preview.error, preview: null };
   return { url: pasted || url, error: null, preview: preview.value };

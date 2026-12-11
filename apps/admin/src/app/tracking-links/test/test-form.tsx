@@ -4,7 +4,7 @@ import { useActionState, useRef, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { renderPostbackUrl, TRACKING_PROBE_SLUG } from '@affluxa/shared';
 import ui from '@/app/clear-ui.module.css';
-import { LINK_TEST_MESSAGE, linkTestArmHosts } from '@/lib/link-test/browser-capture';
+import { LINK_TEST_MESSAGE, linkTestArmHosts, linkTestHostName } from '@/lib/link-test/browser-capture';
 import {
   destinationParamRows,
   postbackContextFromInbound,
@@ -290,10 +290,10 @@ function armTargets(hosts: readonly string[]): string[] {
   return linkTestArmHosts(hosts, current);
 }
 
-function armUrl(host: string, token: string): string {
+function armUrl(host: string, token: string, nonce: string): string {
   const local = host === 'localhost' || host.startsWith('127.');
   const protocol = local ? window.location.protocol : 'https:';
-  return `${protocol}//${host}/r/${TRACKING_PROBE_SLUG}?arm=1&token=${encodeURIComponent(token)}`;
+  return `${protocol}//${host}/r/${TRACKING_PROBE_SLUG}?arm=1&token=${encodeURIComponent(token)}&n=${encodeURIComponent(nonce)}`;
 }
 
 export function PartnerLinkTest({
@@ -326,60 +326,118 @@ export function PartnerLinkTest({
       return;
     }
     const targets = armTargets(hosts);
-    const opened = window.open(armUrl(targets[0] ?? window.location.hostname, token), 'affluxa-link-test', 'width=520,height=720');
-    if (!opened) {
-      setLocalError('Allow pop-ups for Affluxa, then run the test again. Their tracker records the click only in a real browser.');
+    if (!targets.length) {
+      setLocalError('Reload this page, then run the test again.');
       return;
     }
-    const testWindow: Window = opened;
-    setBusy(true);
-    setLocalError(null);
     const captured = formEl.querySelector<HTMLInputElement>('input[name="captured_url"]');
     if (captured) captured.value = '';
-    let index = 0;
-    const timer = window.setTimeout(() => {
-      cleanup();
-      setBusy(false);
-      setLocalError('Their window did not reach an Affluxa tracking link. If that window shows a fraud or disabled page, their tracker blocked this browser.');
-    }, 25000);
+    let step = 0;
+    let hopTimer = 0;
+    let hopNonce = '';
+    let channel: BroadcastChannel | null = null;
 
-    function cleanup() {
-      window.clearTimeout(timer);
-      window.removeEventListener('message', onMessage);
+    function urlFor(host: string): string {
+      hopNonce = `${Date.now()}-${step}`;
+      return armUrl(host, token, hopNonce);
     }
 
-    function onMessage(event: MessageEvent) {
-      const data = event.data as { source?: string; kind?: string; url?: string } | null;
-      if (!data || data.source !== LINK_TEST_MESSAGE) return;
-      let originHost = '';
-      try {
-        originHost = new URL(event.origin).hostname.toLowerCase();
-      } catch {
-        return;
-      }
-      if (!targets.includes(originHost) && originHost !== window.location.hostname.toLowerCase()) return;
-      if (data.kind === 'armed') {
-        if (originHost !== targets[index]) return;
-        index += 1;
+    function cleanup() {
+      window.clearTimeout(hopTimer);
+      window.removeEventListener('message', onWindowMessage);
+      channel?.close();
+      channel = null;
+    }
+
+    function fail(message: string) {
+      cleanup();
+      setBusy(false);
+      setLocalError(message);
+    }
+
+    function go(testWindow: Window) {
+      window.clearTimeout(hopTimer);
+      if (step >= targets.length) {
         try {
-          testWindow.location.href = index < targets.length ? armUrl(targets[index] ?? '', token) : partner;
+          testWindow.location.href = partner;
         } catch {
-          cleanup();
-          setBusy(false);
-          setLocalError('The test window was closed before their tracker reached Affluxa.');
+          fail('The test window was closed before their tracker reached Affluxa.');
+          return;
         }
+        hopTimer = window.setTimeout(() => {
+          fail('Their window did not reach an Affluxa tracking link. If that window shows a fraud or disabled page, their tracker blocked this browser.');
+        }, 20000);
         return;
       }
+      if (step > 0) {
+        try {
+          testWindow.location.href = urlFor(targets[step] ?? '');
+        } catch {
+          fail('The test window was closed before their tracker reached Affluxa.');
+          return;
+        }
+      }
+      hopTimer = window.setTimeout(() => {
+        step += 1;
+        go(testWindow);
+      }, 8000);
+    }
+
+    function handle(data: { source?: string; kind?: string; url?: string; n?: string } | null, origin: string, testWindow: Window) {
+      if (!data || data.source !== LINK_TEST_MESSAGE) return;
       if (data.kind === 'captured' && typeof data.url === 'string' && data.url.includes('/r/')) {
+        let landed = '';
+        try {
+          landed = linkTestHostName(new URL(data.url).hostname);
+        } catch {
+          return;
+        }
+        if (!landed) return;
         cleanup();
         if (captured) captured.value = data.url;
         setBusy(false);
         testWindow.close();
         formEl.requestSubmit();
+        return;
       }
+      if (data.kind !== 'armed' || (data.n && data.n !== hopNonce)) return;
+      let originHost = '';
+      try {
+        originHost = linkTestHostName(new URL(origin).hostname);
+      } catch {
+        return;
+      }
+      if (originHost !== targets[step]) return;
+      step += 1;
+      go(testWindow);
     }
 
-    window.addEventListener('message', onMessage);
+    function onWindowMessage(event: MessageEvent) {
+      const testWindow = opened;
+      if (!testWindow || event.source !== testWindow) return;
+      handle(event.data as { source?: string; kind?: string; url?: string; n?: string } | null, event.origin, testWindow);
+    }
+
+    let opened: Window | null = null;
+    window.addEventListener('message', onWindowMessage);
+    try {
+      channel = new BroadcastChannel(LINK_TEST_MESSAGE);
+      channel.onmessage = (event: MessageEvent) => {
+        if (!opened) return;
+        handle(event.data as { source?: string; kind?: string; url?: string; n?: string } | null, window.location.origin, opened);
+      };
+    } catch {
+      channel = null;
+    }
+    opened = window.open(urlFor(targets[0] ?? window.location.hostname), 'affluxa-link-test', 'width=520,height=720');
+    if (!opened) {
+      cleanup();
+      setLocalError('Allow pop-ups for Affluxa, then run the test again. Their tracker records the click only in a real browser.');
+      return;
+    }
+    setBusy(true);
+    setLocalError(null);
+    go(opened);
   }
 
   const error = localError || state.error;
@@ -388,7 +446,7 @@ export function PartnerLinkTest({
       <header className={ui.headerText}>
         <h1 className={ui.title}>Test partner link</h1>
         <p className={ui.lede}>
-          Paste the tracking link from the partner’s own dashboard. Run test opens it in a browser window so their platform records the click, then shows the id they appended and the postback that sends it back.
+          Paste the tracking link from the partner’s own dashboard. Run test opens it on the company domain in this address bar, then follows their link so the click id they append comes back on the postback.
         </p>
       </header>
       <form ref={formRef} action={action} className={ui.card}>

@@ -564,7 +564,7 @@ export const GUIDES: readonly Guide[] = [
       {
         title: 'Their click is the one that counts for them',
         detail:
-          'Run test opens their link in your browser so their tracker records the click. The Affluxa page answers with the landing URL and does not count a click. Fire postback sends the id they just recorded.',
+          'Run test opens their link from the company domain in the address bar, so a test on either company site uses that site. Their tracker records the click. The Affluxa page answers with the landing URL and does not count a click. Fire postback sends the id they just recorded.',
       },
     ],
     linked: [
