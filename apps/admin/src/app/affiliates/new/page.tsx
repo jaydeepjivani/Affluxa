@@ -14,7 +14,7 @@ type SearchParams = Promise<{ error?: string }>;
 const NEXT_STEPS = [
   {
     title: 'Open the portal login',
-    detail: 'A password on this form creates a sign-in with the company email. You can replace that password later from the affiliate page.',
+    detail: 'A password on this form creates a sign-in with the company email. That email only has to be unique for this company. You can replace the password later from the affiliate page.',
   },
   {
     title: 'Assign campaigns',
@@ -90,7 +90,7 @@ export function NewAffiliateScreen({
         <header className={styles.headerText}>
           <h1 className={styles.title}>New affiliate</h1>
           <p className={styles.lede}>
-            Create an affiliate company. Set a password to open their portal login with the company email.
+            Create an affiliate company. The company email can already exist on a different company. It is rejected only when that same company already has it. Set a password to open their portal login.
           </p>
         </header>
         {error ? (

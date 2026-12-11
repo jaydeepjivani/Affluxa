@@ -221,7 +221,7 @@ export function AffiliatesListScreen({
             ) : (
               <div className={styles.empty}>
                 <b>No affiliates yet</b>
-                <p>Create an affiliate company and set a portal password.</p>
+                <p>Create an affiliate company. Its email only has to be unique for that company.</p>
                 <Link href="/affiliates/new" className={styles.btnPrimary}>
                   + New affiliate
                 </Link>

@@ -118,13 +118,13 @@ export function AffiliateForm({
             type="email"
             className={styles.input}
             placeholder={editing ? undefined : 'ops@company.com'}
-            aria-describedby={editing ? undefined : 'aff-email-hint'}
+            aria-describedby="aff-email-hint"
           />
-          {editing ? null : (
-            <span id="aff-email-hint" className={styles.fieldHint}>
-              This is the portal sign-in email when you set a password.
-            </span>
-          )}
+          <span id="aff-email-hint" className={styles.fieldHint}>
+            {editing
+              ? 'Unique for this company. The same address is allowed on a different company.'
+              : 'Portal sign-in email when you set a password. Unique for this company — the same address is allowed on a different company.'}
+          </span>
         </label>
         <label className={styles.field} htmlFor="aff-primary_contact_name">
           Primary contact
@@ -193,7 +193,7 @@ export function AffiliateForm({
                 aria-describedby="aff-password-hint"
               />
               <span id="aff-password-hint" className={styles.fieldHint}>
-                Optional. 10–128 characters. Signs in with the company email.
+                Optional. 10–128 characters. Signs in with the company email for this company.
               </span>
             </label>
             <label className={styles.field} htmlFor="aff-password_confirm">

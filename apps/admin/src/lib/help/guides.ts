@@ -221,7 +221,7 @@ export const GUIDES: readonly Guide[] = [
       {
         title: 'Create the affiliate',
         detail:
-          'Open Affiliates → New. Capture company details, contact email, and display name. Invite or reset credentials as needed.',
+          'Open Affiliates → New. Capture company details, contact email, and display name. The contact email only has to be unique for that company. Invite or reset credentials as needed.',
       },
       {
         title: 'Activate when ready',

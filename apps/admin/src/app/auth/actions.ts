@@ -1,7 +1,9 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import { AFFILIATE_SIGN_IN_CHOOSE_COMPANY, resolveSignInAccount } from '@affluxa/shared';
 import { createClient } from '@/lib/supabase/server';
+import { listSignInAccounts } from '@/lib/auth/affiliate-sign-in';
 import { currentUserKind } from '@/lib/auth/current-home';
 import { homeFor, safeNextFor } from '@/lib/auth/home-route';
 import { staffDestination } from '@/lib/auth/nav-access';
@@ -10,6 +12,8 @@ import { loadSignedInStaffPermissions } from '@/lib/auth/session';
 export type AuthActionState = {
   error?: string;
   success?: string;
+  /** Present when the email belongs to more than one company. */
+  companies?: { id: string; label: string }[];
 };
 
 export async function signIn(
@@ -18,6 +22,7 @@ export async function signIn(
 ): Promise<AuthActionState> {
   const email = String(formData.get('email') ?? '').trim();
   const password = String(formData.get('password') ?? '');
+  const company = String(formData.get('company') ?? '');
   const next = String(formData.get('next') ?? '');
 
   if (!email || !password) {
@@ -25,9 +30,25 @@ export async function signIn(
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const accounts = await listSignInAccounts(email);
+  let authEmail = email;
+  if (accounts) {
+    const resolved = resolveSignInAccount(accounts, email, company);
+    if (resolved.status === 'choose') {
+      return { error: AFFILIATE_SIGN_IN_CHOOSE_COMPANY, companies: resolved.companies };
+    }
+    if (resolved.status === 'missing') {
+      return { error: 'Choose a company for this email.', companies: resolved.companies };
+    }
+    authEmail = resolved.authEmail;
+  }
+  const { error } = await supabase.auth.signInWithPassword({ email: authEmail, password });
 
   if (error) {
+    const again = accounts && accounts.length > 1 ? resolveSignInAccount(accounts, email, '') : null;
+    if (again?.status === 'choose') {
+      return { error: 'Invalid email or password.', companies: again.companies };
+    }
     return { error: 'Invalid email or password.' };
   }
 
@@ -58,11 +79,16 @@ export async function requestPasswordReset(
 
   const supabase = await createClient();
   const origin = process.env.NEXT_PUBLIC_APP_URL ?? 'http://127.0.0.1:3000';
-  const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${origin}/auth/callback?next=/reset-password`,
-  });
+  const redirectTo = `${origin}/auth/callback?next=/reset-password`;
+  const accounts = await listSignInAccounts(email);
+  const targets = accounts && accounts.length > 0 ? [...new Set(accounts.map((account) => account.authEmail))] : [email];
+  let sent = false;
+  for (const target of targets) {
+    const result = await supabase.auth.resetPasswordForEmail(target, { redirectTo });
+    if (!result.error) sent = true;
+  }
 
-  if (error) {
+  if (!sent) {
     return { error: 'Unable to send reset email. Try again later.' };
   }
 

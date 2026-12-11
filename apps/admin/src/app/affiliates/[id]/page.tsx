@@ -284,7 +284,7 @@ export function AffiliateDetailScreen({
               {users.length === 0 ? (
                 <div className={styles.emptySm}>
                   <b>No users yet</b>
-                  <p>Set a password below. The company email is the sign-in email.</p>
+                  <p>Set a password below. The company email is the sign-in email for this company.</p>
                 </div>
               ) : (
                 <ul className={styles.list} aria-label="Affiliate users">

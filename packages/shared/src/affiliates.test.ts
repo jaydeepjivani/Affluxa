@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AFFILIATE_EMAIL_EXISTS,
+  affiliateEmailExistsInCompany,
+  affiliateScopedAuthEmail,
   managerOptionLabel,
+  resolveSignInAccount,
   sanitizeAffiliateSearch,
   toAffiliateSafeCompany,
   readOptionalAffiliatePassword,
   validateAffiliateInvite,
   validateAffiliateLoginPassword,
   validateAffiliateWrite,
+  type AffiliateEmailOwner,
+  type SignInAccount,
 } from './affiliates';
 
 describe('affiliate validation', () => {
@@ -88,5 +94,51 @@ describe('affiliate validation', () => {
   it('sanitizes PostgREST filter metacharacters from search input', () => {
     expect(sanitizeAffiliateSearch('acme%,other')).toBe('acme other');
     expect(sanitizeAffiliateSearch('  (x)._  ')).toBe('x');
+  });
+
+  it('treats an email as taken only for the same company', () => {
+    const owners: AffiliateEmailOwner[] = [
+      { email: 'aa@example.com', companyName: 'A', affiliateId: 'company-a', kind: 'company' },
+      { email: 'aa@example.com', companyName: 'A', affiliateId: 'company-a', kind: 'profile' },
+      { email: 'aa@example.com', companyName: 'Desk A', affiliateId: null, kind: 'profile' },
+    ];
+    expect(affiliateEmailExistsInCompany('AA@example.com', 'A', owners, { mode: 'company' })).toBe(true);
+    expect(affiliateEmailExistsInCompany('aa@example.com', 'B', owners, { mode: 'company' })).toBe(false);
+    expect(
+      affiliateEmailExistsInCompany('aa@example.com', 'A', owners, { mode: 'company', affiliateId: 'company-a' }),
+    ).toBe(false);
+    expect(
+      affiliateEmailExistsInCompany('aa@example.com', 'A', owners, { mode: 'user', affiliateId: 'company-a' }),
+    ).toBe(true);
+    expect(
+      affiliateEmailExistsInCompany('aa@example.com', 'B', owners, { mode: 'user', affiliateId: 'company-b' }),
+    ).toBe(false);
+    expect(affiliateEmailExistsInCompany('aa@example.com', 'Desk A', owners, { mode: 'company' })).toBe(true);
+    expect(AFFILIATE_EMAIL_EXISTS).toMatch(/this company/i);
+  });
+
+  it('builds a distinct auth email for a second company and resolves sign-in', () => {
+    const affiliateId = '11111111-1111-4111-8111-111111111111';
+    const scoped = affiliateScopedAuthEmail('AA@Example.com', affiliateId);
+    expect(scoped).toBe('aa+aff11111111111141118111111111111111@example.com');
+    expect(scoped).not.toBe('aa@example.com');
+
+    const accounts: SignInAccount[] = [
+      { id: 'user-a', authEmail: 'aa@example.com', companyName: 'A', kind: 'affiliate' },
+      { id: 'user-b', authEmail: scoped, companyName: 'B', kind: 'affiliate' },
+    ];
+    expect(resolveSignInAccount(accounts, 'aa@example.com', '').status).toBe('choose');
+    expect(resolveSignInAccount(accounts, 'aa@example.com', 'user-b')).toEqual({
+      status: 'signin',
+      authEmail: scoped,
+    });
+    expect(resolveSignInAccount([], 'aa@example.com', '')).toEqual({
+      status: 'signin',
+      authEmail: 'aa@example.com',
+    });
+    expect(resolveSignInAccount([accounts[0]], 'aa@example.com', '')).toEqual({
+      status: 'signin',
+      authEmail: 'aa@example.com',
+    });
   });
 });

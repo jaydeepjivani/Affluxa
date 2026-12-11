@@ -1,4 +1,9 @@
 import {
+  AFFILIATE_EMAIL_EXISTS,
+  affiliateEmailExistsInCompany,
+  affiliateScopedAuthEmail,
+  isAuthEmailTakenMessage,
+  normalizeAffiliateEmail,
   sanitizeAffiliateSearch,
   validateAffiliateInvite,
   auditChangeMetadata,
@@ -6,6 +11,7 @@ import {
   validateAffiliateLoginPassword,
   validateAffiliateWrite,
   type AffiliateAdminRecord,
+  type AffiliateEmailOwner,
   type AffiliateUserSummary,
 } from '@affluxa/shared';
 import { createClient } from '@/lib/supabase/server';
@@ -43,6 +49,112 @@ function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
     value,
   );
+}
+
+function escapeIlike(value: string): string {
+  return value.replace(/[%_\\]/g, '\\$&');
+}
+
+async function emailLookupClient() {
+  try {
+    return createServiceClient();
+  } catch {
+    return createClient();
+  }
+}
+
+/** Company rows and profiles that already use this email. Null when the lookup itself fails. */
+async function loadAffiliateEmailOwners(email: string): Promise<AffiliateEmailOwner[] | null> {
+  const normalized = normalizeAffiliateEmail(email);
+  if (!normalized) return [];
+  const supabase = await emailLookupClient();
+  const [companies, profiles] = await Promise.all([
+    supabase
+      .from('affiliate_companies')
+      .select('id, name, company_email')
+      .is('deleted_at', null)
+      .ilike('company_email', escapeIlike(normalized)),
+    supabase
+      .from('profiles')
+      .select('id, email, role, affiliate_id, company_name')
+      .is('deleted_at', null)
+      .ilike('email', escapeIlike(normalized)),
+  ]);
+  if (companies.error || profiles.error) return null;
+
+  const affiliateIds = [
+    ...new Set(
+      (profiles.data ?? [])
+        .map((row) => (row.affiliate_id ? String(row.affiliate_id) : ''))
+        .filter(Boolean),
+    ),
+  ];
+  const names = new Map<string, string>();
+  for (const row of companies.data ?? []) names.set(String(row.id), String(row.name));
+  if (affiliateIds.length > 0) {
+    const { data: named, error } = await supabase
+      .from('affiliate_companies')
+      .select('id, name')
+      .in('id', affiliateIds)
+      .is('deleted_at', null);
+    if (error) return null;
+    for (const row of named ?? []) names.set(String(row.id), String(row.name));
+  }
+
+  const owners: AffiliateEmailOwner[] = [];
+  for (const row of companies.data ?? []) {
+    const companyEmail = row.company_email ? String(row.company_email) : '';
+    if (normalizeAffiliateEmail(companyEmail) !== normalized) continue;
+    owners.push({
+      email: companyEmail,
+      companyName: String(row.name),
+      affiliateId: String(row.id),
+      kind: 'company',
+    });
+  }
+  for (const row of profiles.data ?? []) {
+    const profileEmail = row.email ? String(row.email) : '';
+    if (normalizeAffiliateEmail(profileEmail) !== normalized) continue;
+    const affiliateId = row.affiliate_id ? String(row.affiliate_id) : null;
+    const companyName =
+      row.role === 'affiliate'
+        ? (affiliateId ? names.get(affiliateId) ?? null : null)
+        : row.company_name
+          ? String(row.company_name)
+          : null;
+    owners.push({
+      email: profileEmail,
+      companyName,
+      affiliateId,
+      kind: 'profile',
+    });
+  }
+  return owners;
+}
+
+async function emailTakenForCompany(
+  email: string,
+  companyName: string,
+  scope: { mode: 'company' | 'user'; affiliateId?: string | null },
+): Promise<boolean | null> {
+  const owners = await loadAffiliateEmailOwners(email);
+  if (!owners) return null;
+  return affiliateEmailExistsInCompany(email, companyName, owners, scope);
+}
+
+function duplicateAffiliateWriteError(
+  error: { code?: string; message?: string } | null,
+  fallback: string,
+): { error: string; status: number } {
+  if (error?.code !== '23505') return { error: fallback, status: 500 };
+  const message = error.message ?? '';
+  if (message.includes('external_affiliate_id')) {
+    return { error: 'external_affiliate_id already exists.', status: 409 };
+  }
+  if (message.includes('name_email')) {
+    return { error: AFFILIATE_EMAIL_EXISTS, status: 409 };
+  }
+  return { error: fallback, status: 500 };
 }
 
 async function writeAudit(
@@ -342,6 +454,11 @@ export async function createAffiliate(
     return { ok: false, error: 'Manager must be an active employee.', status: 400 };
   }
 
+  if (parsed.value.company_email) {
+    const taken = await emailTakenForCompany(parsed.value.company_email, parsed.value.name, { mode: 'company' });
+    if (taken) return { ok: false, error: AFFILIATE_EMAIL_EXISTS, status: 400 };
+  }
+
   const supabase = await createClient();
   const { internal_notes, manager_id: _ignored, ...company } = parsed.value;
   const { data, error } = await supabase
@@ -351,14 +468,8 @@ export async function createAffiliate(
     .maybeSingle();
 
   if (error || !data) {
-    const duplicate = error?.code === '23505';
-    return {
-      ok: false,
-      error: duplicate
-        ? 'external_affiliate_id already exists.'
-        : 'Failed to create affiliate.',
-      status: duplicate ? 409 : 500,
-    };
+    const duplicate = duplicateAffiliateWriteError(error, 'Failed to create affiliate.');
+    return { ok: false, error: duplicate.error, status: duplicate.status };
   }
 
   const notesError = await upsertNotes(data.id, internal_notes, actorId);
@@ -370,6 +481,7 @@ export async function createAffiliate(
   if (login.password && parsed.value.company_email) {
     const provisioned = await createAffiliateLogin({
       affiliateId: data.id,
+      companyName: parsed.value.name,
       email: parsed.value.company_email,
       displayName: parsed.value.primary_contact_name,
       password: login.password,
@@ -437,6 +549,14 @@ export async function updateAffiliate(
     }
   }
 
+  if (parsed.value.company_email) {
+    const taken = await emailTakenForCompany(parsed.value.company_email, parsed.value.name, {
+      mode: 'company',
+      affiliateId: id,
+    });
+    if (taken) return { ok: false, error: AFFILIATE_EMAIL_EXISTS, status: 400 };
+  }
+
   const supabase = await createClient();
   const { internal_notes, manager_id: _ignored, ...company } = parsed.value;
   let update = supabase.from('affiliate_companies').update(scope.mode === 'all' ? { ...company, manager_id } : company).eq('id', id);
@@ -446,14 +566,8 @@ export async function updateAffiliate(
   const { data, error } = await update.select(COMPANY_COLS).maybeSingle();
 
   if (error) {
-    const duplicate = error.code === '23505';
-    return {
-      ok: false,
-      error: duplicate
-        ? 'external_affiliate_id already exists.'
-        : 'Failed to update affiliate.',
-      status: duplicate ? 409 : 500,
-    };
+    const duplicate = duplicateAffiliateWriteError(error, 'Failed to update affiliate.');
+    return { ok: false, error: duplicate.error, status: duplicate.status };
   }
   if (!data) {
     return { ok: false, error: 'Affiliate not found.', status: 404 };
@@ -556,6 +670,12 @@ export async function inviteAffiliateUser(
     return { ok: false, error: parsed.error, status: 400 };
   }
 
+  const taken = await emailTakenForCompany(parsed.value.email, affiliate.value.name, {
+    mode: 'user',
+    affiliateId,
+  });
+  if (taken) return { ok: false, error: AFFILIATE_EMAIL_EXISTS, status: 400 };
+
   let service;
   try {
     service = createServiceClient();
@@ -569,19 +689,30 @@ export async function inviteAffiliateUser(
   }
 
   const redirectTo = `${process.env.NEXT_PUBLIC_APP_URL ?? ''}/auth/callback`;
-  const { data: invited, error: inviteError } =
-    await service.auth.admin.inviteUserByEmail(parsed.value.email, {
+  const inviteAt = (authEmail: string) =>
+    service.auth.admin.inviteUserByEmail(authEmail, {
       redirectTo: redirectTo || undefined,
       data: {
         affiliate_id: affiliateId,
         display_name: parsed.value.display_name,
+        contact_email: parsed.value.email,
       },
     });
 
-  if (inviteError || !invited.user) {
+  let { data: invited, error: inviteError } = await inviteAt(parsed.value.email);
+  if ((!invited?.user || inviteError) && isAuthEmailTakenMessage(inviteError?.message)) {
+    if (taken === null) return { ok: false, error: AFFILIATE_EMAIL_EXISTS, status: 400 };
+    ({ data: invited, error: inviteError } = await inviteAt(
+      affiliateScopedAuthEmail(parsed.value.email, affiliateId),
+    ));
+  }
+
+  if (inviteError || !invited?.user) {
     return {
       ok: false,
-      error: inviteError?.message ?? 'Failed to invite user.',
+      error: isAuthEmailTakenMessage(inviteError?.message)
+        ? AFFILIATE_EMAIL_EXISTS
+        : inviteError?.message ?? 'Failed to invite user.',
       status: 400,
     };
   }
@@ -656,7 +787,9 @@ export async function requestAffiliatePasswordReset(
   }
 
   const redirectTo = `${process.env.NEXT_PUBLIC_APP_URL ?? ''}/reset-password`;
-  const { error } = await service.auth.resetPasswordForEmail(user.email, {
+  const authUser = await service.auth.admin.getUserById(user.id);
+  const authEmail = authUser.data.user?.email || user.email;
+  const { error } = await service.auth.resetPasswordForEmail(authEmail, {
     redirectTo: redirectTo || undefined,
   });
 
@@ -691,11 +824,18 @@ export async function requestAffiliatePasswordReset(
  */
 async function createAffiliateLogin(input: {
   affiliateId: string;
+  companyName: string;
   email: string;
   displayName: string | null;
   password: string;
   isActive: boolean;
 }): Promise<ServiceResult<{ user_id: string }>> {
+  const taken = await emailTakenForCompany(input.email, input.companyName, {
+    mode: 'user',
+    affiliateId: input.affiliateId,
+  });
+  if (taken) return { ok: false, error: AFFILIATE_EMAIL_EXISTS, status: 400 };
+
   let service;
   try {
     service = createServiceClient();
@@ -707,19 +847,29 @@ async function createAffiliateLogin(input: {
     };
   }
 
-  const { data: created, error: createError } = await service.auth.admin.createUser({
-    email: input.email,
-    password: input.password,
-    email_confirm: true,
-    user_metadata: {
-      affiliate_id: input.affiliateId,
-      display_name: input.displayName,
-    },
-  });
-  if (createError || !created.user) {
+  const createAt = (authEmail: string) =>
+    service.auth.admin.createUser({
+      email: authEmail,
+      password: input.password,
+      email_confirm: true,
+      user_metadata: {
+        affiliate_id: input.affiliateId,
+        display_name: input.displayName,
+        contact_email: input.email,
+      },
+    });
+
+  let { data: created, error: createError } = await createAt(input.email);
+  if ((!created?.user || createError) && isAuthEmailTakenMessage(createError?.message)) {
+    if (taken === null) return { ok: false, error: AFFILIATE_EMAIL_EXISTS, status: 400 };
+    ({ data: created, error: createError } = await createAt(
+      affiliateScopedAuthEmail(input.email, input.affiliateId),
+    ));
+  }
+  if (createError || !created?.user) {
     const message = createError?.message ?? 'Could not create the login.';
-    if (/already|registered|exists/i.test(message)) {
-      return { ok: false, error: 'An account with that email already exists.', status: 400 };
+    if (isAuthEmailTakenMessage(message)) {
+      return { ok: false, error: AFFILIATE_EMAIL_EXISTS, status: 400 };
     }
     return { ok: false, error: message, status: 400 };
   }
@@ -768,6 +918,7 @@ export async function setAffiliateUserPassword(
     }
     const created = await createAffiliateLogin({
       affiliateId,
+      companyName: affiliate.value.name,
       email,
       displayName: affiliate.value.primary_contact_name,
       password: parsed.password,
