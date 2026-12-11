@@ -34,6 +34,7 @@ import {
   PORTAL_POSTBACK_EVENT,
   PORTAL_POSTBACK_LEAD_STATUS,
 } from '@/lib/affiliate-portal/postbacks-view';
+import { loadDashboardFromDatabase } from './dashboard-source';
 import { affiliatePerformanceClicks } from '@/lib/tracking-domains/click-stats';
 import { activeTrackingHostsByCampaign } from '@/lib/tracking-domains/domain-service';
 import { applyCampaignTrackingHosts, assembleAffiliateOwnLinks, resolveAffiliateLinkOrigin, shouldLoadLiveAffiliateLinks } from './own-links';
@@ -91,6 +92,14 @@ export async function getAffiliateDashboard(
     : 'daily';
   const subid = isAffiliateSubidField(subidRaw) ? subidRaw : 'subid2';
   const store = getAffiliatePortalStore();
+  const fromTables = () =>
+    loadDashboardFromDatabase({
+      affiliateId: sessionAffiliateId,
+      period,
+      timezone: store.timezone,
+      currency: store.currency,
+      subid,
+    });
 
   // Prefer SECURITY DEFINER RPC when live Supabase is configured.
   if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
@@ -103,6 +112,12 @@ export async function getAffiliateDashboard(
         p_subid: subid,
       });
       if (error) {
+        const live = await fromTables();
+        if (live) {
+          const privacy = assertAggregateOnly(live as unknown as Record<string, unknown>);
+          if (!privacy.ok) return { ok: false, error: privacy.error, status: 500 };
+          return { ok: true, value: live };
+        }
         return { ok: false, error: 'Dashboard totals are temporarily unavailable.', status: 503 };
       }
       if (data) {
@@ -124,7 +139,12 @@ export async function getAffiliateDashboard(
         return { ok: true, value: withClicks };
       }
     } catch {
-      // No request session in local/CI. Fall through to the in-memory path.
+      // No request session in local/CI. Try the service-role read, then memory.
+      const live = await fromTables();
+      if (live) {
+        const privacy = assertAggregateOnly(live as unknown as Record<string, unknown>);
+        if (privacy.ok) return { ok: true, value: live };
+      }
     }
   }
 
