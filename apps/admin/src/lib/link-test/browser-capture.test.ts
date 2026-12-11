@@ -29,7 +29,8 @@ describe('browser link-test capture', () => {
     const armed = linkTestArmHtml('https://admin.example');
     expect(armed).toContain(LINK_TEST_MESSAGE);
     expect(armed).toContain('https://admin.example');
-    expect(armed).not.toContain("'*'");
+    expect(armed).toContain('BroadcastChannel');
+    expect(armed).toContain('setInterval');
     const html = linkTestCaptureHtml('https://go.example/r/roof?sub1=nw_clk', 'https://admin.example');
     expect(html).toContain('https://go.example/r/roof?sub1=nw_clk');
     expect(html).toContain('https://admin.example');

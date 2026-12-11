@@ -57,7 +57,10 @@ function page(body: string): string {
 
 function notify(kind: 'armed' | 'captured', origin: string, url?: string): string {
   const message = JSON.stringify(url ? { source: LINK_TEST_MESSAGE, kind, url } : { source: LINK_TEST_MESSAGE, kind });
-  return `<script>if (window.opener) window.opener.postMessage(${message}, ${JSON.stringify(origin)});</script>`;
+  const openerOrigin = JSON.stringify(origin);
+  // Repeat the ping. The admin listener can attach after this document runs, and a
+  // mismatched target origin would otherwise leave the window on this page.
+  return `<script>(function(){var msg=${message};try{var n=new URLSearchParams(location.search).get('n');if(n)msg.n=n;}catch(e){}function send(){try{if(window.opener&&!window.opener.closed){window.opener.postMessage(msg,'*');window.opener.postMessage(msg,${openerOrigin});}}catch(e){}}try{var channel=new BroadcastChannel('${LINK_TEST_MESSAGE}');channel.postMessage(msg);}catch(e){}send();setInterval(send,400);})();</script>`;
 }
 
 /** Sets the short-lived test cookie. The admin window then sends the browser to the partner link. */
