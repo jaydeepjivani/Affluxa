@@ -82,8 +82,9 @@ describe('AffiliateForm', () => {
     expect(html).toContain('name="password_confirm"');
     expect(html).toContain('autoComplete="new-password"');
     expect(html).toContain('Portal password');
-    expect(html).toContain('Unique for this company');
-    expect(html).toContain('different company');
+    expect(html).toContain('name="hostname"');
+    expect(html).toContain('Adafftech');
+    expect(html).toContain('Adtekneka');
   });
 
   it('keeps the password off the edit form', () => {

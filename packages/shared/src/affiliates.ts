@@ -1,3 +1,8 @@
+import { defaultHostBrand, HOST_BRAND_HOSTS, isHostBrandHostname } from './host-brands';
+import { normalizeHost } from './tracking-host-gate';
+
+export { normalizeHost };
+
 const WRITE_STATUSES = ['active', 'suspended', 'inactive'] as const;
 type AffiliateCompanyStatus = (typeof WRITE_STATUSES)[number];
 
@@ -14,6 +19,11 @@ export type AffiliateAdminRecord = {
   short_code?: string | null;
   /** Employee profile that manages this partner. Null until an admin assigns one. */
   manager_id: string | null;
+  /**
+   * Company site this partner belongs to, such as leads.adafftech.com.
+   * Sign-in on that site opens this affiliate.
+   */
+  hostname?: string | null;
   /** Employee company name (DBA) shown as the manager. */
   manager_dba: string | null;
   manager_display_name: string | null;
@@ -41,6 +51,8 @@ export type AffiliateWriteInput = {
   external_affiliate_id: string | null;
   /** Null clears the manager. Employees cannot change this; the server assigns them. */
   manager_id: string | null;
+  /** Company site. Null until one is chosen. */
+  hostname: string | null;
   internal_notes: string;
 };
 
@@ -86,11 +98,12 @@ function isEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
-/** Shown when the email is already a login for the same company. */
+/** Shown when the email is already a login for the same company site. */
 export const AFFILIATE_EMAIL_EXISTS = 'An account with that email already exists for this company.';
 
-/** Shown at sign-in when one email belongs to more than one company. */
-export const AFFILIATE_SIGN_IN_CHOOSE_COMPANY = 'This email is used by more than one company. Choose the company.';
+export const AFFILIATE_SIGN_IN_WRONG_SITE = 'No account for this email on this site.';
+
+export const AFFILIATE_SIGN_IN_NEED_SITE = 'Sign in on your company site to open the right account.';
 
 export function normalizeAffiliateEmail(value: string): string {
   return value.trim().toLowerCase();
@@ -100,31 +113,44 @@ export function normalizeCompanyKey(name: string): string {
   return name.trim().toLowerCase();
 }
 
+/** Company sites an affiliate can belong to. A new host in this list is picked up the same way. */
+export function companyHostOptions(): { hostname: string; label: string }[] {
+  return HOST_BRAND_HOSTS.map((hostname) => ({
+    hostname,
+    label: defaultHostBrand(hostname)?.label ?? hostname,
+  }));
+}
+
+export function companyHostLabel(hostname: string | null | undefined): string {
+  if (!hostname) return '';
+  return defaultHostBrand(hostname)?.label ?? hostname;
+}
+
 export type AffiliateEmailOwner = {
   email: string | null;
-  /** Affiliate company name, or the staff company name for an employee or admin. */
-  companyName: string | null;
+  /** Company site, such as leads.adafftech.com. Staff profiles have none. */
+  hostname: string | null;
   affiliateId: string | null;
   kind: 'company' | 'profile';
 };
 
 /**
- * Email uniqueness is per company name.
+ * Email uniqueness is per company site.
  * `mode: 'company'` ignores the affiliate being saved (its own row and users).
- * `mode: 'user'` ignores that company's stored company email, and still rejects a second user on it.
+ * `mode: 'user'` ignores that affiliate's stored company email, and still rejects a second user on it.
  */
 export function affiliateEmailExistsInCompany(
   email: string,
-  companyName: string,
+  hostname: string,
   owners: readonly AffiliateEmailOwner[],
   scope: { mode: 'company' | 'user'; affiliateId?: string | null },
 ): boolean {
   const emailKey = normalizeAffiliateEmail(email);
-  const companyKey = normalizeCompanyKey(companyName);
-  if (!emailKey || !companyKey) return false;
+  const hostKey = normalizeHost(hostname);
+  if (!emailKey || !hostKey) return false;
   return owners.some((owner) => {
     if (!owner.email || normalizeAffiliateEmail(owner.email) !== emailKey) return false;
-    if (normalizeCompanyKey(owner.companyName ?? '') !== companyKey) return false;
+    if (normalizeHost(owner.hostname) !== hostKey) return false;
     if (scope.mode === 'company' && scope.affiliateId && owner.affiliateId === scope.affiliateId) return false;
     if (
       scope.mode === 'user' &&
@@ -162,47 +188,43 @@ export type SignInAccount = {
   id: string;
   authEmail: string;
   companyName: string;
+  /** Company site for an affiliate login. Null for staff. */
+  hostname: string | null;
   kind: 'affiliate' | 'staff';
 };
 
-export function signInAccountOptions(accounts: readonly SignInAccount[]): { id: string; label: string }[] {
-  return [...accounts]
-    .map((account) => {
-      const name = account.companyName.trim() || (account.kind === 'affiliate' ? 'Partner' : 'Staff');
-      const sharedName = accounts.some(
-        (other) =>
-          other.id !== account.id &&
-          normalizeCompanyKey(other.companyName) === normalizeCompanyKey(account.companyName),
-      );
-      const role = account.kind === 'affiliate' ? 'partner' : 'staff';
-      return { id: account.id, label: sharedName ? `${name} (${role})` : name };
-    })
-    .sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
-}
-
 export type SignInResolution =
   | { status: 'signin'; authEmail: string }
-  | { status: 'choose'; companies: { id: string; label: string }[] }
-  | { status: 'missing'; companies: { id: string; label: string }[] };
+  | { status: 'denied'; error: string };
 
-/** One match signs in directly. Several matches wait until the user picks a company. */
+/**
+ * The site in the address bar picks the affiliate. leads.adafftech.com opens
+ * the Adafftech affiliate; crm.adtekneka.com opens the Adtekneka affiliate.
+ * Any later company site is matched the same way, by its hostname.
+ */
 export function resolveSignInAccount(
   accounts: readonly SignInAccount[],
   typedEmail: string,
-  selectedId: string,
+  requestHost: string | null | undefined,
 ): SignInResolution {
-  const companies = signInAccountOptions(accounts);
-  const selected = selectedId.trim();
+  const host = normalizeHost(requestHost);
   if (accounts.length === 0) {
     return { status: 'signin', authEmail: normalizeAffiliateEmail(typedEmail) };
   }
-  if (accounts.length === 1 && (!selected || accounts[0].id === selected)) {
-    return { status: 'signin', authEmail: accounts[0].authEmail };
+  const onHost = accounts.filter(
+    (account) => account.kind === 'affiliate' && account.hostname && normalizeHost(account.hostname) === host,
+  );
+  if (host && onHost.length === 1) return { status: 'signin', authEmail: onHost[0].authEmail };
+  if (host && onHost.length > 1) return { status: 'denied', error: AFFILIATE_EMAIL_EXISTS };
+  if (accounts.length === 1) {
+    const only = accounts[0];
+    if (only.kind === 'affiliate' && only.hostname && host && normalizeHost(only.hostname) !== host) {
+      return { status: 'denied', error: AFFILIATE_SIGN_IN_WRONG_SITE };
+    }
+    return { status: 'signin', authEmail: only.authEmail };
   }
-  if (!selected) return { status: 'choose', companies };
-  const match = accounts.find((account) => account.id === selected);
-  if (!match) return { status: 'missing', companies };
-  return { status: 'signin', authEmail: match.authEmail };
+  if (!host) return { status: 'denied', error: AFFILIATE_SIGN_IN_NEED_SITE };
+  return { status: 'denied', error: AFFILIATE_SIGN_IN_WRONG_SITE };
 }
 
 export function validateAffiliateWrite(input: unknown): AffiliateValidation {
@@ -234,6 +256,15 @@ export function validateAffiliateWrite(input: unknown): AffiliateValidation {
   }
 
   const external_affiliate_id = normalizeOptionalText(data.external_affiliate_id);
+  const hostnameRaw = normalizeOptionalText(data.hostname);
+  let hostname: string | null = null;
+  if (hostnameRaw) {
+    const host = normalizeHost(hostnameRaw);
+    if (!isHostBrandHostname(host)) {
+      return { ok: false, error: 'Company site is invalid.' };
+    }
+    hostname = host;
+  }
   const managerRaw = normalizeOptionalText(data.manager_id);
   if (managerRaw && !UUID_RE.test(managerRaw)) {
     return { ok: false, error: 'manager_id must be a valid employee id.' };
@@ -250,6 +281,7 @@ export function validateAffiliateWrite(input: unknown): AffiliateValidation {
       status: status as AffiliateCompanyStatus,
       external_affiliate_id,
       manager_id: managerRaw,
+      hostname,
       internal_notes,
     },
   };

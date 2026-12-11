@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { managerOptionLabel } from '@affluxa/shared';
+import { companyHostLabel, managerOptionLabel } from '@affluxa/shared';
 import { requirePermission, sessionAllows } from '@/lib/auth/authorize';
 import { getAffiliate, listManagerOptions } from '@/lib/affiliates/affiliate-service';
 import { listAssignments } from '@/lib/affiliate-campaigns/assignment-service';
@@ -183,6 +183,7 @@ export function AffiliateDetailScreen({
             </div>
             <p className={styles.meta}>
               <span>Status: {affiliate.status}</span>
+              <span>Company: {companyHostLabel(affiliate.hostname) || '—'}</span>
               <span>
                 External ID <span className={styles.mono}>{affiliate.external_affiliate_id ?? '—'}</span>
               </span>
@@ -218,6 +219,7 @@ export function AffiliateDetailScreen({
               footerNote={`Last change ${formatAffiliateDate(affiliate.updated_at, locale.timezone)}`}
               managers={lockManager ? undefined : managers}
               lockManager={lockManager}
+              lockHost={lockManager}
             />
           </div>
 

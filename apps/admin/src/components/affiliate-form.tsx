@@ -4,7 +4,7 @@ import { SearchSelect } from '@affluxa/ui';
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useFormStatus } from 'react-dom';
-import { managerOptionLabel, type AffiliateAdminRecord } from '@affluxa/shared';
+import { companyHostLabel, companyHostOptions, managerOptionLabel, type AffiliateAdminRecord } from '@affluxa/shared';
 import styles from '@/app/clear-ui.module.css';
 import { keepControlledValues } from '@/lib/forms/keep-controlled-values';
 
@@ -17,6 +17,7 @@ type Values = {
   external_affiliate_id: string;
   status: string;
   manager_id: string;
+  hostname: string;
   internal_notes: string;
 };
 
@@ -30,6 +31,7 @@ function initialValues(affiliate?: AffiliateAdminRecord): Values {
     external_affiliate_id: affiliate?.external_affiliate_id ?? '',
     status: affiliate?.status ?? 'active',
     manager_id: affiliate?.manager_id ?? '',
+    hostname: affiliate?.hostname ?? '',
     internal_notes: affiliate?.internal_notes ?? '',
   };
 }
@@ -69,6 +71,8 @@ export function AffiliateForm({
   footerNote,
   managers,
   lockManager,
+  lockHost,
+  defaultHostname,
 }: {
   action: (formData: FormData) => Promise<void>;
   affiliate?: AffiliateAdminRecord;
@@ -80,8 +84,17 @@ export function AffiliateForm({
   managers?: ReadonlyArray<{ id: string; label: string }>;
   /** Employees keep themselves as manager and cannot reassign the partner. */
   lockManager?: boolean;
+  /** Employees stay on the company site they opened. */
+  lockHost?: boolean;
+  /** Site to preselect, usually the one in the address bar. */
+  defaultHostname?: string;
 }) {
-  const [saved] = useState(() => initialValues(affiliate));
+  const hosts = companyHostOptions();
+  const [saved] = useState(() => {
+    const initial = initialValues(affiliate);
+    if (!initial.hostname && defaultHostname) initial.hostname = defaultHostname;
+    return initial;
+  });
   const [values, setValues] = useState(saved);
   const dirty = (Object.keys(saved) as Array<keyof Values>).some((key) => saved[key] !== values[key]);
   const editing = Boolean(affiliate);
@@ -111,6 +124,34 @@ export function AffiliateForm({
           Legal name
           <input {...bind('legal_name')} className={styles.input} placeholder={editing ? undefined : 'Registered company name'} />
         </label>
+        {lockHost ? (
+          <label className={styles.field} htmlFor="aff-hostname-locked">
+            Company site
+            <input
+              id="aff-hostname-locked"
+              className={styles.input}
+              readOnly
+              value={companyHostLabel(values.hostname) || 'This site'}
+            />
+            <input type="hidden" name="hostname" value={values.hostname} />
+            <span className={styles.fieldHint}>This affiliate stays on the company site you opened. Sign-in there opens their dashboard.</span>
+          </label>
+        ) : (
+          <label className={styles.field} htmlFor="aff-hostname">
+            Company site *
+            <SearchSelect {...bind('hostname')} className={styles.input} required>
+              <option value="">Select a company</option>
+              {hosts.map((host) => (
+                <option key={host.hostname} value={host.hostname}>
+                  {host.label}
+                </option>
+              ))}
+            </SearchSelect>
+            <span className={styles.fieldHint}>
+              Adafftech signs in on leads.adafftech.com. Adtekneka signs in on crm.adtekneka.com. The same email can be used on another company site.
+            </span>
+          </label>
+        )}
         <label className={styles.field} htmlFor="aff-company_email">
           Company email
           <input
@@ -122,8 +163,8 @@ export function AffiliateForm({
           />
           <span id="aff-email-hint" className={styles.fieldHint}>
             {editing
-              ? 'Unique for this company. The same address is allowed on a different company.'
-              : 'Portal sign-in email when you set a password. Unique for this company — the same address is allowed on a different company.'}
+              ? 'Unique on the company site above. The same address is allowed on another company site.'
+              : 'Portal sign-in email. Unique on the company site above. Signing in on that site opens this affiliate’s dashboard.'}
           </span>
         </label>
         <label className={styles.field} htmlFor="aff-primary_contact_name">

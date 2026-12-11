@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { managerOptionLabel } from '@affluxa/shared';
+import { resolveRequestHostBrand } from '@/lib/system/host-brands';
 import { requirePermission } from '@/lib/auth/authorize';
 import { listManagerOptions } from '@/lib/affiliates/affiliate-service';
 import { loadAdminLocale } from '@/lib/affiliates/affiliate-view';
@@ -14,7 +15,7 @@ type SearchParams = Promise<{ error?: string }>;
 const NEXT_STEPS = [
   {
     title: 'Open the portal login',
-    detail: 'A password on this form creates a sign-in with the company email. That email only has to be unique for this company. You can replace the password later from the affiliate page.',
+    detail: 'A password on this form creates a sign-in with the company email. That person signs in on the company site you select and lands on their dashboard.',
   },
   {
     title: 'Assign campaigns',
@@ -43,10 +44,11 @@ export default async function NewAffiliatePage({
   }
 
   const lockManager = profile.role === 'employee';
-  const [params, locale, managers] = await Promise.all([
+  const [params, locale, managers, requestBrand] = await Promise.all([
     searchParams,
     loadAdminLocale(),
     lockManager ? Promise.resolve([]) : listManagerOptions(),
+    resolveRequestHostBrand(),
   ]);
 
   return (
@@ -55,6 +57,8 @@ export default async function NewAffiliatePage({
       brand={locale.brand}
       error={params.error}
       lockManager={lockManager}
+      lockHost={lockManager}
+      defaultHostname={requestBrand?.hostname ?? ''}
       managers={managers.map((option) => ({
         id: option.id,
         label: managerOptionLabel(option.company_name, option.display_name),
@@ -69,12 +73,16 @@ export function NewAffiliateScreen({
   error,
   managers = [],
   lockManager = false,
+  lockHost = false,
+  defaultHostname = '',
 }: {
   user: { name: string; detail?: string; grants?: readonly string[] };
   brand: string;
   error?: string;
   managers?: ReadonlyArray<{ id: string; label: string }>;
   lockManager?: boolean;
+  lockHost?: boolean;
+  defaultHostname?: string;
 }) {
   return (
     <ClearAdminShell
@@ -90,7 +98,7 @@ export function NewAffiliateScreen({
         <header className={styles.headerText}>
           <h1 className={styles.title}>New affiliate</h1>
           <p className={styles.lede}>
-            Create an affiliate company. The company email can already exist on a different company. It is rejected only when that same company already has it. Set a password to open their portal login.
+            Create an affiliate and choose their company. The same email can be used on another company. Signing in on that company’s site opens this affiliate’s dashboard.
           </p>
         </header>
         {error ? (
@@ -106,6 +114,8 @@ export function NewAffiliateScreen({
             cancelHref="/affiliates"
             managers={lockManager ? undefined : managers}
             lockManager={lockManager}
+            lockHost={lockHost}
+            defaultHostname={defaultHostname}
           />
           <section className={styles.card} aria-labelledby="aff-next-title">
             <h2 className={styles.cardTitle} id="aff-next-title">

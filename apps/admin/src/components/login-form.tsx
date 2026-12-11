@@ -8,8 +8,8 @@ import styles from '@/app/auth.module.css';
 const ERROR_HINTS: Record<string, string> = {
   'Email and password are required.': 'Enter both fields to continue.',
   'Invalid email or password.': 'Check your details and try again.',
-  'This email is used by more than one company. Choose the company.': 'Pick the company this sign-in is for, then try again.',
-  'Choose a company for this email.': 'Pick the company this sign-in is for, then try again.',
+  'No account for this email on this site.': 'Open the company site this affiliate belongs to, then sign in there.',
+  'Sign in on your company site to open the right account.': 'Use leads.adafftech.com or crm.adtekneka.com, or the site for that company.',
 };
 
 /** The page the user asked for (if any); signIn honours it only inside the user's own area. */
@@ -55,22 +55,6 @@ export function LoginForm({ next, product = 'Affluxa' }: { next: string; product
           aria-invalid={invalid || undefined}
         />
       </label>
-
-      {state.companies && state.companies.length > 0 ? (
-        <label className={styles.field} htmlFor="login-company">
-          Company
-          <select id="login-company" className={styles.input} name="company" required defaultValue="">
-            <option value="" disabled>
-              Choose company
-            </option>
-            {state.companies.map((company) => (
-              <option key={company.id} value={company.id}>
-                {company.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : null}
 
       <div className={styles.field}>
         <span className={styles.fieldHead}>

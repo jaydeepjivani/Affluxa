@@ -27,6 +27,7 @@ export async function createAffiliateAction(formData: FormData) {
     status: formString(formData, 'status') || 'active',
     external_affiliate_id: formString(formData, 'external_affiliate_id') || null,
     manager_id: formString(formData, 'manager_id') || null,
+    hostname: formString(formData, 'hostname') || null,
     internal_notes: formString(formData, 'internal_notes'),
     password: formString(formData, 'password'),
     password_confirm: formString(formData, 'password_confirm'),
@@ -50,6 +51,7 @@ export async function updateAffiliateAction(formData: FormData) {
     status: formString(formData, 'status') || 'active',
     external_affiliate_id: formString(formData, 'external_affiliate_id') || null,
     manager_id: formString(formData, 'manager_id') || null,
+    hostname: formString(formData, 'hostname') || null,
     internal_notes: formString(formData, 'internal_notes'),
   };
   const result = await updateAffiliate(id, payload, profile.id);

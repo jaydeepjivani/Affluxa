@@ -26,7 +26,7 @@ Authenticated admins may INSERT audit rows where `actor_id = auth.uid()` (M02.1 
 - Validation errors return HTTP 400 with explicit messages.
 - Missing service role for invite/reset returns HTTP 503 (ops configuration required).
 - Duplicate `external_affiliate_id` returns HTTP 409.
-- Company email is unique per company name. The same address on a different company is allowed and gets its own portal login. Reusing it for the same company returns “An account with that email already exists for this company.” Sign-in asks which company when one email matches more than one account.
+- Company email is unique per company site (`hostname`). The same address on another site, such as leads.adafftech.com and crm.adtekneka.com, is allowed and gets its own portal login. Reusing it on the same site returns “An account with that email already exists for this company.” Sign-in uses the site in the address bar and opens that affiliate’s dashboard.
 
 ## UI
 Admin routes: `/affiliates`, `/affiliates/new`, `/affiliates/[id]`.

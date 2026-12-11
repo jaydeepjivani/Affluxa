@@ -1,7 +1,8 @@
 'use server';
 
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { AFFILIATE_SIGN_IN_CHOOSE_COMPANY, resolveSignInAccount } from '@affluxa/shared';
+import { normalizeHost, resolveSignInAccount } from '@affluxa/shared';
 import { createClient } from '@/lib/supabase/server';
 import { listSignInAccounts } from '@/lib/auth/affiliate-sign-in';
 import { currentUserKind } from '@/lib/auth/current-home';
@@ -12,8 +13,6 @@ import { loadSignedInStaffPermissions } from '@/lib/auth/session';
 export type AuthActionState = {
   error?: string;
   success?: string;
-  /** Present when the email belongs to more than one company. */
-  companies?: { id: string; label: string }[];
 };
 
 export async function signIn(
@@ -22,33 +21,31 @@ export async function signIn(
 ): Promise<AuthActionState> {
   const email = String(formData.get('email') ?? '').trim();
   const password = String(formData.get('password') ?? '');
-  const company = String(formData.get('company') ?? '');
   const next = String(formData.get('next') ?? '');
 
   if (!email || !password) {
     return { error: 'Email and password are required.' };
   }
 
+  let requestHost = '';
+  try {
+    const headerStore = await headers();
+    requestHost = normalizeHost(headerStore.get('x-forwarded-host') ?? headerStore.get('host') ?? '');
+  } catch {
+    requestHost = '';
+  }
+
   const supabase = await createClient();
   const accounts = await listSignInAccounts(email);
   let authEmail = email;
   if (accounts) {
-    const resolved = resolveSignInAccount(accounts, email, company);
-    if (resolved.status === 'choose') {
-      return { error: AFFILIATE_SIGN_IN_CHOOSE_COMPANY, companies: resolved.companies };
-    }
-    if (resolved.status === 'missing') {
-      return { error: 'Choose a company for this email.', companies: resolved.companies };
-    }
+    const resolved = resolveSignInAccount(accounts, email, requestHost);
+    if (resolved.status === 'denied') return { error: resolved.error };
     authEmail = resolved.authEmail;
   }
   const { error } = await supabase.auth.signInWithPassword({ email: authEmail, password });
 
   if (error) {
-    const again = accounts && accounts.length > 1 ? resolveSignInAccount(accounts, email, '') : null;
-    if (again?.status === 'choose') {
-      return { error: 'Invalid email or password.', companies: again.companies };
-    }
     return { error: 'Invalid email or password.' };
   }
 

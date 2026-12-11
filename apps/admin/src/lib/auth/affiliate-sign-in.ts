@@ -35,14 +35,18 @@ export async function listSignInAccounts(email: string): Promise<SignInAccount[]
     ...new Set(matches.map((row) => (row.affiliate_id ? String(row.affiliate_id) : '')).filter(Boolean)),
   ];
   const names = new Map<string, string>();
+  const hosts = new Map<string, string | null>();
   if (affiliateIds.length > 0) {
     const { data: companies, error: companyError } = await service
       .from('affiliate_companies')
-      .select('id, name')
+      .select('id, name, hostname')
       .in('id', affiliateIds)
       .is('deleted_at', null);
     if (companyError) return null;
-    for (const row of companies ?? []) names.set(String(row.id), String(row.name));
+    for (const row of companies ?? []) {
+      names.set(String(row.id), String(row.name));
+      hosts.set(String(row.id), row.hostname ? String(row.hostname) : null);
+    }
   }
 
   const accounts: SignInAccount[] = [];
@@ -56,6 +60,7 @@ export async function listSignInAccounts(email: string): Promise<SignInAccount[]
         id: String(profile.id),
         authEmail,
         companyName: (affiliateId && names.get(affiliateId)) || 'Partner',
+        hostname: affiliateId ? hosts.get(affiliateId) ?? null : null,
         kind: 'affiliate',
       });
       continue;
@@ -64,6 +69,7 @@ export async function listSignInAccounts(email: string): Promise<SignInAccount[]
       id: String(profile.id),
       authEmail,
       companyName: String(profile.company_name ?? '').trim() || 'Staff',
+      hostname: null,
       kind: 'staff',
     });
   }

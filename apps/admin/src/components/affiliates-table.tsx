@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import type { AffiliateAdminRecord } from '@affluxa/shared';
+import { companyHostLabel, type AffiliateAdminRecord } from '@affluxa/shared';
 import styles from '@/app/clear-ui.module.css';
 import { DeleteRecordButton } from '@/components/delete-record-button';
 
@@ -107,7 +107,7 @@ export function AffiliatesTable({ rows, managerSortHref }: { rows: AffiliateRow[
                     >
                       <b className={styles.mono}>{row.id}</b>
                       <span className={styles.sub}>{row.name}</span>
-                      <span className={styles.sub}>{row.legal_name || '—'}</span>
+                      <span className={styles.sub}>{companyHostLabel(row.hostname) || row.legal_name || '—'}</span>
                     </button>
                   </td>
                   <td className={styles.wrap}>
@@ -143,6 +143,7 @@ export function AffiliatesTable({ rows, managerSortHref }: { rows: AffiliateRow[
                 <b>{row.name}</b>
                 <StatusPill status={row.status} />
               </span>
+              <span className={styles.sub}>{companyHostLabel(row.hostname) || '—'}</span>
               <span className={styles.sub}>{row.company_email ?? '—'}</span>
               <span className={styles.sub}>{row.primary_contact_name || '—'}</span>
               <span>
@@ -185,6 +186,8 @@ export function AffiliatesTable({ rows, managerSortHref }: { rows: AffiliateRow[
               </span>
             </div>
             <dl className={styles.kv}>
+              <dt>Company</dt>
+              <dd>{companyHostLabel(selected.hostname) || '—'}</dd>
               <dt>Email</dt>
               <dd>{selected.company_email ?? '—'}</dd>
               <dt>Contact</dt>

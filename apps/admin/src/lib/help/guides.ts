@@ -221,7 +221,7 @@ export const GUIDES: readonly Guide[] = [
       {
         title: 'Create the affiliate',
         detail:
-          'Open Affiliates → New. Capture company details, contact email, and display name. The contact email only has to be unique for that company. Invite or reset credentials as needed.',
+          'Open Affiliates → New. Choose Adafftech or Adtekneka, then the contact email. The same email can be used on the other company. Signing in on that company’s site opens their dashboard.',
       },
       {
         title: 'Activate when ready',

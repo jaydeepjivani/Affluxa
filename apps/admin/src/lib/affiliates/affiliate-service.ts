@@ -16,10 +16,11 @@ import {
 } from '@affluxa/shared';
 import { createClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@/lib/supabase/service';
+import { resolveRequestHostBrand } from '@/lib/system/host-brands';
 import { resolvePartnerScope } from './partner-scope';
 
 const COMPANY_COLS =
-  'id, name, legal_name, company_email, company_address, primary_contact_name, status, external_affiliate_id, manager_id, short_code, created_at, updated_at';
+  'id, name, legal_name, company_email, company_address, primary_contact_name, status, external_affiliate_id, manager_id, hostname, short_code, created_at, updated_at';
 
 export type ManagerOption = {
   id: string;
@@ -71,7 +72,7 @@ async function loadAffiliateEmailOwners(email: string): Promise<AffiliateEmailOw
   const [companies, profiles] = await Promise.all([
     supabase
       .from('affiliate_companies')
-      .select('id, name, company_email')
+      .select('id, hostname, company_email')
       .is('deleted_at', null)
       .ilike('company_email', escapeIlike(normalized)),
     supabase
@@ -89,16 +90,18 @@ async function loadAffiliateEmailOwners(email: string): Promise<AffiliateEmailOw
         .filter(Boolean),
     ),
   ];
-  const names = new Map<string, string>();
-  for (const row of companies.data ?? []) names.set(String(row.id), String(row.name));
+  const hosts = new Map<string, string | null>();
+  for (const row of companies.data ?? []) {
+    hosts.set(String(row.id), row.hostname ? String(row.hostname) : null);
+  }
   if (affiliateIds.length > 0) {
     const { data: named, error } = await supabase
       .from('affiliate_companies')
-      .select('id, name')
+      .select('id, hostname')
       .in('id', affiliateIds)
       .is('deleted_at', null);
     if (error) return null;
-    for (const row of named ?? []) names.set(String(row.id), String(row.name));
+    for (const row of named ?? []) hosts.set(String(row.id), row.hostname ? String(row.hostname) : null);
   }
 
   const owners: AffiliateEmailOwner[] = [];
@@ -107,7 +110,7 @@ async function loadAffiliateEmailOwners(email: string): Promise<AffiliateEmailOw
     if (normalizeAffiliateEmail(companyEmail) !== normalized) continue;
     owners.push({
       email: companyEmail,
-      companyName: String(row.name),
+      hostname: row.hostname ? String(row.hostname) : null,
       affiliateId: String(row.id),
       kind: 'company',
     });
@@ -116,15 +119,9 @@ async function loadAffiliateEmailOwners(email: string): Promise<AffiliateEmailOw
     const profileEmail = row.email ? String(row.email) : '';
     if (normalizeAffiliateEmail(profileEmail) !== normalized) continue;
     const affiliateId = row.affiliate_id ? String(row.affiliate_id) : null;
-    const companyName =
-      row.role === 'affiliate'
-        ? (affiliateId ? names.get(affiliateId) ?? null : null)
-        : row.company_name
-          ? String(row.company_name)
-          : null;
     owners.push({
       email: profileEmail,
-      companyName,
+      hostname: row.role === 'affiliate' && affiliateId ? hosts.get(affiliateId) ?? null : null,
       affiliateId,
       kind: 'profile',
     });
@@ -134,12 +131,28 @@ async function loadAffiliateEmailOwners(email: string): Promise<AffiliateEmailOw
 
 async function emailTakenForCompany(
   email: string,
-  companyName: string,
+  hostname: string | null,
   scope: { mode: 'company' | 'user'; affiliateId?: string | null },
 ): Promise<boolean | null> {
+  if (!hostname) return false;
   const owners = await loadAffiliateEmailOwners(email);
   if (!owners) return null;
-  return affiliateEmailExistsInCompany(email, companyName, owners, scope);
+  return affiliateEmailExistsInCompany(email, hostname, owners, scope);
+}
+
+/** Employees keep the site they opened. Admins keep the company they selected. */
+async function hostnameForWrite(submitted: string | null, fallback: string | null = null): Promise<string | null> {
+  const scope = await resolvePartnerScope();
+  if (scope.mode === 'assigned') {
+    try {
+      const brand = await resolveRequestHostBrand();
+      if (brand?.hostname) return brand.hostname;
+    } catch {
+      return fallback ?? submitted;
+    }
+    return fallback ?? submitted;
+  }
+  return submitted ?? fallback;
 }
 
 function duplicateAffiliateWriteError(
@@ -151,7 +164,7 @@ function duplicateAffiliateWriteError(
   if (message.includes('external_affiliate_id')) {
     return { error: 'external_affiliate_id already exists.', status: 409 };
   }
-  if (message.includes('name_email')) {
+  if (message.includes('name_email') || message.includes('host_email')) {
     return { error: AFFILIATE_EMAIL_EXISTS, status: 409 };
   }
   return { error: fallback, status: 500 };
@@ -251,6 +264,7 @@ function mergeAdminRecord(
     primary_contact_name: (row.primary_contact_name as string | null) ?? null,
     status: row.status as AffiliateAdminRecord['status'],
     external_affiliate_id: (row.external_affiliate_id as string | null) ?? null,
+    hostname: row.hostname ? String(row.hostname) : null,
     short_code: row.short_code == null ? null : String(row.short_code),
     manager_id: (row.manager_id as string | null) ?? null,
     manager_dba: manager?.company_name?.trim() || null,
@@ -454,16 +468,20 @@ export async function createAffiliate(
     return { ok: false, error: 'Manager must be an active employee.', status: 400 };
   }
 
+  const hostname = await hostnameForWrite(parsed.value.hostname);
+  if (!hostname) {
+    return { ok: false, error: 'Choose the company site for this affiliate.', status: 400 };
+  }
   if (parsed.value.company_email) {
-    const taken = await emailTakenForCompany(parsed.value.company_email, parsed.value.name, { mode: 'company' });
+    const taken = await emailTakenForCompany(parsed.value.company_email, hostname, { mode: 'company' });
     if (taken) return { ok: false, error: AFFILIATE_EMAIL_EXISTS, status: 400 };
   }
 
   const supabase = await createClient();
-  const { internal_notes, manager_id: _ignored, ...company } = parsed.value;
+  const { internal_notes, manager_id: _ignored, hostname: _host, ...company } = parsed.value;
   const { data, error } = await supabase
     .from('affiliate_companies')
-    .insert({ ...company, manager_id })
+    .insert({ ...company, manager_id, hostname })
     .select(COMPANY_COLS)
     .maybeSingle();
 
@@ -481,7 +499,7 @@ export async function createAffiliate(
   if (login.password && parsed.value.company_email) {
     const provisioned = await createAffiliateLogin({
       affiliateId: data.id,
-      companyName: parsed.value.name,
+      hostname,
       email: parsed.value.company_email,
       displayName: parsed.value.primary_contact_name,
       password: login.password,
@@ -549,8 +567,12 @@ export async function updateAffiliate(
     }
   }
 
+  const hostname = await hostnameForWrite(
+    parsed.value.hostname,
+    existing.ok ? existing.value.hostname ?? null : null,
+  );
   if (parsed.value.company_email) {
-    const taken = await emailTakenForCompany(parsed.value.company_email, parsed.value.name, {
+    const taken = await emailTakenForCompany(parsed.value.company_email, hostname, {
       mode: 'company',
       affiliateId: id,
     });
@@ -558,8 +580,11 @@ export async function updateAffiliate(
   }
 
   const supabase = await createClient();
-  const { internal_notes, manager_id: _ignored, ...company } = parsed.value;
-  let update = supabase.from('affiliate_companies').update(scope.mode === 'all' ? { ...company, manager_id } : company).eq('id', id);
+  const { internal_notes, manager_id: _ignored, hostname: _host, ...company } = parsed.value;
+  let update = supabase
+    .from('affiliate_companies')
+    .update(scope.mode === 'all' ? { ...company, manager_id, hostname } : { ...company, hostname })
+    .eq('id', id);
   if (scope.mode === 'assigned') {
     update = update.eq('manager_id', scope.managerId);
   }
@@ -670,7 +695,7 @@ export async function inviteAffiliateUser(
     return { ok: false, error: parsed.error, status: 400 };
   }
 
-  const taken = await emailTakenForCompany(parsed.value.email, affiliate.value.name, {
+  const taken = await emailTakenForCompany(parsed.value.email, affiliate.value.hostname ?? null, {
     mode: 'user',
     affiliateId,
   });
@@ -824,13 +849,13 @@ export async function requestAffiliatePasswordReset(
  */
 async function createAffiliateLogin(input: {
   affiliateId: string;
-  companyName: string;
+  hostname: string | null;
   email: string;
   displayName: string | null;
   password: string;
   isActive: boolean;
 }): Promise<ServiceResult<{ user_id: string }>> {
-  const taken = await emailTakenForCompany(input.email, input.companyName, {
+  const taken = await emailTakenForCompany(input.email, input.hostname, {
     mode: 'user',
     affiliateId: input.affiliateId,
   });
@@ -918,7 +943,7 @@ export async function setAffiliateUserPassword(
     }
     const created = await createAffiliateLogin({
       affiliateId,
-      companyName: affiliate.value.name,
+      hostname: affiliate.value.hostname ?? null,
       email,
       displayName: affiliate.value.primary_contact_name,
       password: parsed.password,
