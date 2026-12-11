@@ -1,4 +1,5 @@
 import {
+  addAffiliateClicks,
   aggregateAffiliateMetrics,
   assertAggregateOnly,
   isAffiliateSubidField,
@@ -18,6 +19,7 @@ import {
   validatePasswordChange,
   validatePostbackConfigWrite,
   type AffiliateDashboardAggregates,
+  type AffiliateMetricClickInput,
   type AffiliateInvoiceSummary,
   type AffiliateMetricPeriod,
   type AffiliateNotificationDeliverySummary,
@@ -26,11 +28,13 @@ import {
   type AffiliateProfileView,
   type PostbackConfig,
   type PostbackLog,
+  getRotatorMemoryStore,
 } from '@affluxa/shared';
 import {
   PORTAL_POSTBACK_EVENT,
   PORTAL_POSTBACK_LEAD_STATUS,
 } from '@/lib/affiliate-portal/postbacks-view';
+import { affiliatePerformanceClicks } from '@/lib/tracking-domains/click-stats';
 import { activeTrackingHostsByCampaign } from '@/lib/tracking-domains/domain-service';
 import { applyCampaignTrackingHosts, assembleAffiliateOwnLinks, resolveAffiliateLinkOrigin, shouldLoadLiveAffiliateLinks } from './own-links';
 import {
@@ -88,7 +92,7 @@ export async function getAffiliateDashboard(
   const subid = isAffiliateSubidField(subidRaw) ? subidRaw : 'subid2';
   const store = getAffiliatePortalStore();
 
-  // F6: Prefer SECURITY DEFINER RPC when live Supabase is configured.
+  // Prefer SECURITY DEFINER RPC when live Supabase is configured.
   if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
     try {
       const { createClient } = await import('@/lib/supabase/server');
@@ -98,15 +102,29 @@ export async function getAffiliateDashboard(
         p_timezone: store.timezone,
         p_subid: subid,
       });
-      if (!error && data) {
+      if (error) {
+        return { ok: false, error: 'Dashboard totals are temporarily unavailable.', status: 503 };
+      }
+      if (data) {
         const privacy = assertAggregateOnly(data as Record<string, unknown>);
         if (!privacy.ok) {
           return { ok: false, error: privacy.error, status: 500 };
         }
-        return { ok: true, value: data as AffiliateDashboardAggregates };
+        const value = data as AffiliateDashboardAggregates;
+        if (typeof value.clicks === 'number') {
+          return { ok: true, value };
+        }
+        const live = await affiliatePerformanceClicks(sessionAffiliateId, {
+          start: value.period_start,
+          end: value.period_end,
+        });
+        const withClicks = live
+          ? addAffiliateClicks(value, live.clicks, { subidField: subid, landingPageUrls: live.landingPageUrls })
+          : { ...value, clicks: 0 };
+        return { ok: true, value: withClicks };
       }
     } catch {
-      // Fall through to in-memory ADR-019 path.
+      // No request session in local/CI. Fall through to the in-memory path.
     }
   }
 
@@ -116,6 +134,7 @@ export async function getAffiliateDashboard(
     timezone: store.timezone,
     currency: store.currency,
     leads: store.leads,
+    clicks: memoryClicks(sessionAffiliateId),
     subidField: subid,
   });
   const privacy = assertAggregateOnly(
@@ -125,6 +144,10 @@ export async function getAffiliateDashboard(
     return { ok: false, error: privacy.error, status: 500 };
   }
   return { ok: true, value: aggregates };
+}
+
+function memoryClicks(affiliateId: string): AffiliateMetricClickInput[] {
+  return getRotatorMemoryStore().clicks.filter((click) => click.affiliate_id === affiliateId);
 }
 
 async function loadLiveAffiliateOwnLinks(sessionAffiliateId: string): Promise<AffiliateOwnLinks | null> {

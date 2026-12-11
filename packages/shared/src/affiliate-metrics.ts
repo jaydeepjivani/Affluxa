@@ -21,6 +21,8 @@ export function isAffiliateSubidField(value: string | null | undefined): value i
 export type AffiliateMetricBreakdown = {
   key: string;
   label: string;
+  /** Rotator clicks for this affiliate in the period. */
+  clicks: number;
   sent: number;
   accepted: number;
   sold: number;
@@ -34,6 +36,8 @@ export type AffiliateDashboardAggregates = {
   timezone: string;
   period_start: string | null;
   period_end: string | null;
+  /** Rotator clicks recorded for this affiliate. Another company's copy of the same email is a different affiliate and is not included. */
+  clicks: number;
   sent: number;
   accepted: number;
   sold: number;
@@ -209,18 +213,17 @@ function inPeriod(
   return true;
 }
 
-function bump(
+function ensureRow(
   map: Map<string, AffiliateMetricBreakdown>,
   key: string,
   label: string,
-  status: LeadStatus,
-  payout: number,
-): void {
+): AffiliateMetricBreakdown {
   let row = map.get(key);
   if (!row) {
     row = {
       key,
       label,
+      clicks: 0,
       sent: 0,
       accepted: 0,
       sold: 0,
@@ -229,6 +232,17 @@ function bump(
     };
     map.set(key, row);
   }
+  return row;
+}
+
+function bump(
+  map: Map<string, AffiliateMetricBreakdown>,
+  key: string,
+  label: string,
+  status: LeadStatus,
+  payout: number,
+): void {
+  const row = ensureRow(map, key, label);
   if (SENT_STATUSES.has(status)) row.sent += 1;
   if (status === 'accepted' || status === 'sold') row.accepted += 1;
   if (status === 'sold') {
@@ -236,6 +250,84 @@ function bump(
     row.payout += payout;
   }
   if (status === 'filtered' || status === 'rejected') row.filtered += 1;
+}
+
+export type AffiliateMetricClickInput = {
+  affiliate_id: string | null;
+  campaign_id: string | null;
+  landing_page_id: string | null;
+  subid1?: string | null;
+  subid2?: string | null;
+  subid3?: string | null;
+  created_at: string;
+};
+
+function clickInPeriod(createdAt: string, start: string | null, end: string | null): boolean {
+  if (!start && !end) return true;
+  const ts = Date.parse(createdAt);
+  if (Number.isNaN(ts)) return false;
+  if (start && ts < Date.parse(start)) return false;
+  if (end && ts >= Date.parse(end)) return false;
+  return true;
+}
+
+function clickLandingKey(
+  click: AffiliateMetricClickInput,
+  landingPageUrls: Readonly<Record<string, string>>,
+): string {
+  const mapped = click.landing_page_id ? landingPageUrls[click.landing_page_id] : undefined;
+  const fromPage = mapped ? stripLandingUrl(mapped) : '';
+  return fromPage || 'unknown';
+}
+
+function clickSubKey(click: AffiliateMetricClickInput, field: AffiliateSubidField): string {
+  const raw = click[field];
+  const value = typeof raw === 'string' ? raw.trim() : '';
+  return value || 'direct';
+}
+
+function byActivity(a: AffiliateMetricBreakdown, b: AffiliateMetricBreakdown): number {
+  return b.sent - a.sent || b.clicks - a.clicks || a.key.localeCompare(b.key);
+}
+
+/**
+ * Add this affiliate's rotator clicks onto an aggregate. Lead totals stay as they are.
+ * Clicks for any other affiliate id are ignored.
+ */
+export function addAffiliateClicks(
+  aggregates: AffiliateDashboardAggregates,
+  clicks: readonly AffiliateMetricClickInput[],
+  options?: {
+    subidField?: AffiliateSubidField;
+    landingPageUrls?: Readonly<Record<string, string>>;
+  },
+): AffiliateDashboardAggregates {
+  const subidField: AffiliateSubidField = isAffiliateSubidField(options?.subidField) ? options.subidField : 'subid2';
+  const landingPageUrls = options?.landingPageUrls ?? {};
+  const byCampaign = new Map(aggregates.by_campaign.map((row) => [row.key, { ...row, clicks: row.clicks ?? 0 }]));
+  const byLanding = new Map(aggregates.by_landing_page.map((row) => [row.key, { ...row, clicks: row.clicks ?? 0 }]));
+  const bySub = new Map(aggregates.by_sub_source.map((row) => [row.key, { ...row, clicks: row.clicks ?? 0 }]));
+  let clickCount = 0;
+
+  for (const click of clicks) {
+    if (click.affiliate_id !== aggregates.affiliate_id) continue;
+    if (!clickInPeriod(click.created_at, aggregates.period_start, aggregates.period_end)) continue;
+    clickCount += 1;
+    const campaignKey = click.campaign_id?.trim() || 'unknown';
+    ensureRow(byCampaign, campaignKey, campaignKey).clicks += 1;
+    const landingKey = clickLandingKey(click, landingPageUrls);
+    ensureRow(byLanding, landingKey, landingKey).clicks += 1;
+    const subKey = clickSubKey(click, subidField);
+    ensureRow(bySub, subKey, subKey).clicks += 1;
+  }
+
+  return {
+    ...aggregates,
+    clicks: (aggregates.clicks ?? 0) + clickCount,
+    by_campaign: [...byCampaign.values()].sort(byActivity),
+    by_landing_page: [...byLanding.values()].sort(byActivity),
+    by_sub_source: [...bySub.values()].sort(byActivity),
+  };
 }
 
 /**
@@ -267,6 +359,8 @@ export function aggregateAffiliateMetrics(input: {
   timezone: string;
   currency?: string;
   leads: AffiliateMetricLeadInput[];
+  /** Rotator clicks for any affiliate. Only `affiliate_id` rows are counted. */
+  clicks?: readonly AffiliateMetricClickInput[];
   /** Which tracking field groups `by_sub_source`. Defaults to subid2. */
   subidField?: AffiliateSubidField;
   /** destination_url by landing page id, used when a lead has no lp_url. */
@@ -315,23 +409,28 @@ export function aggregateAffiliateMetrics(input: {
     bump(bySub, subKey, subKey, lead.status, amount);
   }
 
-  return {
-    affiliate_id: input.affiliate_id,
-    period: input.period,
-    timezone: input.timezone,
-    period_start: bounds.start,
-    period_end: bounds.end,
-    sent,
-    accepted,
-    sold,
-    filtered,
-    payout,
-    currency,
-    sell_rate: computeSellRate(sold, accepted),
-    by_campaign: [...byCampaign.values()].sort((a, b) => b.sent - a.sent),
-    by_landing_page: [...byLanding.values()].sort((a, b) => b.sent - a.sent),
-    by_sub_source: [...bySub.values()].sort((a, b) => b.sent - a.sent),
-  };
+  return addAffiliateClicks(
+    {
+      affiliate_id: input.affiliate_id,
+      period: input.period,
+      timezone: input.timezone,
+      period_start: bounds.start,
+      period_end: bounds.end,
+      clicks: 0,
+      sent,
+      accepted,
+      sold,
+      filtered,
+      payout,
+      currency,
+      sell_rate: computeSellRate(sold, accepted),
+      by_campaign: [...byCampaign.values()],
+      by_landing_page: [...byLanding.values()],
+      by_sub_source: [...bySub.values()],
+    },
+    input.clicks ?? [],
+    { subidField, landingPageUrls },
+  );
 }
 
 /** Strip any accidental lead-detail keys from an aggregate payload. */

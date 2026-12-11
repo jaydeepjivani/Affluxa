@@ -418,13 +418,10 @@ export function buildAffiliateAggregateReport(input: {
     aggregates as unknown as Record<string, unknown>,
   );
   const campaignSent = aggregates.by_campaign.reduce((s, r) => s + r.sent, 0);
-  const breakdownSent =
-    aggregates.sent === 0
-      ? aggregates.by_campaign.length === 0
-      : campaignSent === aggregates.sent && aggregates.by_campaign.length > 0;
+  const campaignClicks = aggregates.by_campaign.reduce((s, r) => s + r.clicks, 0);
   return {
     ...aggregates,
-    reconciles: breakdownSent,
+    reconciles: campaignSent === aggregates.sent && campaignClicks === aggregates.clicks,
     privacy_ok: privacy.ok,
   };
 }

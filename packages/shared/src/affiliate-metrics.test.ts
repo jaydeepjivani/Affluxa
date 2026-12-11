@@ -48,6 +48,7 @@ describe('affiliate metrics', () => {
       now,
     });
 
+    expect(result.clicks).toBe(0);
     expect(result.sent).toBe(3);
     expect(result.accepted).toBe(2);
     expect(result.sold).toBe(1);
@@ -120,6 +121,61 @@ describe('affiliate metrics', () => {
     expect(Date.parse(bounds.end!) - Date.parse(bounds.start!)).toBe(
       24 * 60 * 60 * 1000,
     );
+  });
+
+  it('counts clicks for this affiliate only, including a period with no leads', () => {
+    const now = new Date('2026-11-17T12:00:00.000Z');
+    const campaign = '33333333-3333-4333-8333-333333333333';
+    const page = '44444444-4444-4444-8444-444444444444';
+    const result = aggregateAffiliateMetrics({
+      affiliate_id: AFFILIATE,
+      period: 'daily',
+      timezone: 'UTC',
+      subidField: 'subid1',
+      landingPageUrls: { [page]: 'https://pages.example/offer?x=1' },
+      leads: [],
+      clicks: [
+        {
+          affiliate_id: AFFILIATE,
+          campaign_id: campaign,
+          landing_page_id: page,
+          subid1: 'alpha',
+          created_at: '2026-11-17T09:00:00.000Z',
+        },
+        {
+          affiliate_id: AFFILIATE,
+          campaign_id: campaign,
+          landing_page_id: page,
+          subid1: 'alpha',
+          created_at: '2026-11-17T11:00:00.000Z',
+        },
+        {
+          affiliate_id: OTHER,
+          campaign_id: campaign,
+          landing_page_id: page,
+          subid1: 'alpha',
+          created_at: '2026-11-17T11:00:00.000Z',
+        },
+        {
+          affiliate_id: AFFILIATE,
+          campaign_id: campaign,
+          landing_page_id: null,
+          subid1: 'yesterday',
+          created_at: '2026-11-16T11:00:00.000Z',
+        },
+      ],
+      now,
+    });
+
+    expect(result.clicks).toBe(2);
+    expect(result.sent).toBe(0);
+    expect(result.by_campaign).toEqual([
+      expect.objectContaining({ key: campaign, clicks: 2, sent: 0 }),
+    ]);
+    expect(result.by_landing_page[0]).toEqual(expect.objectContaining({ key: 'https://pages.example/offer', clicks: 2 }));
+    expect(result.by_sub_source[0]).toEqual(expect.objectContaining({ key: 'alpha', clicks: 2 }));
+    expect(JSON.stringify(result)).not.toContain('yesterday');
+    expect(JSON.stringify(result)).not.toContain(OTHER);
   });
 
   it('rejects payloads with lead detail keys', () => {

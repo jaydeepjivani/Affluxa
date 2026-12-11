@@ -1,4 +1,11 @@
-import { getRotatorMemoryStore, summarizeAffiliateClicks, summarizeDomainClicks, type DomainClickBreakdown, type DomainClickRow } from '@affluxa/shared';
+import {
+  getRotatorMemoryStore,
+  summarizeAffiliateClicks,
+  summarizeDomainClicks,
+  type AffiliateMetricClickInput,
+  type DomainClickBreakdown,
+  type DomainClickRow,
+} from '@affluxa/shared';
 import { hasServiceRoleConfigured } from '@/lib/supabase/env';
 import { createServiceClient } from '@/lib/supabase/service';
 
@@ -58,6 +65,60 @@ export async function domainClickBreakdown(
   const fromDb = await rowsFromDatabase({ start: bounds.start, end: bounds.end, affiliateIds });
   const rows = fromDb ?? rowsFromMemory({ start: bounds.start, end: bounds.end, affiliateIds });
   return summarizeDomainClicks(rows);
+}
+
+/**
+ * Every rotator click for one affiliate in the dashboard period.
+ * Returns null when the database cannot be read. The caller keeps lead totals.
+ */
+export async function affiliatePerformanceClicks(
+  affiliateId: string,
+  bounds: { start: string | null; end: string | null },
+): Promise<{ clicks: AffiliateMetricClickInput[]; landingPageUrls: Record<string, string> } | null> {
+  if (!hasServiceRoleConfigured()) return null;
+  try {
+    const supabase = createServiceClient();
+    const pageSize = 1000;
+    const clicks: AffiliateMetricClickInput[] = [];
+    for (let from = 0; from < 20000; from += pageSize) {
+      let query = supabase
+        .from('rotator_clicks')
+        .select('affiliate_id, campaign_id, landing_page_id, subid1, subid2, subid3, created_at')
+        .eq('affiliate_id', affiliateId)
+        .order('created_at', { ascending: true })
+        .range(from, from + pageSize - 1);
+      if (bounds.start) query = query.gte('created_at', bounds.start);
+      if (bounds.end) query = query.lt('created_at', bounds.end);
+      const { data, error } = await query;
+      if (error || !data) return null;
+      for (const row of data) {
+        clicks.push({
+          affiliate_id: row.affiliate_id == null ? null : String(row.affiliate_id),
+          campaign_id: row.campaign_id == null ? null : String(row.campaign_id),
+          landing_page_id: row.landing_page_id == null ? null : String(row.landing_page_id),
+          subid1: row.subid1 == null ? null : String(row.subid1),
+          subid2: row.subid2 == null ? null : String(row.subid2),
+          subid3: row.subid3 == null ? null : String(row.subid3),
+          created_at: String(row.created_at),
+        });
+      }
+      if (data.length < pageSize) break;
+    }
+
+    const pageIds = [...new Set(clicks.map((click) => click.landing_page_id).filter((id): id is string => Boolean(id)))];
+    const landingPageUrls: Record<string, string> = {};
+    if (pageIds.length) {
+      const { data, error } = await supabase.from('landing_pages').select('id, destination_url').in('id', pageIds);
+      if (!error && data) {
+        for (const row of data) {
+          if (row.destination_url) landingPageUrls[String(row.id)] = String(row.destination_url);
+        }
+      }
+    }
+    return { clicks, landingPageUrls };
+  } catch {
+    return null;
+  }
 }
 
 export async function affiliateClickCounts(

@@ -243,7 +243,9 @@ function DashboardBody({
   const column = by === 'sub_source' ? sub : breakdown.column;
   const rows = breakdownRows(aggregates, by, campaignNames);
 
+  const visits = aggregates.clicks ?? 0;
   const kpis = [
+    { key: 'clicks', label: 'Visits', value: formatCount(visits), hint: 'Clicks on your links' },
     { key: 'sent', label: 'Sent', value: formatCount(aggregates.sent), hint: 'Leads you sent' },
     { key: 'accepted', label: 'Accepted', value: formatCount(aggregates.accepted), hint: `${formatRate(acceptRate)} of sent` },
     { key: 'sold', label: 'Sold', value: formatCount(aggregates.sold), hint: `Sell rate ${formatRate(aggregates.sell_rate)}` },
@@ -259,7 +261,7 @@ function DashboardBody({
           </span>
           <b className={styles.heroAmount}>{money(aggregates.payout)}</b>
           <span className={ui.sub}>
-            {formatCount(aggregates.sold)} sold · sell rate {formatRate(aggregates.sell_rate)}
+            {formatCount(visits)} visits · {formatCount(aggregates.sold)} sold · sell rate {formatRate(aggregates.sell_rate)}
           </span>
         </div>
         <div className={styles.kpiRow}>
@@ -277,7 +279,7 @@ function DashboardBody({
         <section className={ui.card}>
           <div className={ui.empty}>
             <b>{dashboardCopy.empty}</b>
-            <p>Share one of your links to start sending traffic — numbers appear here once your first leads arrive.</p>
+            <p>Share one of your links to start sending traffic. Visits and leads show up here.</p>
             <Link href="/portal/links" className={ui.btnPrimary}>
               Get your links
             </Link>
@@ -285,27 +287,31 @@ function DashboardBody({
         </section>
       ) : (
         <>
-          <section className={ui.card} aria-labelledby="pd-funnel">
-            <div className={ui.cardHead}>
-              <h2 className={ui.cardTitle} id="pd-funnel">
-                Where your leads ended up
-              </h2>
-              <span className={ui.cardNote}>{formatCount(aggregates.sent)} sent</span>
-            </div>
-            <div className={styles.funnel} role="img" aria-label={funnel.map((part) => `${part.label} ${formatCount(part.value)}`).join(', ')}>
-              {funnel.map((part) =>
-                part.value ? <span key={part.key} style={{ width: `${part.share * 100}%`, background: FUNNEL_COLORS[part.key] }} /> : null,
-              )}
-            </div>
-            <ul className={styles.legend}>
-              {funnel.map((part) => (
-                <li key={part.key}>
-                  <span className={styles.swatch} style={{ background: FUNNEL_COLORS[part.key] }} aria-hidden="true" />
-                  {part.label} <b>{formatCount(part.value)}</b>
-                </li>
-              ))}
-            </ul>
-          </section>
+          {aggregates.sent > 0 ? (
+            <section className={ui.card} aria-labelledby="pd-funnel">
+              <div className={ui.cardHead}>
+                <h2 className={ui.cardTitle} id="pd-funnel">
+                  Where your leads ended up
+                </h2>
+                <span className={ui.cardNote}>{formatCount(aggregates.sent)} sent</span>
+              </div>
+              <div className={styles.funnel} role="img" aria-label={funnel.map((part) => `${part.label} ${formatCount(part.value)}`).join(', ')}>
+                {funnel.map((part) =>
+                  part.value ? <span key={part.key} style={{ width: `${part.share * 100}%`, background: FUNNEL_COLORS[part.key] }} /> : null,
+                )}
+              </div>
+              <ul className={styles.legend}>
+                {funnel.map((part) => (
+                  <li key={part.key}>
+                    <span className={styles.swatch} style={{ background: FUNNEL_COLORS[part.key] }} aria-hidden="true" />
+                    {part.label} <b>{formatCount(part.value)}</b>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : (
+            <p className={ui.note}>Leads show here once they come in from your traffic.</p>
+          )}
 
           <section className={ui.card} aria-labelledby="pd-breakdown">
             <div className={ui.cardHead}>
@@ -347,6 +353,9 @@ function DashboardBody({
                           {column}
                         </th>
                         <th scope="col" className={ui.num}>
+                          Visits
+                        </th>
+                        <th scope="col" className={ui.num}>
                           Sent
                         </th>
                         <th scope="col" className={ui.num}>
@@ -371,6 +380,7 @@ function DashboardBody({
                             <b className={ui.ellipsis}>{row.label}</b>
                             {row.sub ? <span className={`${ui.sub} ${ui.mono} ${ui.ellipsis}`}>{row.sub}</span> : null}
                           </td>
+                          <td className={ui.num}>{formatCount(row.clicks)}</td>
                           <td className={ui.num}>{formatCount(row.sent)}</td>
                           <td className={ui.num}>{formatCount(row.accepted)}</td>
                           <td className={ui.num}>{formatCount(row.sold)}</td>
@@ -397,7 +407,7 @@ function DashboardBody({
                         <span className={styles.mPayout}>{money(row.payout)}</span>
                       </div>
                       <span className={ui.sub}>
-                        {formatCount(row.sent)} sent · {formatCount(row.accepted)} accepted · {formatCount(row.sold)} sold · {formatCount(row.filtered)} filtered
+                        {formatCount(row.clicks)} visits · {formatCount(row.sent)} sent · {formatCount(row.accepted)} accepted · {formatCount(row.sold)} sold · {formatCount(row.filtered)} filtered
                       </span>
                       <RateBar rate={row.sellRate} />
                     </li>

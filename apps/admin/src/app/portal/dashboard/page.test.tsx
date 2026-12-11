@@ -12,6 +12,7 @@ const aggregates = (over: Partial<AffiliateDashboardAggregates> = {}): Affiliate
   timezone: 'Europe/Amsterdam',
   period_start: '2026-11-16',
   period_end: '2026-11-20',
+  clicks: 140,
   sent: 100,
   accepted: 60,
   sold: 30,
@@ -19,9 +20,9 @@ const aggregates = (over: Partial<AffiliateDashboardAggregates> = {}): Affiliate
   payout: 1050,
   currency: 'EUR',
   sell_rate: 0.5,
-  by_campaign: [{ key: CMP, label: CMP, sent: 100, accepted: 60, sold: 30, filtered: 20, payout: 1050 }],
-  by_landing_page: [{ key: 'unknown', label: 'unknown', sent: 100, accepted: 60, sold: 30, filtered: 20, payout: 1050 }],
-  by_sub_source: [{ key: 'fb', label: 'fb', sent: 100, accepted: 60, sold: 30, filtered: 20, payout: 1050 }],
+  by_campaign: [{ key: CMP, label: CMP, clicks: 140, sent: 100, accepted: 60, sold: 30, filtered: 20, payout: 1050 }],
+  by_landing_page: [{ key: 'unknown', label: 'unknown', clicks: 140, sent: 100, accepted: 60, sold: 30, filtered: 20, payout: 1050 }],
+  by_sub_source: [{ key: 'fb', label: 'fb', clicks: 140, sent: 100, accepted: 60, sold: 30, filtered: 20, payout: 1050 }],
   ...over,
 });
 
@@ -50,7 +51,9 @@ describe('portal dashboard', () => {
     expect(html).toContain('Good morning, Sam');
     expect(html).toContain('Northwind Media');
     expect(html).toContain('Payout · this week');
+    expect(html).toContain('140 visits');
     expect(html).toContain('€1,050.00');
+    expect(html).toContain('Visits');
     expect(html).toContain('60.0% of sent');
     expect(html).toContain('Sell rate 50.0%');
     expect(html).toContain('Where your leads ended up');
@@ -69,8 +72,8 @@ describe('portal dashboard', () => {
         ok: true,
         value: aggregates({
           by_landing_page: [
-            { key: 'https://offer.example/roof', label: 'https://offer.example/roof', sent: 80, accepted: 40, sold: 20, filtered: 10, payout: 700 },
-            { key: 'unknown', label: 'unknown', sent: 20, accepted: 20, sold: 10, filtered: 10, payout: 350 },
+            { key: 'https://offer.example/roof', label: 'https://offer.example/roof', clicks: 90, sent: 80, accepted: 40, sold: 20, filtered: 10, payout: 700 },
+            { key: 'unknown', label: 'unknown', clicks: 50, sent: 20, accepted: 20, sold: 10, filtered: 10, payout: 350 },
           ],
         }),
       },
@@ -92,12 +95,35 @@ describe('portal dashboard', () => {
     const empty = render({
       result: {
         ok: true,
-        value: aggregates({ sent: 0, accepted: 0, sold: 0, filtered: 0, payout: 0, sell_rate: null, by_campaign: [], by_landing_page: [], by_sub_source: [] }),
+        value: aggregates({ clicks: 0, sent: 0, accepted: 0, sold: 0, filtered: 0, payout: 0, sell_rate: null, by_campaign: [], by_landing_page: [], by_sub_source: [] }),
       },
     });
     expect(empty).toContain('No activity in this period yet.');
     expect(empty).toContain('href="/portal/links"');
     expect(empty).not.toContain('Where your leads ended up');
+
+    const visitsOnly = render({
+      result: {
+        ok: true,
+        value: aggregates({
+          clicks: 6,
+          sent: 0,
+          accepted: 0,
+          sold: 0,
+          filtered: 0,
+          payout: 0,
+          sell_rate: null,
+          by_campaign: [{ key: CMP, label: CMP, clicks: 6, sent: 0, accepted: 0, sold: 0, filtered: 0, payout: 0 }],
+          by_landing_page: [],
+          by_sub_source: [],
+        }),
+      },
+    });
+    expect(visitsOnly).toContain('6 visits');
+    expect(visitsOnly).toContain('Solar NL');
+    expect(visitsOnly).toContain('Leads show here once they come in from your traffic.');
+    expect(visitsOnly).not.toContain('No activity in this period yet.');
+    expect(visitsOnly).not.toContain('Where your leads ended up');
 
     const error = render({ result: { ok: false, error: 'Aggregate payload must not include &#x27;leads&#x27;.', status: 500 } });
     expect(error).toContain('We couldn&#x27;t load your numbers');
