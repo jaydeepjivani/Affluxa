@@ -189,6 +189,32 @@ describe('lead detail', () => {
     expect(html).toContain('href="/postbacks/logs?config=cfg-1"');
   });
 
+  it('lets a manager set a new payout from the lead page', () => {
+    const html = renderToStaticMarkup(
+      createElement(LeadDetailScreen, {
+        user,
+        brand: 'AFFLUXA',
+        timezone: 'UTC',
+        result: { ok: true, value: lead },
+        canManage: true,
+        notice: { kind: 'saved', text: 'Payout updated. History, the audit log, and partner postbacks were written.' },
+      }),
+    );
+    expect(html).toContain('Update payout');
+    expect(html).toContain('name="payout"');
+    expect(html).toContain('value="30"');
+    expect(html).toContain('value="EUR"');
+    expect(html).toContain('Payout updated.');
+    expect(html).toContain('aria-label="Payout note"');
+  });
+
+  it('hides the payout form from readers', () => {
+    const html = renderToStaticMarkup(
+      createElement(LeadDetailScreen, { user, brand: 'AFFLUXA', timezone: 'UTC', result: { ok: true, value: lead } }),
+    );
+    expect(html).not.toContain('Update payout');
+  });
+
   it('shows load errors', () => {
     expect(renderToStaticMarkup(createElement(LeadDetailScreen, { user, brand: 'AFFLUXA', timezone: 'UTC', result: { ok: false, error: 'Failed.' } }))).toContain('Unable to load lead');
   });

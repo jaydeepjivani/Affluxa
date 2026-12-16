@@ -255,6 +255,19 @@ a.attribName:hover {
   letter-spacing: -0.03em;
 }
 
+.payoutForm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.payoutRow {
+  display: grid;
+  grid-template-columns: 1fr 88px;
+  gap: 8px;
+}
+
 .filtered {
   margin: 0;
   padding: 10px 12px;

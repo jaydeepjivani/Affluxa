@@ -703,6 +703,11 @@ export const GUIDES: readonly Guide[] = [
           'Affluxa stores a projection for reporting and admin ops. Operational acceptance still happens in CI4.',
       },
       {
+        title: 'Admins can correct a payout',
+        detail:
+          'On the lead page, Manage leads sets a new amount. That writes payout history, a lead.payout_updated event, lead.payout.update in the audit log, and partner postbacks. Settlements use the latest payout for each lead.',
+      },
+      {
         title: 'Affiliates never see rows',
         detail:
           'Partners only receive aggregate metrics. Customer fields and dynamic JSONB stay off the portal.',

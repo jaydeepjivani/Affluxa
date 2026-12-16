@@ -111,7 +111,7 @@ export function leadTimeline(lead: Pick<LeadDetail, 'status_history' | 'payout_h
       id: `p-${row.id}`,
       kind: 'payout' as const,
       title: `Payout ${row.payout}${row.currency ? ` ${row.currency}` : ''}`,
-      detail: 'payout updated',
+      detail: row.event_id.startsWith('admin-payout-') ? 'set by an admin' : 'payout updated',
       eventId: row.event_id,
       occurredAt: row.occurred_at,
     })),

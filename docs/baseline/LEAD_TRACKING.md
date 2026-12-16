@@ -30,6 +30,7 @@ Admin services read the projection for list/detail UIs. Live synchronized views 
 - `GET /api/leads` — filtered list (`leads.read`)
 - `GET /api/leads/[id]` — detail + history; audits PII view (`leads.read`)
 - `/leads`, `/leads/[id]` — admin UI
+- Lead detail payout form (`leads.manage`) replaces `leads.payout`, appends `lead_payout_history`, stores `lead.payout_updated` on `integration_events`, writes `lead.payout.update` to `admin_audit_logs`, and fires partner postbacks
 - No affiliate lead endpoints
 
 ## Tracking links (M03.5)
@@ -49,4 +50,4 @@ Admin services read the projection for list/detail UIs. Live synchronized views 
 | Permission | Admin | Affiliate |
 |---|---|---|
 | `leads.read` | yes | **no** |
-| `leads.manage` | yes (tracking/postbacks) | **no** |
+| `leads.manage` | yes (payout correction, tracking, postbacks) | **no** |

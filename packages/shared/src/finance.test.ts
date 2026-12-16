@@ -9,6 +9,7 @@ import {
   canTransitionPaymentStatus,
   filterLedgerForPeriod,
   formatInvoiceReference,
+  latestLedgerEntriesPerLead,
   ledgerSnapshotHash,
   parseInvoiceStoragePath,
   reconcileInvoiceToLedger,
@@ -90,6 +91,17 @@ describe('ledger reconciliation', () => {
         }),
       ]),
     ).toThrow(/currencies/);
+  });
+
+  it('keeps the latest payout per lead for settlement', () => {
+    const lead = '11111111-1111-4111-8111-111111111111';
+    const latest = latestLedgerEntriesPerLead([
+      entry({ id: 'a', event_id: 'sold', lead_id: lead, payout: 1, occurred_at: '2026-03-01T00:00:00Z' }),
+      entry({ id: 'b', event_id: 'admin', lead_id: lead, payout: 0.75, occurred_at: '2026-03-02T00:00:00Z' }),
+      entry({ id: 'c', event_id: 'other', payout: 4, occurred_at: '2026-03-03T00:00:00Z' }),
+    ]);
+    expect(latest.map((row) => row.event_id).sort()).toEqual(['admin', 'other']);
+    expect(sumLedgerPayouts(latest).gross_amount).toBe(4.75);
   });
 
   it('excludes out-of-period and other-affiliate events', () => {
