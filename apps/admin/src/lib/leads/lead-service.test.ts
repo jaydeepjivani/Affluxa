@@ -7,7 +7,7 @@ import {
 import { affiliateIsHidden } from '@/lib/affiliates/partner-scope';
 import { resetRuntimeIntegrationStoreForTests } from '@/lib/integration/runtime-store';
 import { getRuntimeIntegrationStore } from '@/lib/integration/runtime-store';
-import { listLeads, getLeadDetail } from './lead-service';
+import { listLeads, getLeadDetail, updateLeadPayout } from './lead-service';
 import { resetLeadRuntimeStoresForTests } from './lead-runtime-store';
 
 vi.mock('@/lib/affiliates/partner-scope', async () => {
@@ -111,5 +111,67 @@ describe('M03 admin lead service', () => {
     expect(hidden.ok).toBe(false);
     if (!hidden.ok) expect(hidden.status).toBe(404);
     vi.mocked(affiliateIsHidden).mockReset();
+  });
+
+  it('replaces a lead payout and appends history plus a payout event', async () => {
+    resetRuntimeIntegrationStoreForTests();
+    resetLeadRuntimeStoresForTests();
+    const store = getRuntimeIntegrationStore();
+    const lead = {
+      id: '11111111-1111-4111-8111-111111111111',
+      integration_id: '22222222-2222-4222-8222-222222222222',
+      external_lead_id: 'LEAD-42',
+      campaign_external_id: null,
+      affiliate_external_id: null,
+      campaign_id: null,
+      affiliate_id: null,
+      status: 'sold' as const,
+      region: null,
+      country: null,
+      payout: 1,
+      currency: 'USD',
+      filter_reason: null,
+      tracking: { click_id: 'clk_x' },
+      fields: {},
+      metadata: {},
+      source_occurred_at: '2026-11-17T10:00:00.000Z',
+      accepted_at: null,
+      sold_at: '2026-11-17T10:00:00.000Z',
+      last_event_id: 'evt_1',
+      last_event_occurred_at: '2026-11-17T10:00:00.000Z',
+      created_at: '2026-11-17T09:59:00.000Z',
+      updated_at: '2026-11-17T10:00:00.000Z',
+    };
+    store.leads.set(`${lead.integration_id}:${lead.external_lead_id}`, lead);
+
+    const same = await updateLeadPayout(lead.id, { payout: '1', currency: 'USD', note: '' }, 'admin-1');
+    expect(same.ok).toBe(false);
+
+    const updated = await updateLeadPayout(
+      lead.id,
+      { payout: '0.75', currency: 'usd', note: '75% of $1 revenue' },
+      'admin-1',
+    );
+    expect(updated.ok).toBe(true);
+    if (!updated.ok) return;
+    expect(updated.value).toEqual({ payout: 0.75, currency: 'USD' });
+
+    const detail = await getLeadDetail(lead.id);
+    expect(detail.ok).toBe(true);
+    if (!detail.ok) return;
+    expect(detail.value.payout).toBe(0.75);
+    expect(detail.value.currency).toBe('USD');
+    expect(detail.value.payout_history).toHaveLength(1);
+    expect(detail.value.payout_history[0]?.payout).toBe(0.75);
+    expect(detail.value.payout_history[0]?.event_id.startsWith('admin-payout-')).toBe(true);
+
+    const event = await store.findEvent(lead.integration_id, detail.value.payout_history[0]!.event_id);
+    expect(event?.event_type).toBe('lead.payout_updated');
+    expect(event?.payload_redacted).toMatchObject({
+      source: 'admin',
+      previous_payout: 1,
+      payout: 0.75,
+      note: '75% of $1 revenue',
+    });
   });
 });

@@ -50,6 +50,13 @@ describe('lead view helpers', () => {
     });
     expect(timeline.map((entry) => entry.kind)).toEqual(['payout', 'filter', 'status']);
     expect(timeline[0].title).toBe('Payout 30 EUR');
+    expect(timeline[0].detail).toBe('payout updated');
+    const admin = leadTimeline({
+      status_history: [],
+      payout_history: [{ ...base, id: 'p2', event_id: 'admin-payout-1', payout: 0.75, currency: 'USD', occurred_at: '2026-11-04T10:00:00Z' }],
+      filter_logs: [],
+    });
+    expect(admin[0].detail).toBe('set by an admin');
   });
 
   it('shapes fired postbacks with the substituted URL', () => {

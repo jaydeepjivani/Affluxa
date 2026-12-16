@@ -5,6 +5,7 @@
 
 import {
   auditChangeMetadata,
+  latestLedgerEntriesPerLead,
   type AffiliateInvoiceSummary,
   type GenerateInvoicesInput,
   type InvoiceDocumentRecord,
@@ -66,14 +67,19 @@ export async function hydrateLedgerFromDatabase(): Promise<'db' | 'memory'> {
   try {
     const supabase = createServiceClient();
     const { data, error } = await supabase.from('lead_payout_history').select(
-      'id, event_id, payout, currency, occurred_at, lead_id, leads!inner(affiliate_id)',
+      'id, event_id, payout, currency, occurred_at, received_at, lead_id, leads!inner(affiliate_id, deleted_at)',
     );
     if (error || !data) return 'memory';
+    const rows = [...(data as Array<Record<string, unknown>>)].sort((a, b) => {
+      const time = Date.parse(String(a.occurred_at)) - Date.parse(String(b.occurred_at));
+      if (time !== 0) return time;
+      return Date.parse(String(a.received_at ?? '')) - Date.parse(String(b.received_at ?? ''));
+    });
     const entries: PayoutLedgerEntry[] = [];
-    for (const row of data as Array<Record<string, unknown>>) {
-      const leads = row.leads as { affiliate_id?: string } | null;
+    for (const row of rows) {
+      const leads = row.leads as { affiliate_id?: string; deleted_at?: string | null } | null;
       const affiliateId = leads?.affiliate_id;
-      if (!affiliateId) continue;
+      if (!affiliateId || leads?.deleted_at) continue;
       entries.push({
         id: String(row.id),
         affiliate_id: affiliateId,
@@ -84,9 +90,10 @@ export async function hydrateLedgerFromDatabase(): Promise<'db' | 'memory'> {
         occurred_at: String(row.occurred_at),
       });
     }
-    if (entries.length === 0) return 'memory';
+    const payable = latestLedgerEntriesPerLead(entries);
+    if (payable.length === 0) return 'memory';
     store.ledger = [];
-    store.seedLedger(entries);
+    store.seedLedger(payable);
     return 'db';
   } catch {
     return 'memory';

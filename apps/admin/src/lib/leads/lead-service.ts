@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import {
+  assertSettlementAmount,
   auditChangeMetadata,
   filterLeadsInMemory,
   parseLeadListFilters,
@@ -17,6 +19,8 @@ import { affiliateIsHidden, affiliateListGate, resolvePartnerScope, retainAffili
 import { createClient } from '@/lib/supabase/server';
 import { hasServiceRoleConfigured } from '@/lib/supabase/env';
 import { createServiceClient } from '@/lib/supabase/service';
+import { fireLeadPostbacks } from '@/lib/postbacks/fire-lead-postbacks';
+import { getIngestStore, getRuntimeIntegrationStore } from '@/lib/integration/runtime-store';
 import { mapLeadRow } from '@/lib/integration/supabase-integration-store';
 import {
   getLeadFilterLogs,
@@ -379,4 +383,145 @@ export async function leadIdsByExternalId(externalIds: readonly string[]): Promi
     if (!map.has(lead.external_lead_id)) map.set(lead.external_lead_id, lead.id);
   }
   return map;
+}
+
+const PAYOUT_NOTE_MAX = 500;
+
+export type LeadPayoutUpdate = {
+  payout: string;
+  currency: string;
+  note: string;
+};
+
+/** Admin correction: replace the lead payout and append the logs that reporting reads. */
+export async function updateLeadPayout(
+  id: string,
+  input: LeadPayoutUpdate,
+  actorId: string,
+): Promise<ServiceResult<{ payout: number; currency: string }>> {
+  if (!isUuid(id)) {
+    return { ok: false, error: 'Lead not found.', status: 404 };
+  }
+  const lead = await loadLeadForUpdate(id);
+  if (!lead) {
+    return { ok: false, error: 'Lead not found.', status: 404 };
+  }
+
+  const amount = Number(String(input.payout ?? '').trim());
+  if (!Number.isFinite(amount) || amount < 0 || amount > 9_999_999_999.99) {
+    return { ok: false, error: 'Payout must be a non-negative amount.', status: 422 };
+  }
+  let payout: number;
+  try {
+    payout = assertSettlementAmount(amount);
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'Payout must be a non-negative amount.',
+      status: 422,
+    };
+  }
+
+  const currencyRaw = String(input.currency ?? '').trim().toUpperCase();
+  const currency = currencyRaw || lead.currency || 'USD';
+  if (!/^[A-Z]{3}$/.test(currency)) {
+    return { ok: false, error: 'Currency must be a 3-letter code.', status: 422 };
+  }
+
+  const note = String(input.note ?? '').trim().slice(0, PAYOUT_NOTE_MAX);
+  if (lead.payout === payout && (lead.currency ?? 'USD') === currency) {
+    return { ok: false, error: 'Payout is already that amount.', status: 422 };
+  }
+
+  const now = new Date().toISOString();
+  const eventId = `admin-payout-${randomUUID()}`;
+  const next: LeadProjection = {
+    ...lead,
+    payout,
+    currency,
+    last_event_id: eventId,
+    last_event_occurred_at: now,
+    updated_at: now,
+  };
+
+  try {
+    const store = getIngestStore();
+    await store.upsertLead(next);
+    await store.appendPayoutHistory({
+      lead_id: next.id,
+      integration_id: next.integration_id,
+      event_id: eventId,
+      payout,
+      currency,
+      occurred_at: now,
+    });
+    await store.saveEvent({
+      integration_id: next.integration_id,
+      event_id: eventId,
+      event_type: 'lead.payout_updated',
+      external_lead_id: next.external_lead_id,
+      occurred_at: now,
+      received_at: now,
+      payload_redacted: {
+        source: 'admin',
+        actor_id: actorId,
+        previous_payout: lead.payout,
+        previous_currency: lead.currency,
+        payout,
+        currency,
+        note: note || null,
+      },
+      side_effects: { payout: 'updated' },
+    });
+    const runtime = getRuntimeIntegrationStore();
+    for (const [key, row] of runtime.leads) {
+      if (row.id === next.id && key !== `${next.integration_id}:${next.external_lead_id}`) {
+        runtime.leads.delete(key);
+      }
+    }
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'Could not update payout.',
+      status: 500,
+    };
+  }
+
+  await writeAudit(actorId, 'lead.payout.update', id, auditChangeMetadata(
+    { payout: lead.payout, currency: lead.currency },
+    { payout, currency },
+    {
+      external_lead_id: lead.external_lead_id,
+      event_id: eventId,
+      ...(note ? { note } : {}),
+    },
+  ));
+
+  try {
+    await fireLeadPostbacks({
+      event_type: 'lead.payout_updated',
+      event_id: eventId,
+      external_lead_id: next.external_lead_id,
+      status: next.status,
+      click_id: next.tracking.click_id ?? null,
+      payout,
+      currency,
+      occurred_at: now,
+      tracking: next.tracking,
+    });
+  } catch {
+    // The payout is already stored. A postback failure must not roll it back.
+  }
+
+  return { ok: true, value: { payout, currency } };
+}
+
+async function loadLeadForUpdate(id: string): Promise<LeadProjection | null> {
+  if (hasServiceRoleConfigured()) {
+    const fromDb = await getLeadDetailFromDb(id);
+    return fromDb.state === 'detail' ? fromDb.value : null;
+  }
+  const lead = getRuntimeLead(id);
+  if (!lead || (await affiliateIsHidden(lead.affiliate_id))) return null;
+  return lead;
 }

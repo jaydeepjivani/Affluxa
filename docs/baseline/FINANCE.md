@@ -28,7 +28,7 @@ Payment: `null → pending|processing|paid|failed` with audited `invoice_payment
 - Affiliates cannot UPDATE invoice/payment rows via RLS (admin policies only).
 
 ## Runtime
-`generateInvoices` / `previewInvoiceGeneration` call `hydrateLedgerFromDatabase()` first (service-role read of `lead_payout_history` joined to `leads.affiliate_id`). When Supabase env/credentials are unavailable, the in-memory `FinanceMemoryStore` ledger is used (ADR-037). Zero-event affiliates are skipped unless `include_zero` is set.
+`generateInvoices` / `previewInvoiceGeneration` call `hydrateLedgerFromDatabase()` first (service-role read of `lead_payout_history` joined to `leads.affiliate_id`). When several history rows exist for one lead, settlement uses the latest row (`occurred_at`, then `received_at`). When Supabase env/credentials are unavailable, the in-memory `FinanceMemoryStore` ledger is used (ADR-037). Zero-event affiliates are skipped unless `include_zero` is set.
 
 Admin finance mutations best-effort write `admin_audit_logs` when an authenticated Supabase client is available.
 

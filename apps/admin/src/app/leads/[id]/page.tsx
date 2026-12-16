@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { redirect, notFound } from 'next/navigation';
 import type { LeadDetail } from '@affluxa/shared';
 import { formatAffiliateDateTime, loadAdminLocale } from '@/lib/affiliates/affiliate-view';
-import { requirePermission } from '@/lib/auth/authorize';
+import { requirePermission, sessionAllows } from '@/lib/auth/authorize';
+import { updateLeadPayoutAction } from '../actions';
 import { EMPTY_ATTRIBUTION, loadClickAttributions, overlayStoredAttribution, type ClickAttribution } from '@/lib/leads/lead-attribution';
 import { loadRecordNames } from '@/lib/analytics/record-names';
 import { getLeadDetail, leadDynamicFieldsForUi, type LeadDetailResult } from '@/lib/leads/lead-service';
@@ -17,6 +18,7 @@ import ui from '../../clear-ui.module.css';
 import styles from '../leads.module.css';
 
 type Params = Promise<{ id: string }>;
+type SearchParams = Promise<{ error?: string; saved?: string }>;
 
 const cap = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 
@@ -62,7 +64,13 @@ function MissingRequirements({ gap }: { gap: LeadPrimeGap }) {
   );
 }
 
-export default async function LeadDetailPage({ params }: { params: Params }) {
+export default async function LeadDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: SearchParams;
+}) {
   let actorId: string;
   let profile;
   try {
@@ -76,7 +84,12 @@ export default async function LeadDetailPage({ params }: { params: Params }) {
     redirect('/login?error=forbidden');
   }
 
-  const { id } = await params;
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  const notice = query.error
+    ? { kind: 'error' as const, text: query.error }
+    : query.saved === 'payout'
+      ? { kind: 'saved' as const, text: 'Payout updated. History, the audit log, and partner postbacks were written.' }
+      : null;
   const [result, locale] = await Promise.all([getLeadDetail(id, actorId), loadAdminLocale()]);
   if (!result.ok && !result.gap && result.status === 404) notFound();
   const attributions = result.ok ? await loadClickAttributions([result.value.tracking.click_id]) : {};
@@ -111,6 +124,8 @@ export default async function LeadDetailPage({ params }: { params: Params }) {
       result={result}
       attribution={attribution}
       postbacks={postbacks}
+      canManage={sessionAllows(profile, 'leads.manage')}
+      notice={notice}
     />
   );
 }
@@ -122,6 +137,8 @@ export function LeadDetailScreen({
   result,
   attribution = EMPTY_ATTRIBUTION,
   postbacks = [],
+  canManage = false,
+  notice = null,
 }: {
   user: { name: string; detail?: string; grants?: readonly string[] };
   brand: string;
@@ -129,6 +146,8 @@ export function LeadDetailScreen({
   result: LeadDetailResult;
   attribution?: ClickAttribution;
   postbacks?: LeadPostbackAttempt[];
+  canManage?: boolean;
+  notice?: { kind: 'error' | 'saved'; text: string } | null;
 }) {
   const crumbs = [{ label: 'Traffic' }, { label: 'Leads', href: '/leads' }];
 
@@ -354,6 +373,61 @@ export function LeadDetailScreen({
                 Payout
               </h2>
               <b className={styles.bigPay}>{leadPayoutLabel(lead)}</b>
+              {notice ? (
+                notice.kind === 'error' ? (
+                  <div className={ui.errorBox} role="alert">
+                    <b>Payout was not updated</b>
+                    <p>{notice.text}</p>
+                  </div>
+                ) : (
+                  <div className={ui.noteBox} role="status">
+                    <span>Saved</span>
+                    <p>{notice.text}</p>
+                  </div>
+                )
+              ) : null}
+              {canManage ? (
+                <form action={updateLeadPayoutAction} className={styles.payoutForm}>
+                  <input type="hidden" name="id" value={lead.id} />
+                  <div className={styles.payoutRow}>
+                    <label className={ui.field}>
+                      Amount
+                      <input
+                        className={ui.input}
+                        name="payout"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        inputMode="decimal"
+                        required
+                        defaultValue={lead.payout ?? ''}
+                        aria-label="Payout amount"
+                      />
+                    </label>
+                    <label className={ui.field}>
+                      Currency
+                      <input
+                        className={ui.input}
+                        name="currency"
+                        maxLength={3}
+                        required
+                        defaultValue={lead.currency ?? 'USD'}
+                        aria-label="Payout currency"
+                      />
+                    </label>
+                  </div>
+                  <label className={ui.field}>
+                    Note
+                    <input className={ui.input} name="note" maxLength={500} placeholder="Why this payout changed" aria-label="Payout note" />
+                  </label>
+                  <button className={ui.btnPrimary} type="submit">
+                    Update payout
+                  </button>
+                  <p className={ui.note}>
+                    Saves this amount on the lead, appends payout history, writes the audit log, and fires payout postbacks.
+                  </p>
+                </form>
+              ) : null}
               {lead.filter_reason ? (
                 <p className={styles.filtered}>
                   <b>Filtered:</b> {lead.filter_reason}

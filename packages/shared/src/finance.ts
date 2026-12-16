@@ -273,6 +273,28 @@ export function sumLedgerPayouts(entries: readonly PayoutLedgerEntry[]): {
 }
 
 /**
+ * One payable amount per lead: a later payout history row replaces earlier ones.
+ * Rows with no lead id stay as their own events.
+ */
+export function latestLedgerEntriesPerLead(entries: readonly PayoutLedgerEntry[]): PayoutLedgerEntry[] {
+  const latest = new Map<string, PayoutLedgerEntry>();
+  const unbound: PayoutLedgerEntry[] = [];
+  const ordered = [...entries].sort((a, b) => {
+    const time = Date.parse(a.occurred_at) - Date.parse(b.occurred_at);
+    if (time !== 0) return time;
+    return a.id.localeCompare(b.id);
+  });
+  for (const entry of ordered) {
+    if (!entry.lead_id) {
+      unbound.push(entry);
+      continue;
+    }
+    latest.set(entry.lead_id, entry);
+  }
+  return [...latest.values(), ...unbound];
+}
+
+/**
  * Stable snapshot digest of ledger events (id + amount + currency).
  * Prefer SHA-256 when Node crypto is available; fall back to FNV-1a for
  * non-Node runtimes (Expo) with an explicit prefix.
