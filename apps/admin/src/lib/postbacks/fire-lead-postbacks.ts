@@ -51,6 +51,14 @@ function text(value: unknown): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
+/** CI4 often JSON-encodes a decimal column as "0.36". The lead stores that; the postback must too. */
+function payoutAmount(value: unknown): number | null {
+  if (value == null || value === '') return null;
+  const n = typeof value === 'number' ? value : typeof value === 'string' ? Number(value.trim()) : Number.NaN;
+  if (!Number.isFinite(n) || n < 0) return null;
+  return Math.round(n * 100) / 100;
+}
+
 function asTracking(value: unknown): LeadTracking | null {
   if (!value || typeof value !== 'object') return null;
   return value as LeadTracking;
@@ -69,8 +77,7 @@ export function postbackFireInputFromPayload(
   const event_id = text(body.event_id) ?? text(fallback.event_id);
   const external_lead_id = text(lead?.external_lead_id) ?? text(body.external_lead_id) ?? text(fallback.external_lead_id);
   if (!event_type || !event_id || !external_lead_id) return null;
-  const payoutRaw = lead?.payout ?? body.payout;
-  const payout = typeof payoutRaw === 'number' && Number.isFinite(payoutRaw) ? payoutRaw : null;
+  const payout = payoutAmount(lead?.payout ?? body.payout);
   return {
     event_type,
     event_id,
