@@ -47,6 +47,14 @@ describe('fire lead postbacks from the click affiliate', () => {
     });
   });
 
+  it('keeps a decimal payout that CI4 sent as a string', () => {
+    const input = postbackFireInputFromPayload({
+      ...payload,
+      lead: { ...payload.lead, payout: '0.36' },
+    });
+    expect(input?.payout).toBe(0.36);
+  });
+
   it('fires the click affiliate postback when event and status match', async () => {
     resetLeadRuntimeStoresForTests();
     const created = await createPostbackConfig(
